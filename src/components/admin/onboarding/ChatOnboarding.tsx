@@ -10,9 +10,11 @@ import { finishChatOnboarding } from "@/app/onboarding/actions";
 import { Burst } from "@/components/admin/brain/BrainConfirm";
 import { SnapshotReview } from "@/components/admin/brain/SnapshotReview";
 import { BackButton } from "@/components/onboarding/BackButton";
+import { LanguageSearch } from "@/components/profile/LanguageSearch";
 import { WelcomeLaunch } from "@/components/admin/onboarding/WelcomeLaunch";
 import { RestartOnboardingButton } from "@/components/RestartOnboardingButton";
 import type { IngestState } from "@/lib/admin/brain-model";
+import { languageLabel, MAX_LANGUAGES } from "@/lib/creator-profile";
 import {
   loadChat,
   sendTurn,
@@ -535,6 +537,7 @@ export function ChatOnboarding({
   }
 
   const choice = pending && (pending.kind === "choice" || pending.kind === "multi") && !busy;
+  const languages = pending?.key === "languages";
   const composerOn = pending && pending.kind !== "summary" && pending.kind !== "done";
 
   return (
@@ -633,12 +636,12 @@ export function ChatOnboarding({
       {composerOn ? (
         <div ref={composer} className="fixed inset-x-0 bottom-0 bg-gradient-to-t from-[#fbfbfc] via-[#fbfbfc] to-transparent pb-5 pt-10">
           <div className="mx-auto flex w-full max-w-[720px] flex-col gap-3 px-5">
-            {choice && pending.options && pending.kind === "multi" ? (
+            {choice && pending.options && pending.kind === "multi" && !languages ? (
               <p className="m-0 text-[13px] font-semibold text-slate-400">
                 {pending.max ? `Pick up to ${pending.max}` : "Pick any, or add your own"}
               </p>
             ) : null}
-            {choice && pending.options ? (
+            {choice && pending.options && !languages ? (
               <div
                 className={`animate-om-rise ${
                   /* Sentences read better as a stack of cards than as pills. */
@@ -698,6 +701,25 @@ export function ChatOnboarding({
             ) : null}
             {pending.kind === "age" ? (
               <AgePicker disabled={busy} onPick={(age) => answer(String(age), age >= 65 ? "65+" : String(age))} />
+            ) : languages ? (
+              /* Languages are found by search, every one of them, in place of the chips and the text box. */
+              busy ? null : (
+                <div className="flex flex-col gap-3 rounded-[28px] bg-white p-4 shadow-[0_8px_30px_rgba(15,23,42,0.10)] animate-om-rise">
+                  <LanguageSearch
+                    value={picked}
+                    max={pending.max ?? MAX_LANGUAGES}
+                    onToggle={(k) => setPicked((p) => (p.includes(k) ? p.filter((x) => x !== k) : p.length >= (pending.max ?? MAX_LANGUAGES) ? p : [...p, k]))}
+                  />
+                  <button
+                    type="button"
+                    disabled={picked.length === 0}
+                    onClick={() => answer(picked, picked.map(languageLabel).join(", "))}
+                    className="inline-flex h-12 cursor-pointer items-center justify-center rounded-full border-none bg-accent-deep text-[16px] font-bold text-white transition-opacity duration-150 disabled:cursor-default disabled:opacity-40"
+                  >
+                    Continue
+                  </button>
+                </div>
+              )
             ) : (
             <div
               onClick={() => box.current?.focus()}

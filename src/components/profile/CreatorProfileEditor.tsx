@@ -1,6 +1,8 @@
 "use client";
 
 import { Check, CheckCircle2 } from "lucide-react";
+
+import { LanguageSearch } from "@/components/profile/LanguageSearch";
 import { useState, useTransition, type ReactNode } from "react";
 
 import { saveProfile } from "@/app/profile/actions";
@@ -8,7 +10,6 @@ import { CreatorShell } from "@/components/creator/CreatorShell";
 import {
   COUNTRIES,
   GENDERS,
-  LANGUAGES,
   MAX_LANGUAGES,
   MAX_NICHES,
   MAX_VIDEOS,
@@ -186,13 +187,7 @@ export function CreatorProfileEditor({ initial, name, photo, startTab = "You" }:
           ) : null}
 
           {tab === "Languages" ? (
-            <Picker
-              count={languages.length}
-              max={MAX_LANGUAGES}
-              options={LANGUAGES}
-              value={languages}
-              onToggle={(k) => toggle(languages, setLanguages, k, MAX_LANGUAGES)}
-            />
+            <LanguageSearch value={languages} max={MAX_LANGUAGES} onToggle={(k) => toggle(languages, setLanguages, k, MAX_LANGUAGES)} />
           ) : null}
 
           {tab === "Interests" ? (

@@ -26,29 +26,78 @@ export const MAX_NICHES = 5;
 export const MAX_VIDEOS = 3;
 
 export const NICHES = [
-  { key: "social", label: "Social and communication" },
-  { key: "finance", label: "Finance and commerce" },
-  { key: "entertainment", label: "Entertainment and media" },
+  { key: "social", label: "Social" },
+  { key: "finance", label: "Finance" },
+  { key: "entertainment", label: "Entertainment" },
   { key: "music", label: "Music" },
-  { key: "fitness", label: "Health and fitness" },
-  { key: "education", label: "Education and learning" },
-  { key: "travel", label: "Travel and local" },
+  { key: "fitness", label: "Fitness" },
+  { key: "education", label: "Education" },
+  { key: "travel", label: "Travel" },
   { key: "lifestyle", label: "Lifestyle" },
-  { key: "tech", label: "Tech and AI" },
-  { key: "photo_video", label: "Photo and video" },
-  { key: "food", label: "Food and drink" },
-  { key: "home_family", label: "Home and family" },
-  { key: "fashion_beauty", label: "Fashion and beauty" },
+  { key: "tech", label: "Tech" },
+  { key: "photo_video", label: "Photo" },
+  { key: "food", label: "Food" },
+  { key: "home_family", label: "Family" },
+  { key: "fashion_beauty", label: "Beauty" },
   { key: "sports", label: "Sports" },
   { key: "gaming", label: "Gaming" },
   { key: "other", label: "Other" },
 ] as const;
 
+/* Every language a creator can pick, found by search. The first ten are the
+   ones brands ask for most and are offered before anything is typed; the rest
+   are alphabetical. One not listed can be typed in and added as written.
+   Keep in step with the app's lib/marketplace.ts. */
 export const LANGUAGES = [
-  "English", "Spanish", "Portuguese", "French", "German", "Italian", "Dutch",
-  "Arabic", "Hindi", "Urdu", "Bengali", "Chinese", "Japanese", "Korean",
-  "Vietnamese", "Thai", "Indonesian", "Tagalog", "Turkish", "Russian",
-].map((label) => ({ key: label.toLowerCase(), label }));
+  "English", "Spanish", "Chinese", "French", "Portuguese", "Arabic", "Hindi", "Korean",
+  "Tagalog", "Vietnamese", "Abkhaz", "Afar", "Afrikaans", "Akan", "Albanian", "American Sign Language",
+  "Amharic", "Aragonese", "Armenian", "Assamese", "Avar", "Aymara", "Azerbaijani", "Bambara",
+  "Bashkir", "Basque", "Belarusian", "Bengali", "Bislama", "Bosnian", "Breton", "Bulgarian",
+  "Burmese", "Cantonese", "Catalan", "Cebuano", "Chamorro", "Chechen", "Cherokee", "Chichewa",
+  "Chuvash", "Cornish", "Corsican", "Cree", "Croatian", "Czech", "Danish", "Dari",
+  "Dhivehi", "Dutch", "Dzongkha", "Esperanto", "Estonian", "Ewe", "Faroese", "Fijian",
+  "Filipino", "Finnish", "Frisian", "Fula", "Galician", "Georgian", "German", "Greek",
+  "Greenlandic", "Guarani", "Gujarati", "Haitian Creole", "Hausa", "Hawaiian", "Hebrew", "Herero",
+  "Hmong", "Hungarian", "Icelandic", "Igbo", "Ilocano", "Indonesian", "Inuktitut", "Irish",
+  "Italian", "Japanese", "Javanese", "Kannada", "Kanuri", "Kashmiri", "Kazakh", "Khmer",
+  "Kikuyu", "Kinyarwanda", "Kirundi", "Kongo", "Kurdish", "Kyrgyz", "Lao", "Latin",
+  "Latvian", "Limburgish", "Lingala", "Lithuanian", "Luganda", "Luxembourgish", "Macedonian", "Malagasy",
+  "Malay", "Malayalam", "Maltese", "Mandarin", "Manx", "Maori", "Marathi", "Marshallese",
+  "Mongolian", "Montenegrin", "Nauruan", "Navajo", "Ndebele", "Nepali", "Norwegian", "Occitan",
+  "Odia", "Ojibwe", "Oromo", "Ossetian", "Pashto", "Persian", "Polish", "Punjabi",
+  "Quechua", "Romanian", "Romansh", "Russian", "Sami", "Samoan", "Sango", "Sanskrit",
+  "Sardinian", "Scottish Gaelic", "Serbian", "Shona", "Sindhi", "Sinhala", "Slovak", "Slovenian",
+  "Somali", "Sotho", "Sundanese", "Swahili", "Swati", "Swedish", "Tahitian", "Tajik",
+  "Tamil", "Tatar", "Telugu", "Thai", "Tibetan", "Tigrinya", "Tongan", "Tsonga",
+  "Tswana", "Turkish", "Turkmen", "Twi", "Ukrainian", "Urdu", "Uyghur", "Uzbek",
+  "Venda", "Walloon", "Welsh", "Wolof", "Xhosa", "Yiddish", "Yoruba", "Zhuang",
+  "Zulu",
+].map((label) => ({ key: label.toLowerCase().replace(/\s+/g, "_"), label }));
+
+const LANGUAGE_MATCHES = 8;
+
+export function languageLabel(key: string): string {
+  return LANGUAGES.find((l) => l.key === key)?.label ?? key.replace(/_/g, " ").replace(/(^|\s)\p{L}/gu, (c) => c.toUpperCase());
+}
+
+/** Languages to offer for what has been typed, without the ones already picked: names that start with it, then names that contain it. Nothing typed gives the most asked for. */
+export function searchLanguages(query: string, picked: readonly string[]): { key: string; label: string }[] {
+  const q = query.trim().toLowerCase();
+  const open = LANGUAGES.filter((l) => !picked.includes(l.key));
+  if (!q) return open.slice(0, LANGUAGE_MATCHES);
+  const starts = open.filter((l) => l.label.toLowerCase().startsWith(q));
+  const inside = open.filter((l) => !l.label.toLowerCase().startsWith(q) && l.label.toLowerCase().includes(q));
+  return [...starts, ...inside].slice(0, LANGUAGE_MATCHES);
+}
+
+/** The key a typed language is saved under when it is not on the list. Null when it is listed, already picked, or not a name. */
+export function customLanguageKey(query: string, picked: readonly string[]): string | null {
+  const name = query.trim().replace(/\s+/g, " ");
+  if (name.length < 2 || name.length > 40 || !/^[\p{L}][\p{L} '().-]*$/u.test(name)) return null;
+  const key = name.toLowerCase().replace(/\s+/g, "_");
+  if (picked.includes(key) || LANGUAGES.some((l) => l.key === key || l.label.toLowerCase() === name.toLowerCase())) return null;
+  return key;
+}
 
 export const COUNTRIES = [
   { key: "US", label: "United States" },
