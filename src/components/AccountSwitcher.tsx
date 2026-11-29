@@ -14,6 +14,7 @@ import { isOnboardingTester } from "@/lib/onboarding-tester";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Avatar } from "@/components/kit/Avatar";
+import { UseTheApp } from "@/components/UseTheApp";
 import {
   listSwitchableAccounts,
   rememberCurrentAccount,
@@ -74,6 +75,8 @@ export function AccountSwitcher({
   const [accounts, setAccounts] = useState<StoredAccount[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /* A phone asking for the campaign manager version is sent to the app. */
+  const [useApp, setUseApp] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -88,6 +91,7 @@ export function AccountSwitcher({
   function toggleOpen() {
     const next = !open;
     setOpen(next);
+    setUseApp(false);
     if (next) void refresh();
   }
 
@@ -179,7 +183,20 @@ export function AccountSwitcher({
   return (
     <div ref={rootRef} className="relative">
       {open ? (
-        <div className="absolute bottom-full left-0 right-0 z-50 mb-2 rounded-[16px] border border-line bg-white p-2 shadow-lg animate-om-pop">
+        <div className="absolute bottom-full left-0 right-0 z-50 mb-2 rounded-[16px] border border-line bg-white p-2 shadow-lg animate-om-fade">
+          {useApp ? (
+            <div className="px-3 pb-3 pt-5">
+              <UseTheApp />
+              <button
+                type="button"
+                onClick={() => setUseApp(false)}
+                className="mt-4 w-full cursor-pointer border-none bg-transparent p-0 text-[12.5px] font-bold text-slate-400"
+              >
+                Back
+              </button>
+            </div>
+          ) : (
+          <>
           {modes ? (
             <div className="mb-1.5 border-b border-line pb-1.5">
               <span className="block px-2.5 pb-1.5 pt-1 text-[11px] font-extrabold uppercase tracking-[0.9px] text-slate-400">
@@ -194,7 +211,17 @@ export function AccountSwitcher({
                       key={card.mode}
                       href={active ? undefined : card.href}
                       aria-current={active ? "true" : undefined}
-                      onClick={active ? () => setOpen(false) : undefined}
+                      onClick={
+                        active
+                          ? () => setOpen(false)
+                          : card.mode === "manager"
+                            ? (e) => {
+                                if (!window.matchMedia("(max-width: 767px)").matches) return;
+                                e.preventDefault();
+                                setUseApp(true);
+                              }
+                            : undefined
+                      }
                       className={`flex w-full cursor-pointer items-center gap-2.5 rounded-[11px] px-2.5 py-2 text-left no-underline transition-colors duration-[160ms] ease-om ${
                         active ? "bg-blue-100" : "hover:bg-fill-quiet"
                       }`}
@@ -320,6 +347,8 @@ export function AccountSwitcher({
               Sign out
             </button>
           </div>
+          </>
+          )}
         </div>
       ) : null}
 

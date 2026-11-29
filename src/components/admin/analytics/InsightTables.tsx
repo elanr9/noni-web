@@ -162,7 +162,8 @@ export function PostsTable({
 
   return (
     <div>
-      <table className="w-full border-collapse">
+      <div className="scrollbar-none overflow-x-auto">
+      <table className="w-full min-w-[760px] border-collapse">
         <thead>
           <tr>
             <HeadCell label="Post" className="!pl-0 !text-left" />
@@ -250,6 +251,7 @@ export function PostsTable({
           })}
         </tbody>
       </table>
+      </div>
       <Pager
         page={at}
         pages={pages}
@@ -315,7 +317,8 @@ export function GroupTable({
 
   return (
     <div>
-      <table className="w-full border-collapse">
+      <div className="scrollbar-none overflow-x-auto">
+      <table className="w-full min-w-[760px] border-collapse">
         <thead>
           <tr>
             <HeadCell label={noun} className="!pl-0 !text-left" />
@@ -385,6 +388,7 @@ export function GroupTable({
           ))}
         </tbody>
       </table>
+      </div>
       <Pager
         page={at}
         pages={pages}

@@ -53,6 +53,8 @@ export function CommandSearch<T extends CommandItem>({
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [focus, setFocus] = useState(false);
+  /* Phones show a round search button; the bar opens across the top. */
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [hi, setHi] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -72,11 +74,15 @@ export function CommandSearch<T extends CommandItem>({
         setOpen(true);
       } else if (e.key === "Escape") {
         setOpen(false);
+        setMobileOpen(false);
         inputRef.current?.blur();
       }
     };
     const out = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false);
+        setMobileOpen(false);
+      }
     };
     window.addEventListener("keydown", key);
     window.addEventListener("mousedown", out);
@@ -116,6 +122,7 @@ export function CommandSearch<T extends CommandItem>({
       setQ("");
       setHi(0);
       setOpen(false);
+      setMobileOpen(false);
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     },
     [onSelect],
@@ -124,11 +131,30 @@ export function CommandSearch<T extends CommandItem>({
   const highlighted = Math.min(hi, Math.max(hits.length - 1, 0));
 
   return (
-    <div ref={wrapRef} className="relative w-full max-w-[560px]">
+    <div
+      ref={wrapRef}
+      className={`md:relative md:w-full md:max-w-[560px] ${
+        mobileOpen ? "max-md:fixed max-md:inset-x-4 max-md:top-4 max-md:z-[70]" : "max-md:relative"
+      }`}
+    >
+      {mobileOpen ? null : (
+        <button
+          type="button"
+          aria-label="Search"
+          onClick={() => {
+            setMobileOpen(true);
+            setOpen(true);
+            window.setTimeout(() => inputRef.current?.focus(), 0);
+          }}
+          className="inline-flex h-[38px] w-[38px] cursor-pointer items-center justify-center border border-line bg-white shadow-card rounded-pill md:hidden"
+        >
+          <Search size={17} className="text-ink" />
+        </button>
+      )}
       <div
-        className={`flex items-center gap-[9px] border bg-white px-4 py-[9px] transition-[box-shadow,border-color] duration-[160ms] ease-om rounded-pill ${
-          focus ? "border-blue-500" : "border-line"
-        }`}
+        className={`items-center gap-[9px] border bg-white px-4 py-[9px] transition-[box-shadow,border-color] duration-[160ms] ease-om rounded-pill md:flex ${
+          mobileOpen ? "flex" : "hidden"
+        } ${focus ? "border-blue-500" : "border-line"}`}
         style={{
           boxShadow: focus
             ? "0 0 0 3px color-mix(in srgb, var(--color-blue-500) 18%, transparent)"
@@ -161,9 +187,9 @@ export function CommandSearch<T extends CommandItem>({
               pick(hits[highlighted]);
             }
           }}
-          className="flex-1 border-none bg-transparent text-[14px] font-semibold text-ink outline-none"
+          className="min-w-0 flex-1 border-none bg-transparent text-[16px] font-semibold text-ink outline-none md:text-[14px]"
         />
-        <span className="shrink-0 border border-line px-[7px] py-0.5 text-[11px] font-bold text-slate-400 rounded-md">
+        <span className="hidden shrink-0 border border-line px-[7px] py-0.5 text-[11px] font-bold text-slate-400 rounded-md md:inline">
           ⌘K
         </span>
       </div>

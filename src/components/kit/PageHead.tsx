@@ -13,7 +13,7 @@ export interface PageHeadProps {
 
 export function PageHead({ title, sub, right, onBack }: PageHeadProps) {
   return (
-    <div className="mb-6 flex items-end gap-4">
+    <div className="mb-4 flex flex-wrap items-end gap-x-4 gap-y-3 md:mb-6">
       {onBack ? (
         <button
           type="button"
@@ -24,7 +24,7 @@ export function PageHead({ title, sub, right, onBack }: PageHeadProps) {
           <ChevronLeft size={18} className="text-ink" />
         </button>
       ) : null}
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-[1_1_auto]">
         <h1 className="m-0 text-[26px] font-bold tracking-[-0.5px] text-ink">{title}</h1>
         {sub ? (
           <p className="mb-0 mt-[7px] max-w-[560px] text-[14.5px] font-semibold leading-normal text-slate-400">
@@ -32,7 +32,7 @@ export function PageHead({ title, sub, right, onBack }: PageHeadProps) {
           </p>
         ) : null}
       </div>
-      {right ? <div className="flex items-center gap-2.5">{right}</div> : null}
+      {right ? <div className="flex max-w-full flex-wrap items-center gap-2.5">{right}</div> : null}
     </div>
   );
 }

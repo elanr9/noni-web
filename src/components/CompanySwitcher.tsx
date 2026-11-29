@@ -393,7 +393,7 @@ export function CompanyPill() {
   if (!active) return null;
 
   return (
-    <div ref={wrap} className="relative shrink-0">
+    <div ref={wrap} className="min-w-0 md:relative md:shrink-0">
       <button
         type="button"
         onClick={() => setPickerOpen(!pickerOpen)}
@@ -401,7 +401,7 @@ export function CompanyPill() {
         aria-label={`Company: ${active.name}. ${
           waitingElsewhere ? `${waitingElsewhere} waiting in other companies` : "Caught up everywhere"
         }`}
-        className="inline-flex h-[38px] max-w-[280px] cursor-pointer items-center gap-2 border border-line bg-white pl-[7px] pr-2 shadow-card rounded-pill transition-colors duration-[160ms] ease-om hover:bg-off-white"
+        className="inline-flex h-[38px] max-w-full cursor-pointer md:max-w-[280px] items-center gap-2 border border-line bg-white pl-[7px] pr-2 shadow-card rounded-pill transition-colors duration-[160ms] ease-om hover:bg-off-white"
       >
         <CompanyMark name={active.name} logoPath={active.logo_path} size={24} />
         <span className="overflow-hidden text-ellipsis whitespace-nowrap text-[14px] font-bold tracking-[-0.2px] text-ink">
@@ -412,7 +412,7 @@ export function CompanyPill() {
         <WaitBadge count={waitingElsewhere} size={20} />
       </button>
       {pickerOpen ? (
-        <div className="absolute left-0 top-[calc(100%+8px)] z-40 flex w-[340px] flex-col gap-3 border border-line bg-white p-3 shadow-xl rounded-[18px] animate-om-rise">
+        <div className="z-40 flex flex-col max-md:fixed max-md:inset-x-4 max-md:top-[64px] md:absolute md:left-0 md:top-[calc(100%+8px)] md:w-[340px] gap-3 border border-line bg-white p-3 shadow-xl rounded-[18px] animate-om-rise">
           <div className="overflow-hidden border border-line rounded-[14px]">
             {activeRows.map((c) => (
               <CompanyRow

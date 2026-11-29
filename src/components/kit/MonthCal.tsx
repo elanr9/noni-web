@@ -60,7 +60,7 @@ export function MonthCal({
                 key={d}
                 type="button"
                 onClick={data ? () => onPick(d) : undefined}
-                className={`flex min-h-16 flex-col items-start gap-[3px] rounded-[12px] border border-solid border-line bg-white px-[9px] py-2 text-left transition-colors duration-[160ms] ease-om ${
+                className={`flex min-h-16 min-w-0 flex-col items-start gap-[3px] overflow-hidden rounded-[12px] border border-solid border-line bg-white px-1.5 py-2 md:px-[9px] text-left transition-colors duration-[160ms] ease-om ${
                   data ? "cursor-pointer hover:bg-blue-100" : "cursor-default"
                 } ${future ? "opacity-40" : ""}`}
               >
@@ -71,8 +71,10 @@ export function MonthCal({
                   ) : null}
                 </span>
                 {data ? (
-                  <span className="whitespace-nowrap text-[11px] font-bold text-blue-700">
-                    +{data.signups} · ${data.sales.toLocaleString("en-US")}
+                  <span className="flex flex-col text-[10.5px] font-bold leading-[1.25] text-blue-700 md:block md:whitespace-nowrap md:text-[11px]">
+                    <span>+{data.signups}</span>
+                    <span className="max-md:hidden"> · </span>
+                    <span>${data.sales.toLocaleString("en-US")}</span>
                   </span>
                 ) : null}
               </button>
@@ -84,7 +86,7 @@ export function MonthCal({
               key={d}
               type="button"
               onClick={data ? () => onPick(d) : undefined}
-              className={`flex min-h-16 flex-col items-center justify-center gap-1 border-none transition-colors duration-[160ms] ease-om rounded-ops-sm ${
+              className={`flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 overflow-hidden border-none transition-colors duration-[160ms] ease-om rounded-ops-sm ${
                 isToday ? "bg-blue-100" : "bg-transparent"
               } ${data ? "cursor-pointer hover:bg-fill-quiet" : "cursor-default"}`}
             >

@@ -19,20 +19,21 @@ export function Tabs<T extends string>({
   className = "",
 }: TabsProps<T>) {
   return (
-    <div className={`mb-4 flex items-center gap-1 ${className}`}>
+    <div className={`mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 ${className}`}>
+      <div className="scrollbar-none flex min-w-0 flex-[1_1_auto] gap-1 overflow-x-auto">
       {tabs.map((t) => (
         <button
           key={t}
           type="button"
           onClick={() => onSelect(t)}
-          className={`cursor-pointer whitespace-nowrap border-none px-[15px] py-[7px] text-[13px] font-bold transition-colors duration-[160ms] ease-om rounded-pill ${
+          className={`shrink-0 cursor-pointer whitespace-nowrap border-none px-[15px] py-[7px] text-[13px] font-bold transition-colors duration-[160ms] ease-om rounded-pill ${
             active === t ? "bg-blue-100 text-blue-700" : "bg-transparent text-slate-400"
           }`}
         >
           {t}
         </button>
       ))}
-      <span className="flex-1" />
+      </div>
       {right ?? null}
     </div>
   );

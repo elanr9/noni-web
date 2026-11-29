@@ -19,6 +19,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 
 import { AccountSwitcher, PLATFORM_WORKSPACE } from "@/components/AccountSwitcher";
+import { UseTheApp } from "@/components/UseTheApp";
 import { CompanyPill, CompanyProvider } from "@/components/CompanySwitcher";
 import { NotificationsBell } from "@/components/NotificationsBell";
 import type { CompanySummary } from "@/lib/company-summary";
@@ -34,6 +35,7 @@ const NAV_SECTIONS: ReadonlyArray<{ label: string; items: NavItem[] }> = [
   {
     label: "Workspace",
     items: [
+      { href: "/manager/analytics", label: "Analytics", icon: ChartColumn },
       { href: "/manager", label: "Review", icon: ListChecks },
       { href: "/manager/briefs", label: "Briefs", icon: FileText },
       { href: "/manager/market", label: "Market", icon: Store },
@@ -41,7 +43,6 @@ const NAV_SECTIONS: ReadonlyArray<{ label: string; items: NavItem[] }> = [
       { href: "/manager/creators", label: "Creators", icon: Users },
       { href: "/manager/library", label: "Library", icon: FolderOpen },
       { href: "/manager/media", label: "Media", icon: Clapperboard },
-      { href: "/manager/analytics", label: "Analytics", icon: ChartColumn },
     ],
   },
 ];
@@ -227,6 +228,22 @@ export function ManagerShell({
             </aside>
           </div>
         ) : null}
+
+        {/* Phones: campaign managers work in the app. The switcher stays so
+            a company admin can go back and anyone can sign out. */}
+        <div className="fixed inset-0 z-[80] flex flex-col bg-ground px-5 pb-5 md:hidden">
+          <div className="flex flex-1 items-center justify-center">
+            <UseTheApp />
+          </div>
+          <div className="border-t border-line">
+            <AccountSwitcher
+              name={name ?? roleLabel}
+              subtitle={roleLabel}
+              modes={dualRole ? { active: "manager" } : undefined}
+              workspaces={platform ? [PLATFORM_WORKSPACE] : undefined}
+            />
+          </div>
+        </div>
 
         <main className="flex min-w-0 flex-1 flex-col">
           <div className="flex shrink-0 items-center gap-2.5 px-4 pt-4 md:px-11">

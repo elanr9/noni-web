@@ -74,8 +74,8 @@ const TOUR: TourStep[] = [
   {
     target: "nav-billing",
     href: null,
-    title: "Billing",
-    body: "Your plan and your creator budget.",
+    title: "Settings",
+    body: "Your plan, creator budget and connections.",
   },
   {
     target: null,

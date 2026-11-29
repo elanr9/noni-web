@@ -150,11 +150,11 @@ export function MemberProfile({
                     ["Earned", money(member.earned ?? 0)],
                   ] as const
                 ).map(([label, value]) => (
-                  <span key={label} className="min-w-[130px] flex-1">
+                  <span key={label} className="min-w-[88px] flex-1 md:min-w-[130px]">
                     <span className="block text-[12px] font-semibold text-slate-400">
                       {label}
                     </span>
-                    <span className="mt-[5px] block text-[26px] font-bold tracking-[-0.5px] text-ink">
+                    <span className="mt-[5px] block text-[22px] font-bold tracking-[-0.5px] text-ink md:text-[26px]">
                       {value}
                     </span>
                   </span>

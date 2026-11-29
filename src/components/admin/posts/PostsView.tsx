@@ -45,7 +45,6 @@ export function PostsView({
     <div>
       <PageHead
         title="Posts"
-        sub="Every post your creators publish, with views and earnings on each."
         right={
           <div data-tour="posts-view-toggle">
             <Segmented
@@ -69,7 +68,7 @@ export function PostsView({
             </p>
           </Card>
         ) : (
-          <div className="grid grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
             {posts.map((p) => (
               <Card
                 key={p.id}

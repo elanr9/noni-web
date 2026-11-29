@@ -84,9 +84,9 @@ export function PostDetailCard({
           Open post
         </Pill>
       </div>
-      <div className="mb-3.5 flex gap-3.5 rounded-[14px] bg-fill-quiet px-4 py-3.5">
+      <div className="mb-3.5 flex flex-wrap gap-x-3.5 gap-y-3 rounded-[14px] bg-fill-quiet px-4 py-3.5">
         {stats.map(([label, value]) => (
-          <span key={label} className="min-w-0 flex-1">
+          <span key={label} className="min-w-[70px] flex-1">
             <span className="block text-[11.5px] font-semibold text-slate-400">{label}</span>
             <span className="mt-[3px] block text-[19px] font-bold tracking-[-0.4px] text-ink">
               {value}
@@ -94,7 +94,7 @@ export function PostDetailCard({
           </span>
         ))}
       </div>
-      <div className="flex gap-3.5">
+      <div className="flex flex-col gap-3.5 sm:flex-row">
         <PlatformCol name="TikTok" icon={Music2} stats={post.tt} />
         <PlatformCol name="Instagram" icon={AtSign} stats={post.ig} />
       </div>

@@ -42,7 +42,7 @@ const FAQ = [
   },
   {
     q: "Can I switch or cancel?",
-    a: "Any time from Billing. Switching is prorated by Stripe. Downgrades wait until no running campaign has more creators than the smaller plan allows.",
+    a: "Any time from Settings. Switching is prorated by Stripe. Downgrades wait until no running campaign has more creators than the smaller plan allows.",
   },
   {
     q: "Do I need to sell on Stripe?",

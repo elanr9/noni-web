@@ -29,7 +29,7 @@ export function PlanBanner({ kind }: { kind: PlanBannerKind }) {
       )}
       <span className="min-w-[200px] flex-1 text-[13.5px] font-semibold text-ink">
         {failed
-          ? "Payment failed. Update your card in Billing to keep inviting creators and publishing campaigns."
+          ? "Payment failed. Update your card in Settings to keep inviting creators and publishing campaigns."
           : "Pick a plan to invite creators and publish campaigns. Everything else is ready to set up now."}
       </span>
       <Link
@@ -71,7 +71,7 @@ export function PlanBlockMessage({
             href="/admin/billing"
             className="whitespace-nowrap font-bold text-blue-700 no-underline hover:underline"
           >
-            Open Billing
+            Open Settings
           </Link>
         </>
       ) : null}

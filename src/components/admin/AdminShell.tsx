@@ -4,12 +4,12 @@ import {
   ChartColumn,
   CircleUserRound,
   Clapperboard,
-  DollarSign,
   FileSignature,
   House,
   Images,
   Menu,
   Radar,
+  Settings,
   Sparkles,
   Users,
   type LucideIcon,
@@ -50,7 +50,7 @@ const NAV_SECTIONS: ReadonlyArray<{ label: string; items: NavItem[] }> = [
     items: [
       { href: "/admin/brain", label: "Company Brain", icon: Sparkles, tour: "nav-brain" },
       { href: "/admin/media", label: "Media", icon: Clapperboard, tour: "nav-media" },
-      { href: "/admin/billing", label: "Billing", icon: DollarSign, tour: "nav-billing" },
+      { href: "/admin/billing", label: "Settings", icon: Settings, tour: "nav-billing" },
     ],
   },
 ];
@@ -137,7 +137,7 @@ export function AdminShell({
   platform?: boolean;
   /** Every membership; the switcher shows when there is more than one. */
   companies?: CompanySummary[];
-  /** No plan (paywall) or a failed renewal; hidden on Billing itself. */
+  /** No plan (paywall) or a failed renewal; hidden on Settings itself. */
   planBanner?: PlanBannerKind | null;
 }) {
   const pathname = usePathname();
@@ -267,17 +267,17 @@ export function AdminShell({
               <Menu size={18} className="text-slate-500" />
             </button>
             <CompanyPill />
-            <div className="flex min-w-0 flex-1 justify-center">
-              <div data-tour="search" className="flex w-full max-w-[560px] justify-center">
+            <div className="flex min-w-0 flex-1 justify-end md:justify-center">
+              <div data-tour="search" className="flex justify-end md:w-full md:max-w-[560px] md:justify-center">
                 <CommandSearch index={searchIndex} onSelect={onSearchSelect} />
               </div>
             </div>
             <NotificationsBell />
           </div>
-          <div className="page-scroll scrollbar-none flex-1 overflow-y-auto">
+          <div className="page-scroll scrollbar-none flex-1 overflow-y-auto overflow-x-hidden">
             <div
               key={pathname}
-              className="mx-auto w-full max-w-[1100px] px-4 pb-[72px] pt-[30px] animate-om-rise md:px-11"
+              className="mx-auto w-full max-w-[1100px] px-4 pb-10 pt-5 animate-om-rise md:px-11 md:pb-[72px] md:pt-[30px]"
             >
               {planBanner &&
               !pathname.startsWith("/admin/billing") &&

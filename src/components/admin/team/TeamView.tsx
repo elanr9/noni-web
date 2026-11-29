@@ -124,7 +124,7 @@ function TeamSection({
         <span className="flex-1">
           <Label>
             {label}
-            {people.length ? ` · ${people.length}` : ""}
+            {people.length ? `\u00a0·\u00a0${people.length}` : ""}
           </Label>
         </span>
         <Pill size="sm" variant="tint" icon={Plus} onClick={onInvite}>

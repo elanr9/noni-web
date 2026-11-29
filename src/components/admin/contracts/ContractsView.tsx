@@ -90,18 +90,18 @@ export function ContractsView({ rows }: { rows: ContractRow[] }) {
               href={`/agreements/${r.id}`}
               target="_blank"
               rel="noreferrer"
-              className="flex min-h-[72px] items-center gap-3.5 border-b border-line px-5 py-3 no-underline transition-colors last:border-b-0 hover:bg-fill-quiet"
+              className="flex min-h-[72px] items-center gap-3.5 border-b border-line px-4 py-3 no-underline sm:px-5 transition-colors last:border-b-0 hover:bg-fill-quiet"
             >
               <Avatar name={r.creator} size={38} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15px] font-bold text-ink">{r.creator}</span>
-                <span className="mt-0.5 block truncate text-[13px] font-semibold text-slate-400">{r.campaign}</span>
+                <span className="mt-0.5 block truncate text-[13px] font-semibold text-slate-400">{r.campaign}<span className="sm:hidden"> · {day(r.at)}</span></span>
               </span>
-              <span className="w-[130px] text-right text-[13.5px] font-semibold tabular-nums text-slate-500">{day(r.at)}</span>
-              <span className="flex w-[92px] justify-end">
+              <span className="hidden w-[130px] text-right text-[13.5px] sm:block font-semibold tabular-nums text-slate-500">{day(r.at)}</span>
+              <span className="flex shrink-0 justify-end sm:w-[92px]">
                 <Chip tone={tone}>{label}</Chip>
               </span>
-              <ExternalLink size={16} className="text-slate-300" />
+              <ExternalLink size={16} className="shrink-0 text-slate-300 max-sm:hidden" />
             </a>
           );
         })}

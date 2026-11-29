@@ -974,19 +974,19 @@ export function ScoutView({
     <PageHead
       title="Scout"
       right={
-        <div className="flex items-center gap-2">
+        <div className="flex w-full items-center gap-2 md:w-auto">
           <Pill variant="quiet" size="sm" icon={linkCopied ? Check : Link2} onClick={copyJoin}>
             {linkCopied ? "Copied" : "Join link"}
           </Pill>
           {data.run ? (
             <form
-              className="flex items-center gap-2"
+              className="flex min-w-0 flex-1 items-center gap-2"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (typed) void findMore();
               }}
             >
-              <label className="flex h-[38px] w-[260px] max-w-[46vw] items-center gap-2 rounded-pill border border-line bg-white px-3.5 shadow-card focus-within:border-blue-500">
+              <label className="flex h-[38px] min-w-0 flex-1 items-center md:w-[260px] md:flex-none gap-2 rounded-pill border border-line bg-white px-3.5 shadow-card focus-within:border-blue-500">
                 <Search size={15} className="shrink-0 text-slate-400" />
                 <input
                   value={query}
@@ -999,7 +999,8 @@ export function ScoutView({
                 />
               </label>
               <Pill size="sm" icon={Plus} disabled={running} onClick={() => setSearching(true)} style={{ backgroundColor: accent, boxShadow: "none" }}>
-                New search
+                <span className="max-md:hidden">New search</span>
+                <span className="md:hidden">New</span>
               </Pill>
             </form>
           ) : null}

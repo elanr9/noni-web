@@ -103,13 +103,13 @@ function Segmented<T extends string>({
   onSelect: (option: T) => void;
 }) {
   return (
-    <div className="flex gap-1 bg-fill-quiet p-[3px] rounded-pill">
+    <div className="scrollbar-none flex max-w-full gap-1 overflow-x-auto bg-fill-quiet p-[3px] rounded-pill">
       {options.map((o) => (
         <button
           key={o}
           type="button"
           onClick={() => onSelect(o)}
-          className={`cursor-pointer whitespace-nowrap border-none px-3 py-[6px] text-[12.5px] font-bold transition-colors duration-[160ms] ease-om rounded-pill ${
+          className={`shrink-0 cursor-pointer whitespace-nowrap border-none px-3 py-[6px] text-[12.5px] font-bold transition-colors duration-[160ms] ease-om rounded-pill ${
             value === o ? "bg-white text-ink shadow-card" : "bg-transparent text-slate-400"
           }`}
         >
@@ -248,7 +248,7 @@ export function AnalyticsView({
       />
 
       <div data-tour="analytics-stats">
-        <Card pad={20} className="mb-3.5 flex gap-4">
+        <Card pad={20} className="mb-3.5 grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3 lg:flex">
           {kpis.map((k) => (
             <KpiTile key={k.label} kpi={k} versus={win.versus} />
           ))}
@@ -277,10 +277,10 @@ export function AnalyticsView({
                 <p className="m-0 text-[16px] font-bold text-ink">No posts yet</p>
               </div>
             ) : tab === "Trend" ? (
-              <div className="flex gap-7">
+              <div className="flex flex-col gap-7 lg:flex-row">
                 <div className="min-w-0 flex-1">
                   {signupsOn ? (
-                    <div className="mb-3 flex items-center gap-2.5">
+                    <div className="mb-3 flex min-w-0 items-center gap-2.5">
                       <Segmented
                         options={compareOptions}
                         value={compareOptions.includes(compare) ? compare : "Sign-ups"}
@@ -303,12 +303,12 @@ export function AnalyticsView({
                         Connect sales data
                       </span>
                       <span className="inline-flex items-center gap-1 text-blue-700">
-                        Billing <ArrowRight size={13} />
+                        Settings <ArrowRight size={13} />
                       </span>
                     </Link>
                   )}
                 </div>
-                <div className="w-[292px] shrink-0">
+                <div className="w-full shrink-0 lg:w-[292px]">
                   <span className="mb-3 block text-[12.5px] font-bold text-ink">What works</span>
                   {notes.length === 0 ? (
                     <p className="m-0 text-[13px] font-semibold leading-normal text-slate-400">

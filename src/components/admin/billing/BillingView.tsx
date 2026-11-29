@@ -7,12 +7,11 @@ import {
   Clock,
   CreditCard,
   Link2,
-  Lock,
   Plus,
   Receipt,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   cancelPlan,
@@ -22,8 +21,7 @@ import {
   switchPlan,
   type BillingActionResult,
 } from "@/app/admin/billing/actions";
-import { tourStepTarget } from "@/components/admin/tour/TourHost";
-import { Card, Chip, Label, Pill } from "@/components/kit";
+import { Card, Chip, Label, PageHead, Pill } from "@/components/kit";
 import type { AdminBilling, SubscriptionPlan } from "@/lib/admin/types";
 
 import { yearlyDollars } from "@/lib/plans";
@@ -33,22 +31,6 @@ import { money } from "./AmountModal";
 import { PlanPicker, TIER_LABEL } from "./PlanPicker";
 import { SignupTrackingCard } from "./SignupTrackingCard";
 
-
-type Section = "plan" | "budget" | "stripe";
-
-const SECTIONS: { id: Section; label: string }[] = [
-  { id: "plan", label: "Plan" },
-  { id: "stripe", label: "Connections" },
-  { id: "budget", label: "Budget" },
-];
-
-/* The product tour spotlights targets that live on specific sections;
-   while a billing tour step is active, that section is forced open so
-   the target exists in the DOM. */
-const TOUR_SECTION: Record<string, Section> = {
-  "billing-subscription": "plan",
-  "billing-budget": "budget",
-};
 
 export interface OpenBudgetInvoice {
   /** Dollars due. */
@@ -64,10 +46,9 @@ export function BillingView({
   billing,
   simulated,
   notice,
-  tourStep,
   known = null,
   budgetInvoice = null,
-  initialSection = null,
+  focus = null,
 }: {
   /** The company this page was rendered for; the actions refuse when the
       account has since switched to another one. */
@@ -79,12 +60,10 @@ export function BillingView({
   notice: string | null;
   /** The signed-in admin, so call requests do not ask who they are. */
   known?: KnownContact | null;
-  /** The section to open on, e.g. Connections from the onboarding step. */
-  initialSection?: "plan" | "budget" | "stripe" | null;
+  /** Brought into view on open: Connections, from the onboarding step. */
+  focus?: "connections" | null;
   /** A creator budget invoice Noni has sent that is still unpaid. */
   budgetInvoice?: OpenBudgetInvoice | null;
-  /** Active ?tour= step, if the product tour is running. */
-  tourStep: number | null;
 }) {
   const router = useRouter();
   /* The plan picker replaces the subscription card in the change-plan flow;
@@ -92,9 +71,11 @@ export function BillingView({
   const [changingPlan, setChangingPlan] = useState(false);
   const [error, setError] = useState<string | null>(notice);
   const [connecting, setConnecting] = useState(false);
-  const [section, setSection] = useState<Section | null>(initialSection);
+  const connections = useRef<HTMLDivElement>(null);
 
-  const tourTarget = tourStep !== null ? tourStepTarget(tourStep) : null;
+  useEffect(() => {
+    if (focus === "connections") connections.current?.scrollIntoView({ block: "center" });
+  }, [focus]);
 
   const [portalBusy, setPortalBusy] = useState(false);
 
@@ -106,20 +87,12 @@ export function BillingView({
   const annual = active && subscription.cadence === "annual";
   const limit = billing.monthlySpendLimit ?? 0;
   const pctUsed = limit > 0 ? Math.min(1, billing.spentThisMonth / limit) : 0;
-  /* No plan yet: Connections and Budget are locked. Pilots ops runs by hand
-     (simulated billing) have no plan to buy, so nothing locks for them. */
-  const locked = !active && !simulated;
-  /* Connections and Budget unlock once there is a plan. The budget is never
-     the company's to set: Noni agrees it during onboarding and invoices it,
-     so it never holds up the next step. */
   const budgetDone = limit > 0 || billing.creditBalance > 0;
-  const lockedStep = (id: Section): boolean =>
-    simulated ? false : id !== "plan" && !active;
-  /* Open on the step that is up next, until the admin picks one. */
-  const upNext: Section = !active ? "plan" : !billing.stripeConnected ? "stripe" : "plan";
-  const wanted: Section =
-    (tourTarget && TOUR_SECTION[tourTarget]) || section || upNext;
-  const shown: Section = lockedStep(wanted) ? upNext : wanted;
+  /* Everything sits on this one page. With no plan the plan picker is the
+     page; pilots ops runs by hand (simulated) have no plan to buy, so they
+     see the rest too. */
+  const picking = !active || changingPlan;
+  const showRest = !changingPlan && (active || simulated);
   const cardOnFile =
     active && subscription.cardLast4
       ? `${subscription.cardBrand} ···· ${subscription.cardLast4}`
@@ -172,67 +145,9 @@ export function BillingView({
 
   return (
     <div>
-      {/* Two steps in order: a plan first, then the connections (Stripe and
-          Supabase). Budget is a plain tab, never a step: Noni sets it on the
-          call and invoices it. Both stay locked until the company has a plan. */}
-      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="inline-flex max-w-full flex-wrap border border-line bg-white p-1 shadow-[0_1px_2px_rgba(15,23,32,0.04)] rounded-pill">
-          {SECTIONS.map((s, i) => {
-            const isLocked = lockedStep(s.id);
-            const on = shown === s.id;
-            const done =
-              s.id === "plan"
-                ? active
-                : s.id === "budget"
-                  ? budgetDone
-                  : billing.stripeConnected;
-            return (
-              <button
-                key={s.id}
-                type="button"
-                disabled={isLocked}
-                title={isLocked ? "Pick a plan first" : undefined}
-                onClick={() => setSection(s.id)}
-                className={`inline-flex items-center gap-2 border-none px-[16px] py-2 text-[13px] font-bold transition-all duration-150 rounded-pill ${
-                  on
-                    ? "cursor-pointer bg-ink text-white shadow-[0_1px_3px_rgba(15,23,32,0.18)]"
-                    : isLocked
-                      ? "cursor-not-allowed bg-transparent text-slate-300"
-                      : "cursor-pointer bg-transparent text-slate-500"
-                }`}
-              >
-                {s.id === "budget" ? null : (
-                <span
-                  className={`inline-flex h-[18px] w-[18px] items-center justify-center text-[11px] font-bold rounded-pill ${
-                    on
-                      ? "bg-white/20 text-white"
-                      : done
-                        ? "bg-green-soft text-green"
-                        : "bg-fill-quiet text-slate-400"
-                  }`}
-                >
-                  {isLocked ? (
-                    <Lock size={10} />
-                  ) : done ? (
-                    <Check size={11} />
-                  ) : (
-                    i + 1
-                  )}
-                </span>
-                )}
-                {s.label}
-              </button>
-            );
-          })}
-        </div>
-        {locked ? (
-          <span className="text-[12.5px] font-semibold text-slate-400">
-            Pick a plan first.
-          </span>
-        ) : null}
-      </div>
+      <PageHead title="Settings" />
 
-      <div key={shown} className="om-stagger flex flex-col gap-3.5">
+      <div className="flex flex-col gap-3.5">
         {simulated ? (
           <Card
             pad={14}
@@ -260,17 +175,6 @@ export function BillingView({
             <span className="flex-1 text-[13px] font-semibold text-ink">
               {error}
             </span>
-            {!active && shown !== "plan" ? (
-              <Pill
-                size="sm"
-                onClick={() => {
-                  setError(null);
-                  setSection("plan");
-                }}
-              >
-                Pick a plan
-              </Pill>
-            ) : null}
             <button
               type="button"
               onClick={() => setError(null)}
@@ -312,10 +216,10 @@ export function BillingView({
           </Card>
         ) : null}
 
-        {shown === "plan" ? (
-          <div data-tour="billing-subscription">
-            {active && !changingPlan ? (
-              <Card pad={22}>
+        <div className={showRest && !picking ? "grid grid-cols-1 gap-3.5 lg:grid-cols-2" : "contents"}>
+          <div data-tour="billing-subscription" className="min-w-0">
+            {!picking ? (
+              <Card pad={22} className="h-full">
                 <div className="flex items-center gap-2.5">
                   <Label className="flex-1">Subscription</Label>
                   {paymentFailed ? (
@@ -333,8 +237,8 @@ export function BillingView({
                     <Chip tone="green">Active</Chip>
                   )}
                 </div>
-                <div className="mt-3 flex items-baseline gap-2.5">
-                  <span className="display text-[30px] font-bold tracking-[-0.8px] text-ink">
+                <div className="mt-3 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                  <span className="display whitespace-nowrap text-[30px] font-bold tracking-[-0.8px] text-ink">
                     {subscription.price > 0
                       ? money(subscription.price)
                       : "Custom"}
@@ -383,14 +287,6 @@ export function BillingView({
                         ? "Update card"
                         : "Card and invoices"}
                   </Pill>
-                  <span className="flex-1" />
-                  <Pill
-                    size="sm"
-                    icon={ArrowRight}
-                    onClick={() => setSection("stripe")}
-                  >
-                    Next: connections
-                  </Pill>
                 </div>
               </Card>
             ) : (
@@ -423,31 +319,19 @@ export function BillingView({
               </>
             )}
           </div>
-        ) : null}
 
-        {shown === "budget" ? (
-          <>
-            {/* The creator budget is agreed with the Noni team during
-                onboarding and invoiced. The only thing a company ever does
-                here is pay the invoice Noni sent. */}
-            {!active ? (
-              <Card pad={16} className="flex flex-wrap items-center gap-3">
-                <span className="min-w-0 flex-1 text-[13.5px] font-semibold text-ink">
-                  You have no plan yet.
-                </span>
-                <Pill size="sm" onClick={() => setSection("plan")}>
-                  Pick a plan
-                </Pill>
-              </Card>
-            ) : null}
-            <div data-tour="billing-budget">
-              <Card pad={0}>
+          {/* The creator budget is agreed with the Noni team during
+              onboarding and invoiced. The only thing a company ever does
+              here is pay the invoice Noni sent. */}
+          {showRest ? (
+            <div data-tour="billing-budget" className="min-w-0">
+              <Card pad={0} className="h-full">
                 <div
                   className={`flex flex-wrap items-center gap-x-6 gap-y-4 px-[22px] pb-5 pt-[18px] ${
                     budgetDone ? "" : "rounded-t-[inherit] bg-blue-100/40"
                   }`}
                 >
-                  <span className="min-w-[240px] flex-1">
+                  <span className="min-w-[200px] flex-1">
                     <Label className="mb-2.5 block">Creator budget</Label>
                     <span className="display block text-[30px] font-bold tracking-[-0.8px] text-ink">
                       {limit > 0
@@ -514,42 +398,12 @@ export function BillingView({
                 </div>
               </Card>
             </div>
-
-
-            {billing.topUpHistory.length > 0 ? (
-              <Card pad={0}>
-                <Label className="block px-5 pb-1.5 pt-4">
-                  Budget payments
-                </Label>
-                {billing.topUpHistory.map((t, i) => (
-                  <div
-                    key={i}
-                    className="flex items-center gap-3 border-t border-line px-5 py-3"
-                  >
-                    <span className="inline-flex h-8 w-8 items-center justify-center bg-green-soft rounded-pill">
-                      <Plus size={14} className="text-green" />
-                    </span>
-                    <span className="flex-1 text-[14px] font-bold text-ink">
-                      {money(t.amt)}
-                      <span className="ml-2 font-semibold text-slate-400">
-                        {t.kind === "budget"
-                          ? "Budget invoice paid"
-                          : "Credit added"}
-                      </span>
-                    </span>
-                    <span className="text-[13px] font-semibold text-slate-400">
-                      {t.date}
-                    </span>
-                  </div>
-                ))}
-              </Card>
-            ) : null}
-          </>
-        ) : null}
+          ) : null}
+        </div>
 
         {/* Connections: two of them, each a logo, a name and one button. */}
-        {shown === "stripe" ? (
-          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+        {showRest ? (
+          <div ref={connections} className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
             <Card pad={22} className="flex items-center gap-4">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/brand/stripe.svg" alt="" className="h-10 w-10 shrink-0" />
@@ -577,6 +431,34 @@ export function BillingView({
           </div>
         ) : null}
 
+        {showRest && billing.topUpHistory.length > 0 ? (
+              <Card pad={0}>
+                <Label className="block px-5 pb-1.5 pt-4">
+                  Budget payments
+                </Label>
+                {billing.topUpHistory.map((t, i) => (
+                  <div
+                    key={i}
+                    className="flex items-center gap-3 border-t border-line px-5 py-3"
+                  >
+                    <span className="inline-flex h-8 w-8 items-center justify-center bg-green-soft rounded-pill">
+                      <Plus size={14} className="text-green" />
+                    </span>
+                    <span className="flex-1 text-[14px] font-bold text-ink">
+                      {money(t.amt)}
+                      <span className="ml-2 font-semibold text-slate-400">
+                        {t.kind === "budget"
+                          ? "Budget invoice paid"
+                          : "Credit added"}
+                      </span>
+                    </span>
+                    <span className="text-[13px] font-semibold text-slate-400">
+                      {t.date}
+                    </span>
+                  </div>
+                ))}
+              </Card>
+        ) : null}
       </div>
     </div>
   );

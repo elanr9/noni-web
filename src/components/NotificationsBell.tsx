@@ -107,7 +107,7 @@ export function NotificationsBell() {
   };
 
   return (
-    <div ref={wrap} className="relative shrink-0">
+    <div ref={wrap} className="shrink-0 md:relative">
       <button
         type="button"
         aria-label={
@@ -131,7 +131,7 @@ export function NotificationsBell() {
         ) : null}
       </button>
       {open ? (
-        <div className="absolute right-0 top-[calc(100%+8px)] z-40 flex max-h-[70vh] w-[380px] flex-col border border-line bg-white shadow-xl rounded-[18px] animate-om-rise">
+        <div className="z-40 flex max-h-[70vh] flex-col max-md:fixed max-md:inset-x-4 max-md:top-[64px] md:absolute md:right-0 md:top-[calc(100%+8px)] md:w-[380px] border border-line bg-white shadow-xl rounded-[18px] animate-om-rise">
           <div className="flex items-baseline justify-between px-4 pb-2 pt-3.5">
             <span className="text-[16px] font-bold tracking-[-0.3px] text-ink">
               Notifications

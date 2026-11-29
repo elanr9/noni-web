@@ -65,6 +65,16 @@ body {
   }
 }
 
+/* iOS Safari zooms the page into any field typed in below 16px and leaves
+   it zoomed and panned sideways. Phones get 16px fields everywhere. */
+@media (max-width: 767px) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
 .scrollbar-none::-webkit-scrollbar {
   display: none;
 }
