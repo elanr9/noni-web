@@ -91,3 +91,26 @@ export function birthYearFromAge(age: number): number {
 
 export const isLink = (u: string) => /^https?:\/\/\S+\.\S+/i.test(u.trim());
 export const cleanHandle = (v: string) => v.trim().replace(/^@+/, "").replace(/\s+/g, "");
+
+export type VideoPlatform = "tiktok" | "instagram" | "youtube" | "other";
+
+export function videoPlatform(url: string): VideoPlatform {
+  const u = url.toLowerCase();
+  if (u.includes("tiktok.com")) return "tiktok";
+  if (u.includes("instagram.com")) return "instagram";
+  if (u.includes("youtube.com") || u.includes("youtu.be")) return "youtube";
+  return "other";
+}
+
+export function youtubeId(url: string): string | null {
+  const m = url.match(/(?:youtu\.be\/|v=|\/shorts\/|\/embed\/)([A-Za-z0-9_-]{11})/);
+  return m ? m[1] : null;
+}
+
+/** 18400 to 18.4K. */
+export function shortCount(n: number | null | undefined): string | null {
+  if (n == null || n <= 0) return null;
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1).replace(/\.0$/, "")}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(n >= 10_000 ? 0 : 1).replace(/\.0$/, "")}K`;
+  return String(n);
+}

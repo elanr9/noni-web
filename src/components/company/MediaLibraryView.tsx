@@ -8,7 +8,7 @@
    the rows and companies.settings. */
 import { MediaGuide } from "@/components/company/MediaGuide";
 import { PostTextPreview } from "@/components/company/PostTextPreview";
-import { Check, ChevronLeft, ChevronRight, Clapperboard, Images, Pencil, Play, Plus, Trash2, Video } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Clapperboard, Images, Pencil, Play, Plus, Trash2 } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -45,7 +45,7 @@ const NOUN: Record<MediaKind, { one: string; many: string; add: string }> = {
 };
 
 const NAME_PLACEHOLDER: Record<MediaKind, string> = {
-  screenshot: "e.g. Chapter view, editor",
+  screenshot: "e.g. Chapter view",
   recording: "e.g. Highlight video",
 };
 
@@ -122,7 +122,7 @@ function usePageSize(): [(node: HTMLDivElement | null) => void, number] {
   return [ref, size];
 }
 
-function ThemeColorCard({ initial, fromSite }: { initial: string | null; fromSite: boolean }) {
+function ThemeColorCard({ initial }: { initial: string | null }) {
   const [color, setColor] = useState<string | null>(initial);
   const [draft, setDraft] = useState(initial ?? "");
   const [inputError, setInputError] = useState<string | null>(null);
@@ -166,11 +166,6 @@ function ThemeColorCard({ initial, fromSite }: { initial: string | null; fromSit
       <div className="flex flex-col gap-6 md:flex-row md:items-start">
         <div className="min-w-0 flex-1">
           <h2 className="m-0 text-[17px] font-bold tracking-[-0.3px] text-ink">Theme color</h2>
-          <p className="mb-0 mt-1 text-[13.5px] font-semibold leading-normal text-slate-400">
-            {fromSite && color === initial
-              ? "From your website. Colors the text on your posts."
-              : "Colors the text on your posts."}
-          </p>
 
           <div className="mt-4 flex flex-wrap items-center gap-2.5">
             {THEME_SWATCHES.map((hex) => {
@@ -235,7 +230,6 @@ function ThemeColorCard({ initial, fromSite }: { initial: string | null; fromSit
           style={{ aspectRatio: "9 / 16" }}
           aria-hidden
         >
-          <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/50 to-transparent" />
           <div className="relative flex max-w-[88%] justify-center text-center">
             <PostTextPreview text="Your caption here" color={color} fontSize={15} />
           </div>
@@ -256,7 +250,6 @@ function MediaTile({
   onEdit: () => void;
   onRemove: () => void;
 }) {
-  const KindIcon = item.kind === "recording" ? Video : Images;
   return (
     <div>
       <div
@@ -296,7 +289,6 @@ function MediaTile({
         </button>
       </div>
       <div className="mt-1.5 flex items-center gap-1.5 px-0.5">
-        <KindIcon size={12} className="shrink-0 text-slate-400" />
         <span
           className={`truncate text-[12px] ${item.title === null ? "font-semibold text-slate-400" : "font-bold text-ink"}`}
         >
@@ -311,9 +303,9 @@ function MediaTile({
         <button
           type="button"
           onClick={onEdit}
-          className="mt-1 inline-flex cursor-pointer items-center gap-1 border-none bg-transparent p-0 px-0.5 text-[11.5px] font-semibold text-blue-500 hover:underline"
+          className="mt-1 inline-flex cursor-pointer border-none bg-transparent p-0 px-0.5 text-[11.5px] font-semibold text-blue-500 hover:underline"
         >
-          <Pencil size={11} /> Add what it shows
+          Add what it shows
         </button>
       )}
     </div>
@@ -415,10 +407,6 @@ function NameMediaModal({
         if (!busy) onClose();
       }}
     >
-      <p className="mb-4 mt-0 text-[13.5px] font-semibold text-slate-500">
-        The name is the label you will see when adding it to a post. The explanation tells the AI
-        what the {kind === "recording" ? "recording" : "screenshot"} shows.
-      </p>
       <div className="flex items-center gap-3">
         <div className="relative flex h-24 w-[72px] shrink-0 items-center justify-center overflow-hidden bg-fill-quiet rounded-[10px]">
           {previewUrl ? (
@@ -458,15 +446,12 @@ function NameMediaModal({
           onChange={(e) => setDescription(e.target.value)}
           placeholder={
             kind === "recording"
-              ? "Optional. e.g. Tapping a play in the timeline jumps the video to that moment"
-              : "Optional. e.g. The chapter view with three chapters and the share button"
+              ? "e.g. Tap a moment in the timeline to jump to it"
+              : "e.g. Three chapters and the share button"
           }
           rows={3}
           className="w-full resize-y border-2 border-line-strong bg-white px-3.5 py-3 text-[14px] font-medium text-ink outline-none rounded-ops-sm focus:border-blue-500"
         />
-        <span className="text-[12px] font-semibold text-slate-400">
-          The AI reads this when it writes a post from this {kind === "recording" ? "recording" : "screenshot"}.
-        </span>
       </div>
       <div className="mt-5 flex justify-end">
         <Pill disabled={busy || trimmed.length === 0} onClick={save}>
@@ -510,8 +495,7 @@ function PreviewModal({
           onClick={onRename}
           className="mb-3 inline-flex cursor-pointer items-center gap-1.5 border-none bg-transparent p-0 text-[13px] font-semibold text-blue-500 hover:underline"
         >
-          <Pencil size={12} /> Add what it shows so the AI understands this{" "}
-          {item.kind === "recording" ? "recording" : "screenshot"}
+          <Pencil size={12} /> Add what it shows
         </button>
       )}
       <div className="flex max-h-[70vh] items-center justify-center overflow-hidden bg-ink rounded-ops-md">
@@ -530,7 +514,6 @@ export function MediaLibraryView({
   companyId,
   items,
   themeColor,
-  themeFromSite = false,
 }: MediaLibraryViewProps) {
   const [tab, setTab] = useState<Tab>("screenshot");
   /* The media tab last looked at, so uploads and counts have a kind on the Theme tab too. */
@@ -734,7 +717,7 @@ export function MediaLibraryView({
 
       {tab === "theme" ? (
         <Modal title="Color" onClose={() => setTab(kind)} width={620}>
-          <ThemeColorCard initial={themeColor} fromSite={themeFromSite} />
+          <ThemeColorCard initial={themeColor} />
         </Modal>
       ) : null}
 
@@ -846,9 +829,6 @@ export function MediaLibraryView({
 
       {confirm ? (
         <Modal title="Delete this media?" onClose={() => setConfirm(null)}>
-          <p className="mb-0 text-[14.5px] font-semibold leading-normal text-slate-500">
-            Posts already using it keep their copy.
-          </p>
           <div className="mt-5 flex justify-end gap-2">
             <Pill variant="quiet" onClick={() => setConfirm(null)}>
               Keep
