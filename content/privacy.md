@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Effective date:** August 9, 2026  
+**Effective date:** November 29, 2026  
 **Product:** Noni  
 **Operator:** FieldVision AI (“FieldVision,” “we,” “us,” or “our”)  
 **Contact:** founders@usenoni.app
@@ -34,7 +34,9 @@ Depending on how you sign up and what you provide, we may collect:
 
 ### 2.1.1 Legal and payout details for creators
 
-Before a creator signs an agreement or is paid, we collect their legal name, date of birth, and home address, and a confirmation that they work as an independent contractor. We use these to form the agreement, pay the creator, and meet tax reporting duties. Companies and other users never see them.
+Before a creator signs an agreement or is paid, we collect their legal name, date of birth, and home address, and a confirmation that they work as an independent contractor. We use these to form the agreement, pay the creator, and meet tax reporting duties. A company you sign an agreement with sees your legal name on that agreement. Companies and other users never see your date of birth or home address.
+
+- **Signature record.** When you sign an agreement we keep the signed text, your typed name and drawn signature, the time, and the IP address and device it was signed from. You and the company you signed with can open the signed copy. When you accept our Terms we keep the version, the time, and the IP address and device.
 
 - **Identity check.** A government ID, a selfie, and for US creators a Social Security Number are submitted directly to Stripe, our identity verification provider, on Stripe's own page. Noni receives the result (verified or not, and whether the name matches) and does not receive or store the ID image, the selfie, or the Social Security Number.
 - **Bank and tax details.** Bank account details and the tax form (W-9 or W-8BEN, including a Social Security Number or other taxpayer ID) are submitted directly to Mercury, our banking partner. Noni does not receive or store the Social Security Number or the bank account number.
@@ -125,7 +127,7 @@ We do not sell personal information.
 
 ## 5. Data retention
 
-We keep personal information for as long as your account is active and as needed to provide the Service, resolve disputes, enforce agreements, and meet legal, tax, and accounting requirements. Content and workflow records may be retained for brand operations and audit history while the relevant workspace remains active, unless deletion is requested and legally permitted.
+We keep personal information for as long as your account is active and as needed to provide the Service, resolve disputes, enforce agreements, and meet legal, tax, and accounting requirements. Signed agreements, their signature records, and payment and tax records are kept after an agreement ends and after an account is deleted, because you, the company, and we rely on them. Content and workflow records may be retained for brand operations and audit history while the relevant workspace remains active, unless deletion is requested and legally permitted.
 
 ---
 

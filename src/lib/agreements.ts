@@ -2,7 +2,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 
 /* An agreement written for one creator, with its signature record once it
-   is signed. Row level security decides
+   is signed. Signed ones are read from signed_agreements, the copy that is
+   never changed or deleted. Row level security decides
    who may read it: the creator who signed, a manager of the company, or the
    platform account. Names are read with the service client after that. */
 
@@ -23,11 +24,63 @@ export interface SignedAgreement {
   status: string;
   acceptedAt: string | null;
   acceptedBy: string | null;
+  /** Set once the creator left, was removed, or signed a newer agreement. */
+  endedAt?: string | null;
+}
+
+type ArchiveRow = {
+  id: string;
+  company_name: string;
+  contract_title: string;
+  contract_body: string;
+  contract_version: number | null;
+  contract_sha256: string;
+  signed_name: string;
+  signed_at: string;
+  signature_svg: string | null;
+  signed_ip: string | null;
+  signed_user_agent: string | null;
+  company_signed_name: string | null;
+  company_signed_at: string | null;
+  ended_at: string | null;
+};
+
+const ARCHIVE_COLUMNS =
+  "id, company_name, contract_title, contract_body, contract_version, contract_sha256, signed_name, signed_at, signature_svg, signed_ip, signed_user_agent, company_signed_name, company_signed_at, ended_at";
+
+function fromArchive(r: ArchiveRow): SignedAgreement {
+  return {
+    id: r.id,
+    title: r.contract_title.trim() || "Creator agreement",
+    body: r.contract_body.trim(),
+    version: r.contract_version,
+    sha256: r.contract_sha256,
+    signedName: r.signed_name,
+    signedAt: r.signed_at,
+    signature: r.signature_svg,
+    signedIp: r.signed_ip,
+    signedAgent: r.signed_user_agent,
+    companyName: r.company_name,
+    status: r.ended_at ? "ended" : "accepted",
+    acceptedAt: r.company_signed_at,
+    acceptedBy: r.company_signed_name,
+    endedAt: r.ended_at,
+  };
 }
 
 export async function getSignedAgreement(id: string): Promise<SignedAgreement | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const supabase = await createClient();
+  /* The permanent copy (migration 187) first: by its own id, or the newest one
+     made from this application. It is there after the creator leaves, signs a
+     newer agreement or deletes their account. */
+  const { data: kept } = await supabase
+    .from("signed_agreements" as never)
+    .select(ARCHIVE_COLUMNS)
+    .eq("id", id)
+    .maybeSingle();
+  if (kept) return fromArchive(kept as unknown as ArchiveRow);
+
   const { data } = await supabase
     .from("marketplace_applications" as never)
     .select(
@@ -53,6 +106,17 @@ export async function getSignedAgreement(id: string): Promise<SignedAgreement | 
     decided_at: string | null;
   } | null;
   if (!r || !r.contract_body) return null;
+
+  if (r.signed_at) {
+    const { data: copy } = await supabase
+      .from("signed_agreements" as never)
+      .select(ARCHIVE_COLUMNS)
+      .eq("application_id", r.id)
+      .order("signed_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (copy) return fromArchive(copy as unknown as ArchiveRow);
+  }
 
   const service = createServiceClient();
   const accepted = r.status === "accepted" || r.status === "offered";

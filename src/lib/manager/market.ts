@@ -28,12 +28,15 @@ export type Listing = CampaignTerms & {
   min_age: number;
   start_days: number;
   contract_title: string;
+  /** The standard terms plus the company's own section. Written by the server. */
   contract_body: string;
+  /** The company's own section, under the standard terms. */
+  extra_terms?: string | null;
   contract_version: number;
   opened_at: string | null;
 };
 
-export type ListingPatch = Partial<Omit<Listing, "id" | "company_id" | "contract_version" | "opened_at">>;
+export type ListingPatch = Partial<Omit<Listing, "id" | "company_id" | "contract_body" | "contract_version" | "opened_at">>;
 
 export type PortfolioLink = { url: string; note?: string };
 

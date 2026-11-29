@@ -20,42 +20,70 @@ export interface ContractRow {
 export async function getCompanyContracts(companyId: string): Promise<ContractRow[]> {
   if (!companyId) return [];
   const supabase = createServiceClient();
-  const { data } = await supabase
-    .from("marketplace_applications" as never)
-    .select("id, creator_id, listing_id, status, signed_at, decided_at, updated_at, start_date")
-    .eq("company_id", companyId)
-    .not("contract_body", "is", null)
-    .order("updated_at", { ascending: false });
-  const apps = (data ?? []) as unknown as {
+  /* Signed and ended: the permanent copies (migration 187), which stay after
+     a creator leaves, signs a newer agreement or deletes their account.
+     Waiting: agreements sent and not signed yet. */
+  const [{ data: kept }, { data: open }] = await Promise.all([
+    supabase
+      .from("signed_agreements" as never)
+      .select("id, creator_id, creator_name, signed_name, campaign_title, signed_at, start_date, ended_at")
+      .eq("company_id", companyId)
+      .order("signed_at", { ascending: false }),
+    supabase
+      .from("marketplace_applications" as never)
+      .select("id, creator_id, listing_id, decided_at, updated_at, start_date")
+      .eq("company_id", companyId)
+      .in("status", ["offered", "invited"])
+      .is("signed_at", null)
+      .not("contract_body", "is", null)
+      .order("updated_at", { ascending: false }),
+  ]);
+  const signed = (kept ?? []) as unknown as {
+    id: string;
+    creator_id: string;
+    creator_name: string | null;
+    signed_name: string;
+    campaign_title: string | null;
+    signed_at: string;
+    start_date: string | null;
+    ended_at: string | null;
+  }[];
+  const waiting = (open ?? []) as unknown as {
     id: string;
     creator_id: string;
     listing_id: string;
-    status: string;
-    signed_at: string | null;
     decided_at: string | null;
     updated_at: string;
     start_date: string | null;
   }[];
-  /* Signed ones always count; unsigned ones only while they are still open. */
-  const kept = apps.filter((a) => a.signed_at || a.status === "offered" || a.status === "invited");
-  if (kept.length === 0) return [];
 
-  const [{ data: people }, { data: listings }, { data: members }] = await Promise.all([
-    supabase.from("profiles").select("id, full_name").in("id", [...new Set(kept.map((a) => a.creator_id))]),
-    supabase.from("marketplace_listings" as never).select("id, title").in("id", [...new Set(kept.map((a) => a.listing_id))]),
-    supabase.from("company_members").select("profile_id, removed_at").eq("company_id", companyId),
-  ]);
+  const [{ data: people }, { data: listings }] = waiting.length
+    ? await Promise.all([
+        supabase.from("profiles").select("id, full_name").in("id", [...new Set(waiting.map((a) => a.creator_id))]),
+        supabase.from("marketplace_listings" as never).select("id, title").in("id", [...new Set(waiting.map((a) => a.listing_id))]),
+      ])
+    : [{ data: [] }, { data: [] }];
   const names = new Map((people ?? []).map((p) => [p.id as string, (p.full_name as string | null)?.trim() || "Creator"]));
   const titles = new Map(((listings ?? []) as unknown as { id: string; title: string | null }[]).map((l) => [l.id, l.title?.trim() || "Campaign"]));
-  const onTeam = new Set((members ?? []).filter((m) => !m.removed_at).map((m) => m.profile_id as string));
 
-  return kept.map((a) => ({
-    id: a.id,
-    creatorId: a.creator_id,
-    creator: names.get(a.creator_id) ?? "Creator",
-    campaign: titles.get(a.listing_id) ?? "Campaign",
-    state: !a.signed_at ? "waiting" : onTeam.has(a.creator_id) ? "signed" : "ended",
-    at: a.signed_at ?? a.decided_at ?? a.updated_at,
-    startDate: a.start_date,
-  }));
+  return [
+    ...waiting.map((a): ContractRow => ({
+      id: a.id,
+      creatorId: a.creator_id,
+      creator: names.get(a.creator_id) ?? "Creator",
+      campaign: titles.get(a.listing_id) ?? "Campaign",
+      state: "waiting",
+      at: a.decided_at ?? a.updated_at,
+      startDate: a.start_date,
+    })),
+    ...signed.map((s): ContractRow => ({
+      id: s.id,
+      creatorId: s.creator_id,
+      creator: s.creator_name?.trim() || s.signed_name,
+      campaign: s.campaign_title?.trim() || "Campaign",
+      state: s.ended_at ? "ended" : "signed",
+      at: s.signed_at,
+      startDate: s.start_date,
+    })),
+  ];
 }

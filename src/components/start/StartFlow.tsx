@@ -172,6 +172,12 @@ export function StartFlow({
               {starting ? "One sec…" : "Start subscription"}
               {starting ? null : <ArrowRight size={19} className="transition-transform duration-150 group-hover:translate-x-1" />}
             </button>
+            <p className="m-0 text-[13px] font-semibold text-slate-400">
+              By starting you agree to the{" "}
+              <a href="/terms" target="_blank" rel="noreferrer" className="text-slate-500 underline">
+                Terms
+              </a>
+            </p>
           </>
         ) : null}
 

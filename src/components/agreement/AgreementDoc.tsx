@@ -23,6 +23,7 @@ export function AgreementDoc({ a }: { a: SignedAgreement }) {
     ...(a.acceptedAt
       ? ([["Accepted", `${stamp(a.acceptedAt)}${a.acceptedBy ? ` by ${a.acceptedBy}` : ""}`]] as [string, string][])
       : []),
+    ...(a.endedAt ? ([["Ended", stamp(a.endedAt)]] as [string, string][]) : []),
     ...(a.version ? ([["Version", String(a.version)]] as [string, string][]) : []),
     ...(a.sha256 ? ([["SHA-256", a.sha256]] as [string, string][]) : []),
     ["Record", a.id],

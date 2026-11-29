@@ -329,6 +329,7 @@ function ListingEditor({
   const [minAge, setMinAge] = useState(String(listing?.min_age ?? 18));
   const [contractTitle, setContractTitle] = useState(listing?.contract_title ?? "Creator agreement");
   const [contract, setContract] = useState(listing?.contract_body ?? "");
+  const [extra, setExtra] = useState(listing?.extra_terms ?? "");
   const [open, setOpen] = useState(listing?.status === "open");
   const [busy, setBusy] = useState(false);
   const [logoFile, setLogoFile] = useState<File | null>(null);
@@ -368,7 +369,8 @@ function ListingEditor({
       spots: spots ? Math.max(1, Number(spots)) : null,
       min_age: Math.max(18, Number(minAge) || 18),
       contract_title: contractTitle.trim(),
-      ...(listing ? { contract_body: contract } : {}),
+      /* The standard terms are fixed; the company adds its own section under them. */
+      ...(listing ? { extra_terms: extra.trim() } : {}),
       status: listing ? (open ? "open" : listing.status === "open" ? "paused" : listing.status) : "draft",
     };
     const r = await saveListing(listing?.id ?? null, patch);
@@ -468,7 +470,8 @@ function ListingEditor({
             ) : (
               <>
                 <Field label="Title" value={contractTitle} onChange={(e) => setContractTitle(e.target.value.slice(0, 80))} />
-                <TextArea label="Terms" value={contract} onChange={(e) => setContract(e.target.value)} rows={8} />
+                <TextArea label="Your extra terms" value={extra} onChange={(e) => setExtra(e.target.value.slice(0, 4000))} rows={3} optional />
+                <AgreementText body={contract} className="max-h-[32vh] overflow-y-auto rounded-[12px] bg-fill-quiet p-4 text-[13px] leading-[1.55] text-ink" />
               </>
             )}
           </div>

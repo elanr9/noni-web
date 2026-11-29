@@ -1,5 +1,6 @@
 "use server";
 
+import { recordTermsAcceptance } from "@/lib/terms";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 
@@ -36,6 +37,11 @@ export async function startPlanCheckout(renderedFor: string): Promise<StartResul
   if (!plan) return { ok: false, error: "Your plan is not ready yet." };
   const status = typeof row?.subscription_status === "string" ? row.subscription_status : "none";
   if (status !== "none") return { ok: true, redirectUrl: "/admin" };
+
+  /* Start subscription is the company accepting the Terms: kept on record
+     with who, when and from where before anything is charged. */
+  const termsError = await recordTermsAcceptance("company", companyId);
+  if (termsError) return { ok: false, error: termsError };
 
   if (stripeSimulated() || row?.billing_simulated === true) {
     const error =

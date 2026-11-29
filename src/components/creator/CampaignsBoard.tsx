@@ -469,7 +469,7 @@ function SignStep({ l, signed, setSigned, signature, setSignature }: { l: FeedLi
       <p className="m-0 text-[17px] font-bold text-ink">{l.contract_title || "Agreement"}</p>
       <AgreementText body={l.contract_body} className="max-h-[32vh] overflow-y-auto rounded-[14px] bg-fill-quiet p-4 text-[14px] leading-[1.55] text-ink" />
       <label className="flex flex-col gap-[7px]">
-        <span className="text-[13px] font-semibold text-slate-500">Full name</span>
+        <span className="text-[13px] font-semibold text-slate-500">Full legal name</span>
         <input
           value={signed}
           onChange={(e) => setSigned(e.target.value)}
