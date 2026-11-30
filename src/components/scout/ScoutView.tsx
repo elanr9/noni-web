@@ -823,6 +823,9 @@ export function ScoutView({
 
   const accent = data.color ?? "#1BA6EE";
   const running = Boolean(data.run && ACTIVE_RUN.includes(data.run.status));
+  /* One search per company: once it is done the company works through who
+     it found. Noni (ops, which passes a company) can always run another. */
+  const canSearch = Boolean(companyId) || data.run?.status !== "done";
 
   const pull = useCallback(async () => {
     const r = await refreshScout(companyId);
@@ -837,7 +840,7 @@ export function ScoutView({
 
   const last = data.run;
   const outcome =
-    !last || running || closedRun === last.id
+    !last || running || !canSearch || closedRun === last.id
       ? null
       : last.status === "failed"
         ? "Search stopped"
@@ -854,7 +857,7 @@ export function ScoutView({
 
   const nFilters = filterCount(filters);
   const [finding, setFinding] = useState(false);
-  /* Typing narrows the board at once; Enter searches TikTok and Instagram for it. */
+  /* Typing narrows the board at once. */
   const [query, setQuery] = useState("");
   const typed = query.trim();
   const haystacks = useMemo(() => new Map(data.creators.map((c) => [c.id, searchText(c)])), [data.creators]);
@@ -862,7 +865,7 @@ export function ScoutView({
   /* A new search for exactly the people the filters ask for. The filters
      stay on, so the matches land in this view as they are vetted. */
   const findMore = async () => {
-    if (finding || running) return;
+    if (finding || running || !canSearch) return;
     setFinding(true);
     setError(null);
     const r = await startScout({ companyId, brief: typed || (data.run?.brief ?? ""), seeds: [], ...searchFromFilters(filters) });
@@ -1001,10 +1004,12 @@ export function ScoutView({
                   className="min-w-0 flex-1 border-none bg-transparent text-[14px] font-semibold text-ink outline-none placeholder:text-slate-400"
                 />
               </label>
-              <Pill size="sm" icon={Plus} disabled={running} onClick={() => setSearching(true)} style={{ backgroundColor: accent, boxShadow: "none" }}>
-                <span className="max-md:hidden">New search</span>
-                <span className="md:hidden">New</span>
-              </Pill>
+              {canSearch ? (
+                <Pill size="sm" icon={Plus} disabled={running} onClick={() => setSearching(true)} style={{ backgroundColor: accent, boxShadow: "none" }}>
+                  <span className="max-md:hidden">New search</span>
+                  <span className="md:hidden">New</span>
+                </Pill>
+              ) : null}
             </form>
           ) : null}
         </div>
@@ -1155,7 +1160,7 @@ export function ScoutView({
             </span>
             {nFilters || typed ? (
               <span className="flex items-center gap-2">
-                {running ? null : (
+                {running || !canSearch ? null : (
                   <Pill size="sm" icon={Search} loading={finding} onClick={() => void findMore()} style={{ backgroundColor: accent, boxShadow: "none" }}>
                     Find more
                   </Pill>
@@ -1199,7 +1204,7 @@ export function ScoutView({
           count={list.length}
           accent={accent}
           onClose={() => setFiltering(false)}
-          onFindMore={running ? undefined : () => void findMore()}
+          onFindMore={running || !canSearch ? undefined : () => void findMore()}
           finding={finding}
         />
       ) : null}
