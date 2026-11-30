@@ -183,37 +183,6 @@ const SORT_STAT: Record<ScoutSort, "followers" | "posts" | "engagement" | null> 
   "Most engaged": "engagement",
 };
 
-function Stats({ c, lit, accent, wide = false }: { c: ScoutCreator; lit: "followers" | "posts" | "engagement" | null; accent: string; wide?: boolean }) {
-  const cells: { key: string; value: string; label: string }[] = [
-    { key: "followers", value: c.followers !== null ? compact(c.followers) : "", label: "Followers" },
-    { key: "posts", value: perWeek(c.posts_per_week), label: wide ? "Posts a week" : "Posts/wk" },
-    { key: "engagement", value: c.engagement_rate !== null ? `${c.engagement_rate}%` : "", label: wide ? "Engagement" : "Eng. rate" },
-    ...(wide
-      ? [
-          { key: "last", value: lastPosted(c.last_post_at), label: "Last post" },
-          { key: "views", value: c.median_views !== null ? compact(c.median_views) : "", label: "Median views" },
-        ]
-      : []),
-  ];
-  const known = cells.filter((x) => x.value);
-  if (!known.length) return null;
-  return (
-    <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${known.length}, minmax(0, 1fr))` }}>
-      {known.map((x) => (
-        <span key={x.key} className="flex min-w-0 flex-col rounded-[10px] bg-fill-quiet px-2 py-1.5">
-          <span
-            className="truncate text-[14px] font-bold tabular-nums leading-[1.25] text-ink"
-            style={lit === x.key && x.value ? { color: accent } : undefined}
-          >
-            {x.value}
-          </span>
-          <span className="truncate text-[10px] font-semibold leading-[1.3] text-slate-400">{x.label}</span>
-        </span>
-      ))}
-    </div>
-  );
-}
-
 /* The card's numbers on one line: the three Scout knows, never an empty
    slot. One that does not fit wraps out of sight whole instead of cut off. */
 function StatLine({ c, lit, accent }: { c: ScoutCreator; lit: "followers" | "posts" | "engagement" | null; accent: string }) {
@@ -442,82 +411,102 @@ function CreatorModal({
     if (c.status === "match") window.setTimeout(() => onMove("contacted"), 500);
   };
 
+  const covers = c.videos.filter((v) => v.cover).slice(0, 6);
+  const tall = covers.length > 3;
+  const numbers =
+    c.source === "link"
+      ? []
+      : [
+          { value: c.followers !== null ? compact(c.followers) : "", label: "Followers" },
+          { value: perWeek(c.posts_per_week), label: "A week" },
+          { value: c.engagement_rate !== null ? `${c.engagement_rate}%` : "", label: "Engaged" },
+          { value: c.median_views !== null ? compact(c.median_views) : "", label: "Views" },
+          { value: lastPosted(c.last_post_at), label: "Last post" },
+        ].filter((x) => x.value);
+  const facts = [...who, ...c.tags];
+  const canSend = c.status === "match" || c.status === "contacted" || c.status === "replied";
+
   return (
-    <Modal onClose={() => { if (dirty) onSaveDm(stored(dm)); onClose(); }} width={640}>
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center gap-3">
-          <Face c={c} size={48} />
-          <span className="min-w-0 flex-1">
-            <a
-              href={profileUrl(c.platform, c.handle)}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center gap-1.5 text-[18px] font-bold text-ink no-underline hover:underline"
-            >
-              <PlatformMark platform={c.platform} size={15} />@{c.handle}
-            </a>
-            <span className="block text-[13px] font-semibold text-slate-400">{c.name ?? ""}</span>
-          </span>
-          {rank !== null ? <Chip tone={scoreTone(rank)} className="mr-10">{rank}</Chip> : null}
-        </div>
-
-        {c.source !== "link" ? <Stats c={c} lit={null} accent={accent} wide /> : null}
-
-        {c.why ? <p className="m-0 text-[14px] font-semibold leading-[1.45] text-ink">{c.why}</p> : null}
-
-        {c.videos.some((v) => v.cover) ? (
-          <div className="grid grid-cols-6 gap-1.5">
-            {c.videos.filter((v) => v.cover).slice(0, 6).map((v) => (
-              <Cover key={v.url} url={v.url} cover={v.cover} views={v.views} className="aspect-[3/4]" />
+    <Modal onClose={() => { if (dirty) onSaveDm(stored(dm)); onClose(); }} width={covers.length ? 900 : 520}>
+      <div className={covers.length ? "grid gap-6 md:grid-cols-[350px_minmax(0,1fr)]" : ""}>
+        {covers.length ? (
+          <div className={`grid grid-cols-3 gap-1.5 ${tall ? "md:min-h-[430px] md:grid-rows-2" : "self-start"}`}>
+            {covers.map((v) => (
+              <Cover
+                key={v.url}
+                url={v.url}
+                cover={v.cover}
+                views={v.views}
+                className={tall ? "aspect-[3/4] md:aspect-auto md:h-full" : "aspect-[9/16]"}
+              />
             ))}
           </div>
         ) : null}
 
-        {c.bio ? <p className="m-0 text-[13px] font-medium leading-[1.45] text-slate-500">{c.bio}</p> : null}
-
-        {c.tags.length || who.length ? (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {who.map((t) => (
-              <Chip key={t} tone="blue">
-                {t}
-              </Chip>
-            ))}
-            {c.tags.map((t) => (
-              <Chip key={t} tone="slate">
-                {t}
-              </Chip>
-            ))}
+        <div className="flex min-w-0 flex-col">
+          <div className="flex items-center gap-3.5 pr-11">
+            <Face c={c} size={56} />
+            <span className="min-w-0 flex-1">
+              <span className="flex items-baseline gap-2.5">
+                <a
+                  href={profileUrl(c.platform, c.handle)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex min-w-0 items-center gap-1.5 text-[20px] font-bold tracking-[-0.3px] text-ink no-underline hover:underline"
+                >
+                  <PlatformMark platform={c.platform} size={16} />
+                  <span className="min-w-0 [overflow-wrap:anywhere]">@{c.handle}</span>
+                </a>
+                {rank !== null ? <span className={`text-[16px] font-bold tabular-nums ${SCORE_INK[scoreTone(rank)]}`}>{rank}</span> : null}
+              </span>
+              {c.name ? <span className="mt-0.5 block text-[13.5px] font-semibold text-slate-400">{c.name}</span> : null}
+            </span>
           </div>
-        ) : null}
 
-        {c.dm !== null || c.status === "match" ? (
-          <label className="flex flex-col gap-[7px]">
-            <span className="text-[12px] font-semibold text-slate-400">Message</span>
+          {numbers.length ? (
+            <div className="mt-5 flex border-y border-line py-3.5">
+              {numbers.map((x) => (
+                <span key={x.label} className="flex min-w-0 flex-1 flex-col border-l border-line pl-3.5 first:border-l-0 first:pl-0">
+                  <span className="text-[19px] font-bold tabular-nums leading-[1.2] tracking-[-0.3px] text-ink">{x.value}</span>
+                  <span className="mt-0.5 text-[11.5px] font-semibold text-slate-400">{x.label}</span>
+                </span>
+              ))}
+            </div>
+          ) : null}
+
+          {c.why ? <p className="m-0 mt-4 text-[15px] font-semibold leading-[1.45] text-ink">{c.why}</p> : null}
+          {c.bio ? <p className="m-0 mt-2 text-[13px] font-medium leading-[1.45] text-slate-500">{c.bio}</p> : null}
+          {facts.length ? <p className="m-0 mt-2 text-[12.5px] font-semibold leading-[1.5] text-slate-400">{facts.join(" · ")}</p> : null}
+
+          {c.dm !== null || c.status === "match" ? (
             <textarea
+              aria-label="Message"
               value={dm}
               onChange={(e) => setDmText(e.target.value)}
-              rows={4}
+              rows={5}
               disabled={writing}
               placeholder={writing ? "Writing" : undefined}
-              className="box-border w-full resize-none rounded-ops-sm border border-line bg-white px-3.5 py-2.5 text-[14.5px] font-semibold leading-[1.45] text-ink outline-none focus:border-blue-500"
+              className="mt-4 box-border min-h-[128px] w-full flex-1 resize-none rounded-[18px] border border-transparent bg-fill-quiet px-4 py-3.5 text-[14.5px] font-semibold leading-[1.5] text-ink outline-none transition-colors placeholder:text-slate-400 focus:border-line focus:bg-white"
             />
-          </label>
-        ) : null}
-
-        <div className="flex items-center gap-2.5">
-          {c.status === "match" || c.status === "contacted" || c.status === "replied" ? (
-            <Pill icon={copied ? Check : MessageCircle} loading={writing} disabled={writing} onClick={send} className="flex-1" style={{ backgroundColor: accent, boxShadow: "none" }}>
-              {copied ? "Copied" : "Copy and open profile"}
-            </Pill>
           ) : null}
-          {c.email && c.email_body ? (
-            <a
-              href={`mailto:${c.email}?subject=${encodeURIComponent(c.email_subject ?? "")}&body=${encodeURIComponent(c.email_body.replace(/\{link\}/g, link))}`}
-              onClick={() => c.status === "match" && window.setTimeout(() => onMove("contacted"), 400)}
-              className="inline-flex items-center gap-[7px] rounded-pill bg-fill-quiet px-[22px] py-3 text-[14.5px] font-bold text-ink no-underline"
-            >
-              <Mail size={16} /> Email
-            </a>
+
+          {canSend || (c.email && c.email_body) ? (
+            <div className="mt-3 flex items-center gap-2.5">
+              {canSend ? (
+                <Pill icon={copied ? Check : MessageCircle} loading={writing} disabled={writing} onClick={send} className="flex-1" style={{ backgroundColor: accent, boxShadow: "none" }}>
+                  {copied ? "Copied" : "Copy and open profile"}
+                </Pill>
+              ) : null}
+              {c.email && c.email_body ? (
+                <a
+                  href={`mailto:${c.email}?subject=${encodeURIComponent(c.email_subject ?? "")}&body=${encodeURIComponent(c.email_body.replace(/\{link\}/g, link))}`}
+                  onClick={() => c.status === "match" && window.setTimeout(() => onMove("contacted"), 400)}
+                  className="inline-flex items-center gap-[7px] rounded-pill bg-fill-quiet px-[22px] py-3 text-[14.5px] font-bold text-ink no-underline"
+                >
+                  <Mail size={16} /> Email
+                </a>
+              ) : null}
+            </div>
           ) : null}
         </div>
       </div>
