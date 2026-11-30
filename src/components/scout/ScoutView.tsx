@@ -16,7 +16,7 @@ import {
   X,
 } from "lucide-react";
 import Image from "next/image";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { refreshScout, startScout, updateScoutCreator, writeScoutMessage } from "@/app/admin/scout/actions";
 import { Burst } from "@/components/admin/brain/BrainConfirm";
@@ -62,22 +62,24 @@ const TABS = [
 ] as const satisfies ReadonlyArray<{ key: string; label: string; has: readonly ScoutStatus[] }>;
 type TabKey = (typeof TABS)[number]["key"];
 
-/* The board never scrolls and never clips: on a laptop it measures the room
-   it has and shows as many full rows of cards as fit. A phone pages eight
-   and scrolls. */
-const CARD_MIN = 248;
+/* The board never scrolls and never clips: it measures the room it has and
+   shows as many columns and full rows of cards as fit, whatever the window
+   or the sidebar is doing. A phone gets one column and scrolls. */
+const CARD_W = 236;
+const CARD_MIN = 228;
 const GAP = 12;
 
-function useBoard(node: HTMLDivElement | null): { perPage: number; rows: number | null } {
-  const [board, setBoard] = useState<{ perPage: number; rows: number | null }>({ perPage: 8, rows: null });
+type Board = { cols: number | null; rows: number | null; perPage: number };
+
+function useBoard(node: HTMLDivElement | null): Board {
+  const [board, setBoard] = useState<Board>({ cols: null, rows: null, perPage: 8 });
   useEffect(() => {
     if (!node) return;
     const measure = () => {
-      const w = window.innerWidth;
-      const cols = w >= 1280 ? 4 : 3;
-      const rows = w < 1024 ? null : Math.max(1, Math.min(3, Math.floor((node.clientHeight + GAP) / (CARD_MIN + GAP))));
-      const perPage = rows === null ? 8 : cols * rows;
-      setBoard((b) => (b.rows === rows && b.perPage === perPage ? b : { perPage, rows }));
+      const cols = Math.max(1, Math.min(6, Math.floor((node.clientWidth + GAP) / (CARD_W + GAP))));
+      const rows = window.innerWidth < 1024 ? null : Math.max(1, Math.min(4, Math.floor((node.clientHeight + GAP) / (CARD_MIN + GAP))));
+      const perPage = rows === null ? (cols > 2 ? cols * 3 : 8) : cols * rows;
+      setBoard((b) => (b.cols === cols && b.rows === rows && b.perPage === perPage ? b : { cols, rows, perPage }));
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -166,6 +168,7 @@ function scoreTone(score: number | null): "green" | "blue" | "slate" {
   if (score === null) return "slate";
   return score >= 80 ? "green" : score >= 60 ? "blue" : "slate";
 }
+const SCORE_INK = { green: "text-green", blue: "text-blue-700", slate: "text-slate-500" } as const;
 
 const KIND_LABEL = { ugc: "UGC", creator: "Creator", niche: "In the niche" } as const;
 const GENDER_LABEL = { female: "Women", male: "Men" } as const;
@@ -224,7 +227,7 @@ function StatLine({ c, lit, accent }: { c: ScoutCreator; lit: "followers" | "pos
     .slice(0, 3);
   if (!cells.length) return null;
   return (
-    <div className="flex h-[18px] flex-wrap items-baseline gap-x-3 overflow-hidden whitespace-nowrap text-[12px] font-semibold leading-[18px] text-slate-400">
+    <div className="flex h-[18px] flex-wrap items-baseline gap-x-3 overflow-hidden whitespace-nowrap text-[12px] font-medium leading-[18px] text-slate-400">
       {cells.map((x) => (
         <span key={x.key} className="shrink-0">
           <span className="text-[13.5px] font-bold tabular-nums text-ink" style={lit === x.key ? { color: accent } : undefined}>
@@ -267,10 +270,7 @@ function CreatorCard({
   const [burst, setBurst] = useState(false);
   const covers = c.videos.slice(0, 3);
   const rank = rankOf(c);
-  const posted = lastPosted(c.last_post_at);
-  const under = [c.kind ? KIND_LABEL[c.kind] : null, posted ? (posted === "Today" ? "Posted today" : `Posted ${posted} ago`) : null]
-    .filter(Boolean)
-    .join(" · ");
+  const why = c.why ?? (c.source === "link" ? "Applied with your join link" : "");
 
   const message = () => {
     const text = messageFor(c, link);
@@ -287,30 +287,32 @@ function CreatorCard({
 
   return (
     <Card pad={0} lift onClick={onOpen} className="relative flex h-full min-h-0 cursor-pointer flex-col overflow-hidden">
-      <div className="grid h-[170px] min-h-0 grid-cols-3 gap-1 p-1.5 pb-0 lg:h-auto lg:flex-1">
-        {covers.length
-          ? covers.map((v) => <Cover key={v.url} url={v.url} cover={v.cover} views={v.views} className="h-full" />)
-          : [0, 1, 2].map((i) => <span key={i} className="rounded-[10px] bg-fill-quiet" />)}
+      <div className="relative grid h-[170px] min-h-0 grid-cols-3 gap-1 p-1.5 pb-0 lg:h-auto lg:flex-1">
+        {covers.length ? (
+          covers.map((v) => <Cover key={v.url} url={v.url} cover={v.cover} views={v.views} className="h-full" />)
+        ) : (
+          <span className="col-span-3 flex items-center justify-center rounded-[10px] bg-fill-quiet">
+            <Face c={c} size={56} />
+          </span>
+        )}
       </div>
 
-      <div className="flex shrink-0 flex-col gap-2 px-3.5 pb-3 pt-2.5">
-        <div className="flex items-center gap-2.5">
-          <Face c={c} size={30} />
-          <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-1.5 text-[14px] font-bold text-ink">
-              <PlatformMark platform={c.platform} />
-              <span className="truncate">@{c.handle}</span>
-            </span>
-            <span className="block truncate text-[12px] font-semibold text-slate-400">{under || c.name || ""}</span>
-          </span>
-          {rank !== null ? <Chip tone={scoreTone(rank)}>{rank}</Chip> : null}
-        </div>
+      <div className="flex shrink-0 flex-col gap-1.5 px-3.5 pb-3 pt-2.5">
+        {/* The whole handle, always: a long one is set smaller. */}
+        <span
+          className={`flex items-center gap-1.5 font-bold leading-[20px] text-ink ${
+            c.handle.length > 22 ? "text-[11.5px]" : c.handle.length > 19 ? "text-[12.5px]" : "text-[14px]"
+          }`}
+        >
+          <PlatformMark platform={c.platform} />
+          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">@{c.handle}</span>
+          {rank !== null ? <span className={`shrink-0 text-[13px] tabular-nums ${SCORE_INK[scoreTone(rank)]}`}>{rank}</span> : null}
+        </span>
 
         {c.source !== "link" ? <StatLine c={c} lit={lit} accent={accent} /> : null}
 
-        <p className="m-0 line-clamp-2 h-[36px] text-[13px] font-semibold leading-[18px] text-slate-600">
-          {c.why ?? (c.source === "link" ? "Applied with your join link" : "")}
-        </p>
+        {/* Three whole lines, no cut off words. */}
+        <p className={`m-0 mb-1 h-[51px] overflow-hidden font-medium leading-[17px] text-slate-600 ${why.length > 92 ? "text-[11.5px]" : "text-[12.5px]"}`}>{why}</p>
 
         <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
           {c.status === "match" ? (
@@ -454,7 +456,7 @@ function CreatorModal({
             >
               <PlatformMark platform={c.platform} size={15} />@{c.handle}
             </a>
-            <span className="block truncate text-[13px] font-semibold text-slate-400">{c.name ?? ""}</span>
+            <span className="block text-[13px] font-semibold text-slate-400">{c.name ?? ""}</span>
           </span>
           {rank !== null ? <Chip tone={scoreTone(rank)} className="mr-10">{rank}</Chip> : null}
         </div>
@@ -471,7 +473,9 @@ function CreatorModal({
           </div>
         ) : null}
 
-        {c.bio || c.tags.length || who.length ? (
+        {c.bio ? <p className="m-0 text-[13px] font-medium leading-[1.45] text-slate-500">{c.bio}</p> : null}
+
+        {c.tags.length || who.length ? (
           <div className="flex flex-wrap items-center gap-1.5">
             {who.map((t) => (
               <Chip key={t} tone="blue">
@@ -483,7 +487,6 @@ function CreatorModal({
                 {t}
               </Chip>
             ))}
-            {c.bio ? <span className="line-clamp-2 text-[13px] font-semibold text-slate-500">{c.bio}</span> : null}
           </div>
         ) : null}
 
@@ -806,7 +809,7 @@ export function ScoutView({
   const [data, setData] = useState(initial);
   const [tab, setTab] = useState<TabKey>("match");
   const [boardNode, setBoardNode] = useState<HTMLDivElement | null>(null);
-  const { perPage: PER_PAGE, rows } = useBoard(boardNode);
+  const { perPage: PER_PAGE, rows, cols } = useBoard(boardNode);
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState<string | null>(initialOpen);
   const [searching, setSearching] = useState(false);
@@ -994,7 +997,7 @@ export function ScoutView({
                     setQuery(e.target.value);
                     setPage(0);
                   }}
-                  placeholder="Search creators"
+                  placeholder="Search"
                   className="min-w-0 flex-1 border-none bg-transparent text-[14px] font-semibold text-ink outline-none placeholder:text-slate-400"
                 />
               </label>
@@ -1043,7 +1046,8 @@ export function ScoutView({
                 tab === t.key ? "border-ink bg-ink text-white" : "border-line bg-white text-slate-500 hover:text-ink"
               }`}
             >
-              {t.label} <span className="tabular-nums opacity-70">{counts[t.key]}</span>
+              {t.label}
+              {counts[t.key] ? <span className="ml-1.5 tabular-nums opacity-70">{counts[t.key]}</span> : null}
             </button>
           ))}
         </div>
@@ -1052,7 +1056,7 @@ export function ScoutView({
           {outcome && !error ? (
             <span
               title={companyId ? (last?.error ?? undefined) : undefined}
-              className="inline-flex animate-om-pop items-center gap-1 whitespace-nowrap rounded-pill bg-fill-quiet py-1 pl-3.5 pr-1 text-[13px] font-bold text-slate-500"
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-pill bg-fill-quiet py-1 pl-3.5 pr-1 text-[13px] font-bold text-slate-500"
             >
               {outcome}
               <button
@@ -1126,21 +1130,22 @@ export function ScoutView({
       <div ref={setBoardNode} className="min-h-0 flex-1">
         {shown.length ? (
           <div
-            key={`${tab}-${sort}-${nFilters}-${typed}-${safePage}`}
-            className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:h-full lg:grid-cols-3 xl:grid-cols-4"
-            style={rows ? { gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` } : undefined}
+            className={`grid gap-3 lg:h-full ${cols ? "" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"}`}
+            style={{
+              ...(cols ? { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` } : null),
+              ...(rows ? { gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` } : null),
+            }}
           >
-            {shown.map((c, i) => (
-              <div key={c.id} className="h-full min-h-0 animate-om-pop" style={{ animationDelay: `${i * 35}ms` } as CSSProperties}>
-                <CreatorCard
-                  c={c}
-                  accent={accent}
-                  link={joinUrl(origin, data.joinSlug, c.code)}
-                  lit={SORT_STAT[sort]}
-                  onOpen={() => setOpen(c.id)}
-                  onMove={(s) => void move(c.id, s)}
-                />
-              </div>
+            {shown.map((c) => (
+              <CreatorCard
+                key={c.id}
+                c={c}
+                accent={accent}
+                link={joinUrl(origin, data.joinSlug, c.code)}
+                lit={SORT_STAT[sort]}
+                onOpen={() => setOpen(c.id)}
+                onMove={(s) => void move(c.id, s)}
+              />
             ))}
           </div>
         ) : (
