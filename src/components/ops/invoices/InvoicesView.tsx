@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { saveBudget, sendMonthInvoice } from "@/app/ops/invoices/actions";
-import { Avatar, Card, Chip, PageHead, Pill, type ChipTone } from "@/components/kit";
+import { CompanyMark } from "@/components/CompanySwitcher";
+import { Card, Chip, PageHead, Pill, type ChipTone } from "@/components/kit";
 import { invoiceFor, shiftMonth, type InvoiceRow, type InvoiceStatus } from "@/lib/ops/invoices";
 
 /* One month of creator budget invoices. Each row is a company: the budget
@@ -212,7 +213,7 @@ export function InvoicesView({ month, current, rows }: { month: string; current:
                   : ["", "slate" as ChipTone];
           return (
             <div key={id} className="flex min-h-[72px] items-center gap-3.5 border-b border-line px-5 py-3 last:border-b-0">
-              <Avatar name={r.name} size={38} />
+              <CompanyMark name={r.name} logoPath={r.logoPath} size={38} />
               <span className="min-w-0 flex-1">
                 <Link href={`/ops/companies/${id}`} className="block truncate text-[15px] font-bold text-ink no-underline hover:text-blue-600">
                   {r.name}

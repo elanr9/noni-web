@@ -3,7 +3,8 @@
 import { ChevronRight, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { Avatar, Card, Chip, PageHead, Pill } from "@/components/kit";
+import { CompanyMark } from "@/components/CompanySwitcher";
+import { Card, Chip, PageHead, Pill } from "@/components/kit";
 import { statusTone } from "@/lib/ops/mock-data";
 import type { Company } from "@/lib/ops/types";
 import { NewCompanyModal } from "./NewCompanyModal";
@@ -16,7 +17,7 @@ function CompanyRow({ c, last }: { c: Company; last: boolean }) {
         last ? "" : "border-b border-line"
       }`}
     >
-      <Avatar name={c.name} size={38} />
+      <CompanyMark name={c.name} logoPath={c.logoPath ?? null} size={38} />
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] font-bold text-ink">{c.name}</span>
         <span className="mt-0.5 block text-[13px] font-semibold text-slate-400">

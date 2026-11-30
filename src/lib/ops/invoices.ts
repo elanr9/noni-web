@@ -11,6 +11,7 @@ export type InvoiceStatus = "todo" | "billing" | "open" | "paid" | "skipped" | "
 export interface InvoiceRow {
   companyId: string;
   name: string;
+  logoPath: string | null;
   /** The agreed monthly budget now, in cents. */
   budgetCents: number;
   /** What is on the balance now: carried into the next invoice. */
@@ -54,7 +55,7 @@ export async function getInvoiceMonth(month: string): Promise<InvoiceRow[]> {
     supabase
       .from("company_billing")
       .select("company_id, monthly_budget_cents, credit_balance_cents, subscription_status, billing_simulated"),
-    supabase.from("companies").select("id, name"),
+    supabase.from("companies").select("id, name, logo_path"),
     supabase
       .from("company_budget_invoices")
       .select("company_id, period_start, budget_cents, leftover_cents, amount_cents, status, error")
@@ -64,6 +65,7 @@ export async function getInvoiceMonth(month: string): Promise<InvoiceRow[]> {
   ]);
 
   const names = new Map((companies ?? []).map((c) => [c.id as string, c.name as string]));
+  const logos = new Map((companies ?? []).map((c) => [c.id as string, (c.logo_path as string | null) ?? null]));
   const sentBy = new Map((sent ?? []).map((r) => [r.company_id as string, r]));
   const unpaidBy = new Map<string, number>();
   for (const r of open ?? []) {
@@ -86,6 +88,7 @@ export async function getInvoiceMonth(month: string): Promise<InvoiceRow[]> {
     rows.push({
       companyId: id,
       name,
+      logoPath: logos.get(id) ?? null,
       budgetCents,
       balanceCents: Number(b.credit_balance_cents ?? 0),
       unpaidCents: unpaidBy.get(id) ?? 0,

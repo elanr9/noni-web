@@ -25,6 +25,7 @@ export interface CompanyDeltas {
 export interface Company {
   id: string;
   name: string;
+  logoPath?: string | null;
   website: string;
   admin: CompanyAdmin;
   admins: number;

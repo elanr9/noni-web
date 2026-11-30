@@ -233,7 +233,7 @@ export function OpsShell({
           <div className="flex shrink-0 justify-center px-11 pt-4">
             <CommandSearch index={searchIndex} onSelect={onSearchSelect} />
           </div>
-          <div className="scrollbar-none flex-1 overflow-y-auto">
+          <div className="page-scroll scrollbar-none flex-1 overflow-y-auto">
             <div
               key={pathname}
               className="mx-auto max-w-[1100px] px-11 pb-[72px] pt-[30px] animate-om-rise"

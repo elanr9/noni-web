@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export default async function OpsScoutPage() {
   const db = createServiceClient();
   const [{ data: companies }, { data: creators }, { data: runs }] = await Promise.all([
-    db.from("companies").select("id, name, website").order("created_at", { ascending: false }),
+    db.from("companies").select("id, name, website, logo_path").order("created_at", { ascending: false }),
     db.from("scout_creators").select("company_id, status").limit(50000),
     db.from("scout_runs").select("company_id, status, created_at").order("created_at", { ascending: false }).limit(500),
   ]);
@@ -18,6 +18,7 @@ export default async function OpsScoutPage() {
       id: c.id as string,
       name: c.name as string,
       website: (c.website as string | null) ?? null,
+      logoPath: (c.logo_path as string | null) ?? null,
       matches: mine.filter((x) => x.status === "match").length,
       contacted: mine.filter((x) => x.status === "contacted" || x.status === "replied").length,
       joined: mine.filter((x) => x.status === "joined").length,

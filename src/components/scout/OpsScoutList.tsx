@@ -1,11 +1,13 @@
 import Link from "next/link";
 
-import { Avatar, Card, Chip, PageHead } from "@/components/kit";
+import { CompanyMark } from "@/components/CompanySwitcher";
+import { Card, Chip, PageHead } from "@/components/kit";
 
 export type OpsScoutRow = {
   id: string;
   name: string;
   website: string | null;
+  logoPath: string | null;
   matches: number;
   contacted: number;
   joined: number;
@@ -26,7 +28,7 @@ export function OpsScoutList({ rows }: { rows: OpsScoutRow[] }) {
             href={`/ops/scout/${r.id}`}
             className="flex items-center gap-3.5 border-b border-line px-5 py-4 no-underline transition-colors last:border-b-0 hover:bg-fill-quiet"
           >
-            <Avatar name={r.name} size={36} />
+            <CompanyMark name={r.name} logoPath={r.logoPath} size={36} />
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-bold text-ink">{r.name}</span>
               <span className="block truncate text-[13px] font-semibold text-slate-400">{r.website ?? ""}</span>

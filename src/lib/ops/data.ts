@@ -53,6 +53,7 @@ export interface OpsDataset {
 interface CompanyRow {
   id: string;
   name: string;
+  logo_path: string | null;
   website: string | null;
   created_at: string;
 }
@@ -422,7 +423,7 @@ async function fetchOpsData(): Promise<OpsDataset> {
     rosterRes,
     membershipsRes,
   ] = await Promise.all([
-    supabase.from("companies").select("id, name, website, created_at"),
+    supabase.from("companies").select("id, name, website, logo_path, created_at"),
     supabase
       .from("profiles")
       .select("id, full_name, phone, onboarded, created_at, expo_push_token"),
@@ -643,6 +644,7 @@ async function fetchOpsData(): Promise<OpsDataset> {
     return {
       id: c.id,
       name: c.name,
+      logoPath: c.logo_path ?? null,
       website: c.website ?? "",
       admin,
       admins: members.filter((m) => m.member_role === "company_admin").length,
