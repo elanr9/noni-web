@@ -1,12 +1,12 @@
 "use client";
 
-import { Check, Copy, ImagePlus } from "lucide-react";
+import { Check, ImagePlus } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { exampleUploadTarget, saveAccountTemplate } from "@/app/admin/accounts/actions";
 import { CompanyTabs } from "@/components/admin/CompanyTabs";
-import { Card, Label, Pill } from "@/components/kit";
+import { Card, Pill } from "@/components/kit";
 import {
   ACCOUNT_TEMPLATE_BUCKET,
   BIO_MAX,
@@ -17,31 +17,52 @@ import {
 import { createClient } from "@/lib/supabase/client";
 
 /* Creator accounts: what every creator copies when they make their TikTok
-   and Instagram for this company. Left: the things to edit. Right: the page
-   a creator gets in the app, filled in live with the admin's own first name. */
+   and Instagram for this company, on one card that fits the screen: each line
+   is edited in place and shows how a creator gets it, with the admin's own
+   first name put in. Beside it, the screenshot of a profile that gets it right. */
 
 const IDEA_HINTS = [".collegerecruiting", ".d1recruit", "recruitingwithname"];
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const INPUT =
-  "w-full border border-line bg-white px-3.5 py-3 text-[16px] font-semibold text-ink outline-none rounded-ops-sm placeholder:text-slate-300 sm:text-[14.5px] focus:border-blue-500 focus:[box-shadow:var(--ring-focus)]";
+  "min-w-0 flex-1 border-none bg-transparent px-0 text-[16px] font-semibold text-ink outline-none placeholder:text-slate-300 sm:text-[15px]";
 
 function clean(f: AccountTemplateFields): string {
   return JSON.stringify([f.usernames.map((u) => u.trim()).filter(Boolean), f.name.trim(), f.bio.trim(), f.link.trim()]);
 }
 
-/** One row of the creator's page, as the app draws it. */
-function Row({ label, value, first = false }: { label: string; value: string; first?: boolean }) {
+/** One line of the card: what it is on the left, the words to edit beside
+    it. A click anywhere on the line lands in its field. */
+function Row({
+  label,
+  hint,
+  divider = true,
+  top = false,
+  labelClass = "pt-[15px]",
+  children,
+}: {
+  label?: string;
+  /** How a creator gets it, with their own first name put in. */
+  hint?: string;
+  divider?: boolean;
+  top?: boolean;
+  /** Lines the label up with the first line of a field that is not centred. */
+  labelClass?: string;
+  children: ReactNode;
+}) {
   return (
-    <div className={`flex items-center gap-3 py-3 ${first ? "" : "border-t border-line"}`}>
-      <div className="min-w-0 flex-1">
-        <div className="text-[11.5px] font-semibold text-slate-400">{label}</div>
-        <div className="mt-0.5 whitespace-pre-line break-words text-[14px] font-bold leading-[1.35] text-ink">{value}</div>
-      </div>
-      <span className="inline-flex shrink-0 items-center gap-1 bg-blue-100 px-2.5 py-1.5 text-[12px] font-bold text-blue-700 rounded-pill">
-        <Copy size={12} />
-        Copy
+    <label
+      className={`flex cursor-text gap-3 px-5 transition-colors duration-[160ms] ease-om focus-within:bg-blue-50 sm:px-6 ${
+        divider ? "border-t border-line" : ""
+      } ${top ? "items-start" : "items-center"}`}
+    >
+      <span className={`w-[84px] shrink-0 text-[13.5px] font-bold text-slate-500 sm:w-[120px] ${top ? labelClass : ""}`}>{label}</span>
+      <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-4">
+        {children}
+        {hint ? (
+          <span className="hidden min-w-0 max-w-[50%] shrink-0 truncate text-[13px] font-bold text-slate-400 sm:block">{hint}</span>
+        ) : null}
       </span>
-    </div>
+    </label>
   );
 }
 
@@ -81,10 +102,7 @@ export function AccountTemplateView({
   const image = picked?.url ?? exampleUrl;
 
   const usernames = fields.usernames.map((u) => usernameFromIdea(u, firstName));
-  const shownUsername = usernames.find(Boolean) ?? "";
   const shownName = displayNameFromIdea(fields.name, firstName);
-  const bio = fields.bio.trim();
-  const link = fields.link.trim().replace(/^https?:\/\//, "");
 
   const pick = (file: File | undefined) => {
     if (!file) return;
@@ -131,7 +149,7 @@ export function AccountTemplateView({
   );
 
   return (
-    <div className="pb-20 md:pb-0">
+    <div className="-mb-10 pb-20 md:mb-0 md:pb-0">
       <CompanyTabs
         active="/admin/accounts"
         right={
@@ -141,114 +159,90 @@ export function AccountTemplateView({
           </div>
         }
       />
-      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-        <Card pad={24} className="min-w-0 flex-1">
-          <div className="flex flex-col gap-6">
-            <div className="flex flex-col gap-2">
-              <Label>Usernames</Label>
-              {fields.usernames.map((idea, n) => (
-                <div key={n} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
-                  <input
-                    value={idea}
-                    onChange={(e) => set({ usernames: fields.usernames.map((u, k) => (k === n ? e.target.value : u)) })}
-                    placeholder={IDEA_HINTS[n]}
-                    aria-label={`Username ${n + 1}`}
-                    maxLength={30}
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    className={`${INPUT} sm:max-w-[280px]`}
-                  />
-                  {usernames[n] ? <span className="min-w-0 truncate pl-1 text-[13.5px] font-bold text-slate-400 sm:flex-1 sm:pl-0">@{usernames[n]}</span> : null}
-                </div>
-              ))}
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label>Name</Label>
-              <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
-                <input
-                  value={fields.name}
-                  onChange={(e) => set({ name: e.target.value })}
-                  placeholder="name | College Recruiting"
-                  aria-label="Name"
-                  maxLength={60}
-                  className={`${INPUT} sm:max-w-[280px]`}
-                />
-                {shownName ? <span className="min-w-0 truncate pl-1 text-[13.5px] font-bold text-slate-400 sm:flex-1 sm:pl-0">{shownName}</span> : null}
-              </div>
-            </div>
-            <div className="flex flex-col gap-2">
-              <span className="flex items-baseline justify-between">
-                <Label>Bio</Label>
-                <span className="text-[11.5px] font-semibold text-slate-400">{fields.bio.length}/{BIO_MAX}</span>
-              </span>
-              <textarea
-                value={fields.bio}
-                onChange={(e) => set({ bio: e.target.value })}
-                aria-label="Bio"
-                rows={3}
-                maxLength={BIO_MAX}
-                className={`${INPUT} box-border block resize-none leading-[1.5]`}
-              />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label>Link in bio</Label>
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch">
+        <Card pad={0} className="min-w-0 flex-1 overflow-hidden">
+          {fields.usernames.map((idea, n) => (
+            <Row key={n} label={n === 0 ? "Usernames" : undefined} divider={false} top={n === 0} labelClass="pt-[14px] sm:pt-[17px]" hint={usernames[n] ? `@${usernames[n]}` : undefined}>
               <input
-                type="url"
-                value={fields.link}
-                onChange={(e) => set({ link: e.target.value })}
-                aria-label="Link in bio"
+                value={idea}
+                onChange={(e) => set({ usernames: fields.usernames.map((u, k) => (k === n ? e.target.value : u)) })}
+                placeholder={IDEA_HINTS[n]}
+                aria-label={`Username ${n + 1}`}
+                maxLength={30}
                 autoCapitalize="none"
+                autoCorrect="off"
                 spellCheck={false}
-                className={INPUT}
+                className={`${INPUT} ${n === 0 ? "pb-2 pt-3 sm:pb-2.5 sm:pt-4" : n === 2 ? "pb-3 pt-2 sm:pb-4 sm:pt-2.5" : "py-2 sm:py-2.5"}`}
               />
-            </div>
-          </div>
+            </Row>
+          ))}
+          <Row label="Name" hint={shownName || undefined}>
+            <input
+              value={fields.name}
+              onChange={(e) => set({ name: e.target.value })}
+              placeholder="name | College Recruiting"
+              aria-label="Name"
+              maxLength={60}
+              className={`${INPUT} py-3.5 sm:py-4`}
+            />
+          </Row>
+          <Row label="Bio" top>
+            <textarea
+              value={fields.bio}
+              onChange={(e) => set({ bio: e.target.value })}
+              aria-label="Bio"
+              rows={4}
+              maxLength={BIO_MAX}
+              className={`${INPUT} scrollbar-none block h-[100px] resize-none py-3.5 leading-[1.5] sm:h-auto`}
+            />
+            {fields.bio.length >= BIO_MAX - 20 ? (
+              <span className="shrink-0 self-end pb-3.5 text-[12px] font-bold text-slate-400">{fields.bio.length}/{BIO_MAX}</span>
+            ) : null}
+          </Row>
+          <Row label="Link">
+            <input
+              type="url"
+              value={fields.link}
+              onChange={(e) => set({ link: e.target.value })}
+              aria-label="Link in bio"
+              autoCapitalize="none"
+              spellCheck={false}
+              className={`${INPUT} py-3.5 sm:py-4`}
+            />
+          </Row>
         </Card>
 
-        <div className="w-full shrink-0 lg:w-[340px]">
-          <div className="border border-line bg-ground p-3 shadow-card rounded-[28px]">
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              aria-label={image ? "Change screenshot" : "Add screenshot"}
-              className="group/shot relative block aspect-[3/2] w-full cursor-pointer overflow-hidden border border-line bg-white p-0 rounded-[20px]"
-            >
-              {image ? (
-                <>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={image} alt="" className="absolute left-0 top-0 w-full" />
-                  <span className="absolute bottom-2.5 right-2.5 bg-white px-3 py-1.5 text-[12px] font-bold text-ink opacity-0 shadow-card transition-opacity duration-[160ms] ease-om rounded-pill group-hover/shot:opacity-100">
-                    Change
-                  </span>
-                </>
-              ) : (
-                <span className="flex h-full flex-col items-center justify-center gap-2 text-[13.5px] font-bold text-blue-700">
-                  <span className="flex h-11 w-11 items-center justify-center bg-blue-100 rounded-pill">
-                    <ImagePlus size={20} />
-                  </span>
-                  Add screenshot
-                </span>
-              )}
-            </button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept={IMAGE_TYPES.join(",")}
-              className="hidden"
-              onChange={(e) => {
-                pick(e.target.files?.[0]);
-                e.target.value = "";
-              }}
-            />
-            <div className="mt-3 border border-line bg-white px-4 rounded-[20px]">
-              <Row first label="Username" value={shownUsername ? `@${shownUsername}` : ""} />
-              <Row label="Name" value={shownName} />
-              <Row label="Bio" value={bio} />
-              <Row label="Link in bio" value={link} />
-            </div>
-          </div>
-        </div>
+        <button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          aria-label={image ? "Change example profile" : "Add example profile"}
+          className="relative block h-16 w-full shrink-0 cursor-pointer overflow-hidden border border-line bg-white p-0 shadow-card rounded-ops-md md:h-[220px] lg:h-auto lg:w-[380px]"
+        >
+          {image ? (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={image} alt="" className="absolute left-0 top-0 w-full" />
+              <span className="absolute bottom-1/2 right-3 translate-y-1/2 border border-line bg-white px-3 py-1.5 text-[12.5px] font-bold text-ink shadow-card rounded-pill md:bottom-3 md:translate-y-0">
+                Change
+              </span>
+            </>
+          ) : (
+            <span className="flex h-full items-center justify-center gap-2.5 text-[14px] font-bold text-ink md:flex-col">
+              <ImagePlus size={22} className="text-slate-400" />
+              Add example profile
+            </span>
+          )}
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept={IMAGE_TYPES.join(",")}
+          className="hidden"
+          onChange={(e) => {
+            pick(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
       </div>
       {/* On a phone Save sits under the thumb, always in reach. */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 md:hidden">
