@@ -3,8 +3,8 @@
    found. The company sets itself up first and brings people in last:
    1. Plan: a running subscription (active or trialing). The creator budget
       is set by the Noni team and does not gate the step.
-   2. Connections: done once Stripe (sales) is connected, so every post
-      shows what it brought in.
+   2. Connections: done once both Stripe (sales) and Supabase (sign-ups)
+      are connected, so every post shows what it brought in.
    3. Account template: done once what creators copy onto their new
       accounts is there: a username idea, the profile name, the bio and a
       screenshot of an account that gets it right.
@@ -80,8 +80,8 @@ export function deriveSetupStatus(dataset: AdminDataset): SetupStatus {
     },
     {
       key: "sales",
-      done: dataset.billing.stripeConnected,
-      title: "Connect Stripe",
+      done: dataset.billing.stripeConnected && dataset.billing.supabaseConnected,
+      title: "Connect Stripe and Supabase",
       short: "Connections",
       action: "Connect",
       href: "/admin/billing?step=sales",
