@@ -9,14 +9,16 @@ import {
   CircleDollarSign,
   FileText,
   Hand,
-  Music,
-  Play,
+  Link2,
+  Scissors,
   Share2,
   Sparkles,
   Video as VideoIcon,
   type LucideIcon,
 } from "lucide-react";
 import Image from "next/image";
+
+import { ShotStage, type ShotName, type ShotTone } from "./IntroShots";
 import { useEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
 
 /* How it works, one screen: a Companies / Creators switch, then four
@@ -205,58 +207,6 @@ function BriefScreen() {
   );
 }
 
-function PickScreen() {
-  const picked = useAfter(1.3);
-  const briefs = [
-    { title: "5 things athletes should know before freshman year", tag: "Talking head", img: "/brand/post-fabri.png" },
-    { title: "Reacting to my own heat map", tag: "Greenscreen", img: "/brand/post-sebastian.png" },
-    { title: "How to film a full match on a phone", tag: "Slideshow", img: "/brand/post-tona.png" },
-  ];
-  return (
-    <Screen>
-      <div className="flex flex-1 flex-col px-[5.5cqw] pt-[14cqw]">
-        <Title>Hi Maya</Title>
-        <p className="m-0 mt-[4cqw] text-[4.7cqw] font-bold text-muted">New posts</p>
-        <div className="mt-[2.4cqw] flex flex-col gap-[2.6cqw]">
-          {briefs.map((b, i) => (
-            <Pop key={b.title} d={0.2 + i * 0.18}>
-              <div
-                className={`relative rounded-[4cqw] bg-white p-[3.4cqw] transition-shadow duration-300 ${
-                  i === 0 && picked ? "shadow-[0_0_0_0.8cqw_var(--accent)]" : "shadow-[0_1px_2px_rgba(15,23,32,0.06)]"
-                }`}
-              >
-                <div className="flex items-center gap-[3cqw]">
-                  <span className="relative h-[14cqw] w-[11cqw] shrink-0 overflow-hidden rounded-[2.4cqw] bg-slate-200">
-                    <Image src={b.img} alt="" fill sizes="60px" className="object-cover" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[4.9cqw] font-bold leading-[1.25]">{b.title}</span>
-                    <span className="mt-[0.8cqw] block text-[3.9cqw] font-semibold text-muted">{b.tag}</span>
-                  </span>
-                </div>
-                {i === 0 && picked ? (
-                  <Pop className="mt-[3cqw]">
-                    <div className="flex items-center justify-center gap-[1.4cqw] rounded-full bg-accent-deep py-[2.6cqw] text-[4.9cqw] font-bold text-white">
-                      <Play className="h-[3.6cqw] w-[3.6cqw]" fill="currentColor" /> Film this
-                    </div>
-                  </Pop>
-                ) : null}
-                {i === 0 && picked ? (
-                  <motion.span
-                    className="pointer-events-none absolute left-1/2 top-1/2 h-[14cqw] w-[14cqw] -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/30"
-                    initial={{ scale: 0.2, opacity: 0.9 }}
-                    animate={{ scale: 2.4, opacity: 0 }}
-                    transition={{ duration: 0.7, ease }}
-                  />
-                ) : null}
-              </div>
-            </Pop>
-          ))}
-        </div>
-      </div>
-    </Screen>
-  );
-}
 
 function RecordScreen() {
   const [secs, setSecs] = useState(3);
@@ -287,36 +237,6 @@ function RecordScreen() {
   );
 }
 
-function EditScreen() {
-  const steps = ["Captions added", "Cut to the best takes", "Music on"];
-  return (
-    <Screen dark>
-      <div className="relative min-h-0 flex-1">
-        <Footage />
-        <Pop d={0.5} className="absolute inset-x-[8cqw] top-[22cqw] flex justify-center">
-          <span className="rounded-[2.4cqw] bg-white px-[3cqw] py-[1.6cqw] text-center text-[5cqw] font-bold leading-[1.25] text-ink">
-            5 things to know before freshman year
-          </span>
-        </Pop>
-      </div>
-      <div className="relative -mt-[6cqw] rounded-t-[6cqw] bg-white px-[5cqw] pb-[9cqw] pt-[4.4cqw] text-ink">
-        <p className="m-0 flex items-center gap-[1.6cqw] text-[5.7cqw] font-extrabold">
-          <Sparkles className="h-[5.4cqw] w-[5.4cqw] text-accent-deep" /> Noni edited it
-        </p>
-        <div className="mt-[2.6cqw] flex flex-col gap-[2.2cqw]">
-          {steps.map((s, i) => (
-            <Pop key={s} d={0.5 + i * 0.4} className="flex items-center gap-[2.4cqw] text-[4.9cqw] font-semibold text-ink-soft">
-              <span className="flex h-[6.4cqw] w-[6.4cqw] items-center justify-center rounded-full bg-green text-white">
-                {i === 2 ? <Music className="h-[3.6cqw] w-[3.6cqw]" /> : <Check className="h-[3.8cqw] w-[3.8cqw]" strokeWidth={3} />}
-              </span>
-              {s}
-            </Pop>
-          ))}
-        </div>
-      </div>
-    </Screen>
-  );
-}
 
 function ApproveScreen() {
   const ok = useAfter(1.4);
@@ -456,7 +376,7 @@ function PaidScreen() {
   );
 }
 type Side = "companies" | "creators";
-type Step = { title: string; icon: LucideIcon; Screen: () => ReactNode; dark?: boolean; /** How long it stays up; STEP_MS if unset. */ ms?: number };
+type Step = { title: string; icon: LucideIcon; Screen?: () => ReactNode; /** A picture from the app's tutorial on a tinted stage, instead of a phone. */ shot?: { name: ShotName; tone: ShotTone }; dark?: boolean; /** How long it stays up; STEP_MS if unset. */ ms?: number };
 
 /* Four steps a side, the whole idea at a glance. */
 const FLOWS: Record<Side, Step[]> = {
@@ -467,11 +387,13 @@ const FLOWS: Record<Side, Step[]> = {
     { title: "Posted automatically", icon: Share2, Screen: PostedScreen },
     { title: "Views and sales tracked", icon: CircleDollarSign, Screen: PaidScreen },
   ],
+  /* The creator side is the app's own first run tutorial, page for page. */
   creators: [
-    { title: "Pick a post", icon: Hand, Screen: PickScreen },
-    { title: "Film and edit in Noni", icon: VideoIcon, Screen: EditScreen, dark: true },
-    { title: "Auto post", icon: Share2, Screen: PostedScreen },
-    { title: "Get paid", icon: CircleDollarSign, Screen: PaidScreen },
+    { title: "Apply to campaigns", icon: Hand, shot: { name: "apply", tone: "blue" } },
+    { title: "Connect your accounts", icon: Link2, shot: { name: "connect", tone: "pink" } },
+    { title: "Record in the app", icon: VideoIcon, shot: { name: "record", tone: "blue" } },
+    { title: "Edit in the app", icon: Scissors, shot: { name: "edit", tone: "purple" } },
+    { title: "Get paid", icon: CircleDollarSign, shot: { name: "paid", tone: "green" } },
   ],
 };
 
@@ -494,7 +416,7 @@ function StagePhone({ children, dark = false, width }: { children: ReactNode; da
       <span className="absolute -left-[0.9cqw] top-[35.5%] h-[8%] w-[1.1cqw] rounded-l-[1cqw] bg-[#2a2b2f]" />
       <span className="absolute -right-[0.9cqw] top-[28%] h-[12%] w-[1.1cqw] rounded-r-[1cqw] bg-[#2a2b2f]" />
       {/* Titanium rim */}
-      <div className="relative h-full w-full rounded-[15cqw] bg-[#232427] p-[1.15cqw] shadow-[0_50px_90px_-40px_rgba(15,23,42,0.55),0_18px_36px_-20px_rgba(15,23,42,0.35),inset_0_0_0_0.35cqw_rgba(255,255,255,0.16)]">
+      <div className="relative h-full w-full rounded-[15cqw] bg-[#232427] p-[1.15cqw] shadow-[0_22px_36px_-24px_rgba(15,23,42,0.5),0_10px_20px_-14px_rgba(15,23,42,0.3),inset_0_0_0_0.35cqw_rgba(255,255,255,0.16)]">
         {/* Bezel */}
         <div className="h-full w-full rounded-[13.9cqw] bg-black p-[2.5cqw]">
           {/* Screen: each step fills it (cq units); the status bar floats on
@@ -576,7 +498,7 @@ export function HowItWorks() {
 
   /* The phone is the biggest that fits the room left for it. */
   const stage = useRef<HTMLDivElement>(null);
-  const [phoneW, setPhoneW] = useState(0);
+  const [room, setRoom] = useState({ w: 0, h: 0 });
   useEffect(() => {
     const el = stage.current;
     if (!el) return;
@@ -585,8 +507,8 @@ export function HowItWorks() {
       for (const b of Array.from(el.querySelectorAll<HTMLElement>(":scope > button"))) {
         if (b.offsetWidth) w -= b.offsetWidth + 32;
       }
-      const next = Math.max(0, Math.floor(Math.min(w, el.clientHeight * PHONE_RATIO)));
-      setPhoneW((prev) => (prev === next ? prev : next));
+      const h = el.clientHeight;
+      setRoom((prev) => (prev.w === w && prev.h === h ? prev : { w: Math.max(0, w), h }));
     };
     fit();
     const ro = new ResizeObserver(fit);
@@ -594,7 +516,11 @@ export function HowItWorks() {
     return () => ro.disconnect();
   }, []);
 
+  const phoneW = Math.floor(Math.min(room.w, room.h * PHONE_RATIO));
+  /* A tutorial picture gets a wider stage than the phone. */
+  const stageW = Math.floor(Math.min(room.w, room.h * 0.86, 440));
   const Current = steps[step].Screen;
+  const shot = steps[step].shot;
   const last = n - 1;
   const go = (d: 1 | -1) => setStep((s) => (s + d + n) % n);
   const pickSide = (next: Side) => {
@@ -719,20 +645,26 @@ export function HowItWorks() {
         <div ref={stage} className="mt-[clamp(12px,2.6svh,28px)] flex min-h-0 w-full flex-1 items-center justify-center gap-8">
           <Arrow dir="prev" onClick={() => go(-1)} className="hidden md:flex" />
           <div className="flex shrink-0 justify-center" style={{ touchAction: "pan-y" }} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-            <StagePhone dark={Boolean(steps[step].dark)} width={phoneW}>
-              <AnimatePresence mode="popLayout" initial={false}>
-                <motion.div
-                  key={`${side}-${step}-${play}`}
-                  className="absolute inset-0"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.3, ease }}
-                >
-                  {play > 0 ? <Current /> : <Screen dark={Boolean(steps[step].dark)}>{null}</Screen>}
-                </motion.div>
-              </AnimatePresence>
-            </StagePhone>
+            {shot ? (
+              <motion.div key={`${side}-${step}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3, ease }}>
+                <ShotStage name={shot.name} tone={shot.tone} width={stageW} height={room.h} />
+              </motion.div>
+            ) : (
+              <StagePhone dark={Boolean(steps[step].dark)} width={phoneW}>
+                <AnimatePresence mode="popLayout" initial={false}>
+                  <motion.div
+                    key={`${side}-${step}-${play}`}
+                    className="absolute inset-0"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.3, ease }}
+                  >
+                    {play > 0 && Current ? <Current /> : <Screen dark={Boolean(steps[step].dark)}>{null}</Screen>}
+                  </motion.div>
+                </AnimatePresence>
+              </StagePhone>
+            )}
           </div>
           <Arrow dir="next" onClick={() => go(1)} className="hidden md:flex" />
         </div>

@@ -4,7 +4,6 @@
    (public/landing, captured from the app). Kept short on purpose: hero,
    campaign managers, creators, pricing, founders, FAQ. */
 
-import { motion } from "framer-motion";
 import { ArrowRight, ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
@@ -22,20 +21,11 @@ import { LandingPricing } from "./LandingPricing";
 
 const FROM_PRICE = Math.min(...SELF_SERVE_PLANS.map((p) => p.annual));
 
-const ease = [0.22, 0.61, 0.36, 1] as const;
 
-function Reveal({ children, delay = 0, className = "" }: { children: ReactNode; delay?: number; className?: string }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 18 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-60px" }}
-      transition={{ duration: 0.55, ease, delay }}
-      className={className}
-    >
-      {children}
-    </motion.div>
-  );
+/* Sections used to slide in as they scrolled into view; on a phone that read
+   as a glitch (blank, then a jump), so the wrapper is now a plain block. */
+function Reveal({ children, className = "" }: { children: ReactNode; delay?: number; className?: string }) {
+  return <div className={className}>{children}</div>;
 }
 
 function Eyebrow({ children, className = "" }: { children: ReactNode; className?: string }) {
@@ -157,10 +147,10 @@ export function LandingPage() {
           <div className="landing-fit mx-auto w-full max-w-[920px] px-5 md:px-8">
             <Reveal className="px-1 md:px-4">
               <Eyebrow>From the founders</Eyebrow>
-              <h2 className="display mt-3 text-[30px] font-bold leading-[1.06] text-ink md:text-[40px]">
+              <h2 className="display mt-3 text-[28px] font-bold leading-[1.06] text-ink md:text-[40px]">
                 {FOUNDERS_NOTE.title}
               </h2>
-              <div className="mt-5 flex flex-col gap-4 text-[16.5px] leading-[1.7] text-ink-soft">
+              <div className="mt-4 flex flex-col gap-3.5 text-[15.5px] leading-[1.6] text-ink-soft md:mt-5 md:gap-4 md:text-[16.5px] md:leading-[1.7]">
                 {FOUNDERS_NOTE.paragraphs.map((p) => (
                   <p key={p} className="m-0">
                     {p}

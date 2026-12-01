@@ -62,6 +62,8 @@ function bookCall() {
 
 export function LandingPricing() {
   const [cadence, setCadence] = useState<Cadence>("yearly");
+  /* On a phone one plan shows at a time, picked from a switch, so pricing is one screen. */
+  const [plan, setPlan] = useState(1);
 
   return (
     <div className="mx-auto w-full max-w-[1040px]">
@@ -83,13 +85,28 @@ export function LandingPricing() {
         </div>
       </div>
 
-      <div className="mt-[clamp(18px,3.4svh,36px)] grid gap-4 md:grid-cols-3">
-        {PLANS.map((p) => {
+      <div className="mt-3 flex rounded-full bg-soft p-1 md:hidden">
+        {PLANS.map((p, i) => (
+          <button
+            key={p.name}
+            type="button"
+            onClick={() => setPlan(i)}
+            className={`flex-1 cursor-pointer rounded-full border-none py-2 text-[14px] font-bold transition-colors duration-150 ${
+              plan === i ? "bg-white text-ink shadow-[0_1px_2px_rgba(15,23,32,0.08)]" : "bg-transparent text-muted"
+            }`}
+          >
+            {p.name}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-3 grid gap-4 md:mt-[clamp(18px,3.4svh,36px)] md:grid-cols-3">
+        {PLANS.map((p, i) => {
           const price = p.price(cadence);
           return (
             <div
               key={p.name}
-              className={`flex flex-col rounded-[20px] bg-white p-[clamp(18px,2.8svh,28px)] ${
+              className={`flex-col rounded-[20px] bg-white p-[clamp(18px,2.8svh,28px)] md:flex ${plan === i ? "flex" : "hidden"} ${
                 p.popular ? "border-2 border-accent-deep" : "border border-line"
               }`}
             >
@@ -99,7 +116,7 @@ export function LandingPricing() {
                   <span className="rounded-full bg-accent-soft px-2.5 py-1 text-[12px] font-bold text-accent-deep">Most popular</span>
                 ) : null}
               </div>
-              <p className="m-0 mt-1.5 min-h-[40px] text-[14px] leading-[1.45] text-muted">{p.blurb}</p>
+              <p className="m-0 mt-1.5 text-[14px] leading-[1.45] text-muted md:min-h-[40px]">{p.blurb}</p>
               <p className="m-0 mt-[clamp(10px,2svh,18px)] flex items-baseline gap-1">
                 <span className="display text-[clamp(30px,4.4svh,40px)] font-bold leading-none tracking-[-0.02em] text-ink">
                   {price ?? "Custom"}
@@ -140,9 +157,9 @@ export function LandingPricing() {
         })}
       </div>
 
-      <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-[20px] border border-line bg-white px-[clamp(18px,2.8svh,28px)] py-4 sm:flex-row sm:items-center">
+      <div className="mt-3 flex items-center justify-between gap-3 rounded-[20px] md:mt-4 border border-line bg-white px-[clamp(18px,2.8svh,28px)] py-4 sm:flex-row sm:items-center">
         <p className="m-0 text-[15px] text-ink-soft">
-          <span className="font-bold text-ink">Done for you.</span> The Noni team runs your whole program.
+          <span className="font-bold text-ink">Done for you<span className="max-sm:hidden">.</span></span><span className="max-sm:hidden"> The Noni team runs your whole program.</span>
         </p>
         <button
           type="button"
