@@ -308,8 +308,8 @@ export async function sendPlanOffer(input: {
   return { ok: true, email: data?.email };
 }
 
-/** Bills this month's creator budget right away instead of waiting for the
-    company's billing day. Leftover still counts: only the top up is billed. */
+/** Sends the invoice that fills the balance back up to the budget. What is
+    left still counts: only the top up is billed. */
 export async function billBudgetNow(input: { companyId: string }): Promise<CompanyActionResult & { text?: string }> {
   const denied = await requirePlatformAdmin();
   if (denied) return { ok: false, error: denied };
@@ -325,13 +325,13 @@ export async function billBudgetNow(input: { companyId: string }): Promise<Compa
   const text = !r
     ? "Nothing to bill right now."
     : r.status === "skipped"
-      ? "Leftover covers this month. Nothing billed."
+      ? "The balance covers the budget. Nothing billed."
       : r.status === "paid"
         ? `${amount} charged.`
         : r.status === "open"
           ? `${amount} billed. Waiting on payment.`
           : r.status.startsWith("already")
-            ? `This month is ${r.status.replace("already ", "")} already.`
+            ? "Already billed today."
             : "Stripe refused the bill. It is retried every 15 minutes.";
   return { ok: true, text };
 }

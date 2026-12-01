@@ -790,7 +790,7 @@ async function fetchOpsData(): Promise<OpsDataset> {
     .limit(500);
   const monthYear = (day: string) => {
     const d = new Date(`${day}T00:00:00Z`);
-    return d.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
   };
   const billing: Record<string, CompanyBilling> = {};
   for (const c of companies) {

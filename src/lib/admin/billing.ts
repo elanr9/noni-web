@@ -250,20 +250,16 @@ export async function recordCredit(
   kind: "topup" | "budget",
   stripeInvoiceId?: string,
 ): Promise<string | null> {
-  const supabase = createServiceClient();
-  const { error } = await supabase.from("company_credit_ledger").insert({
-    company_id: companyId,
-    kind,
-    amount_cents: amountCents,
-    ...(stripeInvoiceId ? { stripe_invoice_id: stripeInvoiceId } : {}),
+  /* One step in the database (migration 196): the ledger row and the
+     balance move together, under the lock creator pay takes. A Stripe
+     invoice credited already is a no-op. */
+  const { error } = await createServiceClient().rpc("credit_company_balance", {
+    p_company: companyId,
+    p_cents: amountCents,
+    p_kind: kind,
+    ...(stripeInvoiceId ? { p_invoice: stripeInvoiceId } : {}),
   });
-  if (error?.code === "23505") return null;
-  if (error) return `The credit could not be recorded: ${error.message}`;
-
-  const row = await readBillingRow(companyId);
-  return writeBilling(companyId, {
-    credit_balance_cents: rowNum(row, "credit_balance_cents") + amountCents,
-  });
+  return error ? `The credit could not be recorded: ${error.message}` : null;
 }
 
 /* ── Plan access: the paywall and the creator cap ──

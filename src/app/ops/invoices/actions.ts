@@ -10,16 +10,13 @@ export type SendResult =
   | { ok: true; status: "paid" | "open" | "skipped"; amountCents: number }
   | { ok: false; error: string };
 
-/** Sends one company its creator budget invoice for a month ("YYYY-MM").
-    A budget typed on the row is saved first, so Send is the only press. */
-export async function sendMonthInvoice(input: {
-  companyId: string;
-  month: string;
-  budgetDollars?: number;
-}): Promise<SendResult> {
+/** Sends one company the invoice that fills its balance back up to the
+    budget. A budget typed on the row is saved first, so Send is the only
+    press. */
+export async function sendInvoice(input: { companyId: string; budgetDollars?: number }): Promise<SendResult> {
   const { userId, profile } = await getSessionProfile();
   if (!userId || !isPlatformAdmin(profile)) return { ok: false, error: "Platform ops only." };
-  if (!input.companyId || !/^\d{4}-\d{2}$/.test(input.month)) return { ok: false, error: "Pick a company and a month." };
+  if (!input.companyId) return { ok: false, error: "Pick a company." };
 
   if (input.budgetDollars !== undefined) {
     const saved = await setCreatorBudget({ companyId: input.companyId, dollars: input.budgetDollars });
@@ -29,7 +26,7 @@ export async function sendMonthInvoice(input: {
   const { data, error } = await callEdgeFunction<{
     ok: boolean;
     result?: { status: string; amount_cents?: number };
-  }>("budget-billing", { action: "send_month", company_id: input.companyId, period: `${input.month}-01` });
+  }>("budget-billing", { action: "send_month", company_id: input.companyId });
   revalidatePath("/ops/invoices");
   revalidatePath(`/ops/companies/${input.companyId}`);
   revalidatePath("/admin", "layout");
@@ -37,7 +34,7 @@ export async function sendMonthInvoice(input: {
   const status = data?.result?.status ?? "";
   const amountCents = data?.result?.amount_cents ?? 0;
   if (status === "paid" || status === "open" || status === "skipped") return { ok: true, status, amountCents };
-  if (status.startsWith("already")) return { ok: false, error: "Already sent this month." };
+  if (status.startsWith("already")) return { ok: false, error: "Already sent today." };
   return { ok: false, error: "The invoice did not send." };
 }
 
