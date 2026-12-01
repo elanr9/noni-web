@@ -1,7 +1,9 @@
 "use client";
 
-import { Check, Mail } from "lucide-react";
-import { useState } from "react";
+import { Check, Fan, Mail } from "lucide-react";
+import Image from "next/image";
+import { QRCodeSVG } from "qrcode.react";
+import { useState, useSyncExternalStore } from "react";
 
 import { submitLead } from "@/lib/leads";
 import { IOS_APP_AVAILABILITY, IOS_APP_URL } from "@/lib/site-config";
@@ -10,7 +12,9 @@ import { IOS_APP_AVAILABILITY, IOS_APP_URL } from "@/lib/site-config";
    config (NEXT_PUBLIC_IOS_APP_URL in @/lib/site-config) and works in all
    three launch states:
    - app_store: a public App Store listing exists, link straight to it.
-   - testflight: a public TestFlight link exists; explain the two-app dance.
+   - testflight: a public TestFlight link exists. On an iPhone the person is
+     walked through it one step at a time (TestFlight first, then Noni, then
+     sign in); on anything else they get a code to scan with their iPhone.
    - invite_only: no public link yet. Noni emails a TestFlight invite, and
      the person can ask for it here so the request lands in public.leads. */
 
@@ -108,43 +112,7 @@ export function GetTheApp({
   }
 
   if (IOS_APP_AVAILABILITY === "testflight" && IOS_APP_URL) {
-    return (
-      <div className="flex flex-col gap-3">
-        <div className="rounded-[16px] border border-line bg-off-white p-4">
-          <p className="m-0 mb-3 text-left text-[12.5px] font-bold uppercase tracking-[0.4px] text-slate-400">
-            Noni is in beta on iPhone
-          </p>
-          <Steps
-            items={[
-              <>
-                Install{" "}
-                <a
-                  href={TESTFLIGHT_APP_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-bold text-blue-700 underline-offset-2 hover:underline"
-                >
-                  TestFlight
-                </a>{" "}
-                from the App Store.
-              </>,
-              <>Open the beta link below on your iPhone and tap Install.</>,
-              <>Open Noni and sign in with {who}.</>,
-            ]}
-          />
-        </div>
-        <a
-          href={IOS_APP_URL}
-          target="_blank"
-          rel="noreferrer"
-          onClick={onDownload}
-          className={PRIMARY[look]}
-        >
-          Get the beta on TestFlight
-        </a>
-        {openApp}
-      </div>
-    );
+    return <TestFlightGuide url={IOS_APP_URL} look={look} hasApp={showOpenApp} onDownload={onDownload} />;
   }
 
   /* invite_only: no public link configured yet. */
@@ -185,6 +153,152 @@ export function GetTheApp({
         </p>
       ) : null}
       {openApp}
+    </div>
+  );
+}
+
+/* The page a scanned code opens: the same guide, signed in or not. */
+const GUIDE_PATH = "/get";
+const LIVE_ORIGIN = "https://www.usenoni.app";
+const STEP_KEY = "noni.get-app.step";
+
+const QUIET =
+  "cursor-pointer border-none bg-transparent p-0 text-[13.5px] font-bold text-slate-500 hover:text-ink";
+
+const noSubscribe = () => () => {};
+
+/** True on an iPhone or iPad, false elsewhere, null until the browser says. */
+function useIsIphone(): boolean | null {
+  return useSyncExternalStore(
+    noSubscribe,
+    () => /iPhone|iPad|iPod/.test(navigator.userAgent),
+    () => null,
+  );
+}
+
+function savedStep(): number {
+  try {
+    const n = Number(window.localStorage.getItem(STEP_KEY));
+    return n === 1 || n === 2 ? n : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function TestFlightGuide({
+  url,
+  look,
+  hasApp,
+  onDownload,
+}: {
+  url: string;
+  look: Look;
+  hasApp: boolean;
+  onDownload?: () => void;
+}) {
+  const iphone = useIsIphone();
+  /* Same height in both states, so the card does not jump once the browser
+     has said which it is. */
+  if (iphone === null) return <div className="h-[252px]" />;
+  if (!iphone) return <ScanToGet />;
+  return <GuideSteps url={url} look={look} hasApp={hasApp} onDownload={onDownload} />;
+}
+
+function ScanToGet() {
+  const origin = window.location.hostname === "localhost" ? LIVE_ORIGIN : window.location.origin;
+  return (
+    <div className="flex h-[252px] flex-col items-center justify-center gap-4">
+      <div className="rounded-[16px] border border-line bg-white p-3">
+        <QRCodeSVG value={`${origin}${GUIDE_PATH}`} size={164} fgColor="#0f1720" />
+      </div>
+      <p className="m-0 text-[17px] font-bold tracking-[-0.3px] text-ink">Scan with your iPhone</p>
+    </div>
+  );
+}
+
+function GuideSteps({
+  url,
+  look,
+  hasApp,
+  onDownload,
+}: {
+  url: string;
+  look: Look;
+  hasApp: boolean;
+  onDownload?: () => void;
+}) {
+  const [step, setStep] = useState(savedStep);
+  const go = (n: number) => {
+    setStep(n);
+    try {
+      window.localStorage.setItem(STEP_KEY, String(n));
+    } catch {
+      /* Private tabs: the step just is not remembered. */
+    }
+  };
+  /* The tap leaves for the App Store or TestFlight; the next step is waiting
+     when the person comes back. */
+  const after = (n: number) => window.setTimeout(() => go(n), 700);
+
+  const steps = [
+    { title: "Get TestFlight", action: "Open App Store", href: TESTFLIGHT_APP_URL },
+    { title: "Get Noni", action: "Install Noni", href: url },
+    { title: "Sign in", action: "Open Noni", href: "noni://" },
+  ];
+  const current = steps[step];
+
+  return (
+    <div className="flex h-[252px] flex-col items-center">
+      <div className="flex w-full gap-1.5" aria-label={`Step ${step + 1} of 3`}>
+        {steps.map((s, i) => (
+          <span key={s.title} className={`h-1 flex-1 rounded-full ${i <= step ? "bg-blue-500" : "bg-line"}`} />
+        ))}
+      </div>
+
+      <div className="flex flex-1 flex-col items-center justify-center gap-3">
+        {step === 0 ? (
+          <span className="inline-flex h-16 w-16 items-center justify-center rounded-[16px] bg-blue-100 text-blue-700">
+            <Fan size={32} strokeWidth={2.2} />
+          </span>
+        ) : (
+          <Image src="/brand/app-icon.png" alt="" width={64} height={64} className="rounded-[16px] border border-line bg-white" />
+        )}
+        <p className="m-0 text-[22px] font-bold tracking-[-0.5px] text-ink">{current.title}</p>
+      </div>
+
+      <a
+        href={current.href}
+        {...(step < 2 ? { target: "_blank", rel: "noreferrer" } : {})}
+        onClick={() => {
+          if (step === 0) after(1);
+          if (step === 1) {
+            onDownload?.();
+            after(2);
+          }
+        }}
+        className={PRIMARY[look]}
+      >
+        {current.action}
+      </a>
+
+      <div className="mt-4 flex h-5 items-center justify-center gap-5">
+        {step === 0 ? (
+          <>
+            <button type="button" onClick={() => go(1)} className={QUIET}>
+              I have TestFlight
+            </button>
+            {hasApp ? (
+              <button type="button" onClick={() => go(2)} className={QUIET}>
+                I have Noni
+              </button>
+            ) : null}
+          </>
+        ) : (
+          <button type="button" onClick={() => go(step - 1)} className={QUIET}>
+            Back
+          </button>
+        )}
+      </div>
     </div>
   );
 }

@@ -42,6 +42,12 @@ export const IOS_APP_AVAILABILITY: IosAppAvailability = !IOS_APP_URL
     ? "testflight"
     : "app_store";
 
+/** Where a "Get the app" link goes: the step by step guide while Noni is on
+    TestFlight (people need TestFlight before the beta link works), else the
+    listing itself. Null while there is no link. */
+export const GET_APP_HREF: string | null =
+  IOS_APP_AVAILABILITY === "testflight" ? "/get" : IOS_APP_URL;
+
 export const CONTACT_EMAIL: string | null =
   cleanEmail(process.env.NEXT_PUBLIC_CONTACT_EMAIL) ?? "founders@usenoni.app";
 

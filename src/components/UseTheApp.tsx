@@ -1,6 +1,6 @@
 import Image from "next/image";
 
-import { IOS_APP_URL } from "@/lib/site-config";
+import { GET_APP_HREF } from "@/lib/site-config";
 
 /* Campaign managers work in the iPhone app; the web version is built for a
    laptop. Phones get this in place of the manager dashboard. The link is
@@ -12,9 +12,9 @@ export function UseTheApp() {
       <span className="text-[18px] font-bold tracking-[-0.4px] text-ink">
         Campaign manager is in the Noni app
       </span>
-      {IOS_APP_URL ? (
+      {GET_APP_HREF ? (
         <a
-          href={IOS_APP_URL}
+          href={GET_APP_HREF}
           className="inline-flex items-center justify-center bg-blue-500 px-[22px] py-3 text-[14.5px] font-bold text-white no-underline shadow-accent rounded-pill"
         >
           Get the app

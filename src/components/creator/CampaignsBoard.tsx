@@ -27,7 +27,7 @@ import { CampaignCard as ExploreCard, CampaignCover, type CardCampaign } from "@
 import { payLines, postsPerDayLabel, withTerms } from "@/lib/campaign-terms";
 import { companyLogoUrl } from "@/lib/company-logo";
 import { NICHES } from "@/lib/creator-profile";
-import { IOS_APP_URL } from "@/lib/site-config";
+import { GET_APP_HREF } from "@/lib/site-config";
 
 type Tab = "explore" | "mine";
 type Mine = "active" | "applied" | "past";
@@ -599,8 +599,8 @@ function CampaignPanel({ c, listing, name, missing, onClose }: { c: CreatorCampa
       </button>
     ) : c.kind === "active" ? (
       <div className="flex flex-col gap-2">
-        {IOS_APP_URL ? (
-          <a href={IOS_APP_URL} className={`${PRIMARY} no-underline`}>
+        {GET_APP_HREF ? (
+          <a href={GET_APP_HREF} className={`${PRIMARY} no-underline`}>
             Open the app
           </a>
         ) : null}
