@@ -1,4 +1,5 @@
 import { peekBrainIngest, peekBrainSnapshot } from "@/app/admin/brain/knowledge-actions";
+import { CompanyTabs } from "@/components/admin/CompanyTabs";
 import { BrainHome } from "@/components/admin/brain/BrainHome";
 import { getAdminData } from "@/lib/admin/data";
 import { getSessionProfile, isPlatformAdmin } from "@/lib/auth";
@@ -12,7 +13,9 @@ export default async function AdminBrainPage() {
   ]);
 
   return (
-    <BrainHome
+    <>
+      <CompanyTabs active="/admin/brain" />
+      <BrainHome
       companyName={data.company.name}
       logoPath={data.company.logoPath}
       website={data.company.website}
@@ -20,5 +23,6 @@ export default async function AdminBrainPage() {
       ingest={ingest}
       staff={isPlatformAdmin(profile)}
     />
+    </>
   );
 }

@@ -2,11 +2,13 @@
 
 import {
   ChartColumn,
+  AtSign,
   CircleUserRound,
   Clapperboard,
   FileSignature,
   House,
   Images,
+  Megaphone,
   Menu,
   Radar,
   Settings,
@@ -31,7 +33,26 @@ interface NavItem {
   label: string;
   icon: LucideIcon;
   tour: string;
+  /** Other pages under this item: it stays lit on them. */
+  also?: string[];
 }
+
+/* Pages reached through a tab, not the sidebar. Search still jumps to them. */
+const TAB_PAGES: ReadonlyArray<{ href: string; label: string; icon: LucideIcon; find: string }> = [
+  { href: "/admin/brain", label: "Company Brain", icon: Sparkles, find: "sells for hook does logo website what noni knows" },
+  {
+    href: "/admin/accounts",
+    label: "Creator accounts",
+    icon: AtSign,
+    find: "bio username usernames handle name names link in bio profile screenshot example account template tiktok instagram",
+  },
+  {
+    href: "/admin/campaign",
+    label: "Campaign",
+    icon: Megaphone,
+    find: "marketplace listing pay rates pricing price per video slideshow views cap posts a day creators wanted spots age who you want agreement contract links apply",
+  },
+];
 
 const NAV_SECTIONS: ReadonlyArray<{ label: string; items: NavItem[] }> = [
   {
@@ -48,7 +69,7 @@ const NAV_SECTIONS: ReadonlyArray<{ label: string; items: NavItem[] }> = [
   {
     label: "Company",
     items: [
-      { href: "/admin/brain", label: "Company Brain", icon: Sparkles, tour: "nav-brain" },
+      { href: "/admin/brain", label: "Company", icon: Sparkles, tour: "nav-brain", also: ["/admin/accounts", "/admin/campaign"] },
       { href: "/admin/media", label: "Media", icon: Clapperboard, tour: "nav-media" },
       { href: "/admin/billing", label: "Settings", icon: Settings, tour: "nav-billing" },
     ],
@@ -148,7 +169,8 @@ export function AdminShell({
     () => [
       ...NAV_SECTIONS.flatMap((section) =>
         section.items
-          .filter((it) => it.label !== "Onboarding" || !setupComplete)
+          /* An item with tabs is found through its tabs, below. */
+          .filter((it) => !it.also && (it.label !== "Onboarding" || !setupComplete))
           .map(
             (it): AdminSearchEntry => ({
               id: "nav-" + it.href,
@@ -159,6 +181,17 @@ export function AdminShell({
               href: it.href,
             }),
           ),
+      ),
+      ...TAB_PAGES.map(
+        (t): AdminSearchEntry => ({
+          id: "nav-" + t.href,
+          section: "Go to",
+          icon: t.icon,
+          title: t.label,
+          meta: "Company",
+          keywords: t.find,
+          href: t.href,
+        }),
       ),
       ...people.map(
         (p): AdminSearchEntry => ({
@@ -210,7 +243,7 @@ export function AdminShell({
                   active={
                     it.href === "/admin"
                       ? pathname === "/admin"
-                      : pathname.startsWith(it.href)
+                      : pathname.startsWith(it.href) || (it.also ?? []).some((h) => pathname.startsWith(h))
                   }
                   badge={
                     it.label === "Onboarding" && setupRemaining > 0

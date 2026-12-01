@@ -1,0 +1,94 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+
+import {
+  ACCOUNT_TEMPLATE_BUCKET,
+  BIO_MAX,
+  exampleScreenshotPath,
+  type AccountTemplateFields,
+} from "@/lib/account-template";
+import { getSessionProfile, isCompanyAdmin, isPlatformAdmin } from "@/lib/auth";
+import { isStaleCompany, STALE_COMPANY_ERROR } from "@/lib/stale-company";
+import { createServiceClient } from "@/lib/supabase/service";
+
+/* Creator accounts page actions. Each takes the company id the page was
+   rendered for, so a page left open across a company switch never writes to
+   another company. */
+
+type Gate = { ok: true; companyId: string } | { ok: false; error: string };
+
+async function gate(renderedFor: string): Promise<Gate> {
+  const { profile } = await getSessionProfile();
+  if (!isCompanyAdmin(profile) && !isPlatformAdmin(profile)) {
+    return { ok: false, error: "Only the company admin can change this." };
+  }
+  if (isStaleCompany(profile?.active_company_id, renderedFor)) {
+    return { ok: false, error: STALE_COMPANY_ERROR };
+  }
+  return { ok: true, companyId: renderedFor };
+}
+
+/** Where the browser sends a new screenshot. It is not shown to creators
+    until the template is saved with `exampleUploaded`. */
+export async function exampleUploadTarget(
+  renderedFor: string,
+): Promise<{ ok: true; path: string; token: string } | { ok: false; error: string }> {
+  const g = await gate(renderedFor);
+  if (!g.ok) return g;
+  const path = exampleScreenshotPath(g.companyId);
+  const { data, error } = await createServiceClient()
+    .storage.from(ACCOUNT_TEMPLATE_BUCKET)
+    .createSignedUploadUrl(path, { upsert: true });
+  if (error || !data) return { ok: false, error: "Could not start the upload. Try again." };
+  return { ok: true, path, token: data.token };
+}
+
+export async function saveAccountTemplate(
+  renderedFor: string,
+  input: AccountTemplateFields & { exampleUploaded: boolean },
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const g = await gate(renderedFor);
+  if (!g.ok) return g;
+  const db = createServiceClient();
+  const { data, error: readError } = await db
+    .from("companies")
+    .select("settings")
+    .eq("id", g.companyId)
+    .single();
+  if (readError) return { ok: false, error: "Could not save. Try again." };
+  const settings =
+    data.settings && typeof data.settings === "object" && !Array.isArray(data.settings)
+      ? (data.settings as Record<string, unknown>)
+      : {};
+  const had =
+    settings.account_template && typeof settings.account_template === "object" && !Array.isArray(settings.account_template)
+      ? (settings.account_template as Record<string, unknown>)
+      : {};
+  const bio = input.bio.trim().slice(0, BIO_MAX);
+  const { error } = await db
+    .from("companies")
+    .update({
+      settings: {
+        ...settings,
+        // The niche, search phrases and anything else the app keeps here stay as they are.
+        account_template: {
+          ...had,
+          // One bio for both apps.
+          instagram_bio: bio,
+          tiktok_bio: bio,
+          instagram_link: input.link.trim().slice(0, 300),
+          username_ideas: input.usernames
+            .map((u) => u.trim().slice(0, 30))
+            .filter(Boolean)
+            .slice(0, 3),
+          display_name: input.name.trim().slice(0, 60),
+          ...(input.exampleUploaded ? { example_screenshot_path: exampleScreenshotPath(g.companyId) } : {}),
+        },
+      },
+    })
+    .eq("id", g.companyId);
+  if (error) return { ok: false, error: "Could not save. Try again." };
+  revalidatePath("/admin/accounts");
+  return { ok: true };
+}

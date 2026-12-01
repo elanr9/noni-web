@@ -19,6 +19,8 @@ export interface CommandItem {
   icon: LucideIcon;
   title: string;
   meta?: string;
+  /** Words that find this item without being shown. */
+  keywords?: string;
 }
 
 export interface CommandSearchProps<T extends CommandItem> {
@@ -98,7 +100,7 @@ export function CommandSearch<T extends CommandItem>({
       index.filter((it) =>
         !ql
           ? it.section === defaultSection
-          : `${it.title} ${it.meta ?? ""}`.toLowerCase().includes(ql),
+          : `${it.title} ${it.meta ?? ""} ${it.keywords ?? ""}`.toLowerCase().includes(ql),
       ),
     [index, ql, defaultSection],
   );

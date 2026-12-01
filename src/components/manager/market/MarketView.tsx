@@ -829,6 +829,66 @@ function CampaignTab({
   );
 }
 
+/* The campaign on its own, for the company admin's Company page: the card
+   creators see, the pay and the job, with the same editor behind Edit. */
+export function CampaignPanel({ initial }: { initial: Pick<MarketData, "companyName" | "logoUrl" | "website" | "listing"> }) {
+  const [listing, setListing] = useState<Listing | null>(initial.listing);
+  const [logoUrl, setLogoUrl] = useState(initial.logoUrl);
+  const [editing, setEditing] = useState(false);
+  const [opening, setOpening] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const setOpenStatus = async (open: boolean) => {
+    if (!listing || opening) return;
+    setOpening(true);
+    setError(null);
+    const r = await saveListing(listing.id, { status: open ? "open" : "paused" });
+    setOpening(false);
+    if (!r.ok) {
+      setError(r.error);
+      return;
+    }
+    setListing(r.data);
+  };
+
+  return (
+    <div>
+      {error ? <div className="mb-2 text-[13px] font-semibold text-danger">{error}</div> : null}
+      {listing ? (
+        <CampaignTab
+          listing={listing}
+          companyName={initial.companyName}
+          logoUrl={logoUrl}
+          website={initial.website}
+          busy={opening}
+          applicants={0}
+          onOpen={(open) => void setOpenStatus(open)}
+          onEdit={() => setEditing(true)}
+          onApplicants={() => undefined}
+        />
+      ) : (
+        <Pill icon={Pencil} onClick={() => setEditing(true)}>
+          Set up campaign
+        </Pill>
+      )}
+      {editing ? (
+        <ListingEditor
+          listing={listing}
+          companyName={initial.companyName}
+          logoUrl={logoUrl}
+          website={initial.website}
+          onLogo={setLogoUrl}
+          onSaved={(l) => {
+            setListing(l);
+            setEditing(false);
+          }}
+          onClose={() => setEditing(false)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
 export function MarketView({ initial, preview = false }: { initial: MarketData; preview?: boolean }) {
   const [listing, setListing] = useState<Listing | null>(initial.listing);
   const [scope, setScope] = useState<MarketScope>(initial.listing ? "applicants" : "all");
