@@ -4,7 +4,7 @@ import { Check, ExternalLink, X } from "lucide-react";
 import { useState, useTransition } from "react";
 
 import { decideApplication } from "@/app/ops/actions";
-import { Avatar, Card, Chip, PageHead, Pill, type ChipTone } from "@/components/kit";
+import { Avatar, Chip, FilterChips, ListCard, ListEmpty, ListPage, PageHead, Pill, type ChipTone } from "@/components/kit";
 import type { ReviewApplication } from "@/lib/applications";
 
 /* The review queue: who applied, what they said in the chat, and the two
@@ -170,38 +170,43 @@ function Row({ app, onDecided }: { app: ReviewApplication; onDecided: (status: R
   );
 }
 
+const FILTERS = [
+  ["waiting", "Waiting"],
+  ["decided", "Decided"],
+] as const;
+type Filter = (typeof FILTERS)[number][0];
+
 export function ApplicationsView({ applications, loadError }: { applications: ReviewApplication[]; loadError: string | null }) {
   const [apps, setApps] = useState(applications);
-  const waiting = apps.filter((a) => a.status === "pending");
-  const decided = apps.filter((a) => a.status !== "pending");
-  const set = (id: string, status: ReviewApplication["status"]) =>
+  const [filter, setFilter] = useState<Filter>("waiting");
+  /* A row stays on its tab after a decision until the tab is left. */
+  const [held, setHeld] = useState<string[]>([]);
+  const inTab = (a: ReviewApplication, f: Filter) => (a.status === "pending" ? f === "waiting" : f === "decided");
+  const shown = apps.filter((a) => inTab(a, filter) || (filter === "waiting" && held.includes(a.id)));
+  const set = (id: string, status: ReviewApplication["status"]) => {
+    setHeld((h) => [...h, id]);
     setApps((xs) => xs.map((x) => (x.id === id ? { ...x, status } : x)));
+  };
 
   return (
-    <div>
-      <PageHead
-        title="Applications"
-        sub="Brands and creators who applied on the website. Approving opens their account and emails them."
-      />
+    <ListPage>
+      <PageHead title="Applications" />
       {loadError ? <p className="m-0 mb-4 text-[14px] font-semibold text-danger">{loadError}</p> : null}
-      <Card pad={0} className="overflow-hidden">
-        {waiting.length === 0 ? (
-          <p className="m-0 px-5 py-[22px] text-[13.5px] font-semibold text-slate-400">Nobody is waiting on you.</p>
-        ) : null}
-        {waiting.map((a) => (
+      <FilterChips
+        filters={FILTERS}
+        active={filter}
+        count={(f) => apps.filter((a) => inTab(a, f)).length}
+        onSelect={(f) => {
+          setHeld([]);
+          setFilter(f);
+        }}
+      />
+      <ListCard>
+        {shown.length === 0 ? <ListEmpty>Nothing here.</ListEmpty> : null}
+        {shown.map((a) => (
           <Row key={a.id} app={a} onDecided={(s) => set(a.id, s)} />
         ))}
-      </Card>
-      {decided.length ? (
-        <>
-          <h2 className="m-0 mb-3 mt-8 text-[15px] font-bold text-ink">Decided</h2>
-          <Card pad={0} className="overflow-hidden">
-            {decided.map((a) => (
-              <Row key={a.id} app={a} onDecided={(s) => set(a.id, s)} />
-            ))}
-          </Card>
-        </>
-      ) : null}
-    </div>
+      </ListCard>
+    </ListPage>
   );
 }

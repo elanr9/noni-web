@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { CompanyMark } from "@/components/CompanySwitcher";
-import { Card, Chip, PageHead } from "@/components/kit";
+import { Chip, ListCard, ListEmpty, ListPage, PageHead } from "@/components/kit";
 
 export type OpsScoutRow = {
   id: string;
@@ -16,41 +16,57 @@ export type OpsScoutRow = {
 
 const RUNNING = new Set(["planning", "searching", "enriching", "vetting"]);
 
+const COLS = [
+  ["Matches", "matches"],
+  ["Contacted", "contacted"],
+  ["Joined", "joined"],
+] as const;
+
+const col = "w-[88px] shrink-0 text-right";
+
+/* One screen: every company in one card. Companies Scout has found
+   something for come first. */
 export function OpsScoutList({ rows }: { rows: OpsScoutRow[] }) {
+  const found = (r: OpsScoutRow) => r.matches + r.contacted + r.joined;
+  const shown = [...rows].sort((a, b) => Number(found(b) > 0) - Number(found(a) > 0));
   return (
-    <div>
+    <ListPage>
       <PageHead title="Scout" />
-      <Card pad={0} className="overflow-hidden">
-        {rows.length === 0 ? <p className="m-0 px-5 py-[22px] text-[13.5px] font-semibold text-slate-400">No companies yet.</p> : null}
-        {rows.map((r) => (
+      <ListCard
+        head={
+          <>
+            <span className="flex-1">Company</span>
+            {COLS.map(([label]) => (
+              <span key={label} className={col}>
+                {label}
+              </span>
+            ))}
+          </>
+        }
+      >
+        {shown.length === 0 ? <ListEmpty>No companies yet.</ListEmpty> : null}
+        {shown.map((r) => (
           <Link
             key={r.id}
             href={`/ops/scout/${r.id}`}
-            className="flex items-center gap-3.5 border-b border-line px-5 py-4 no-underline transition-colors last:border-b-0 hover:bg-fill-quiet"
+            className="flex h-[54px] items-center gap-3.5 border-b border-line px-5 no-underline transition-colors duration-[160ms] ease-om last:border-b-0 hover:bg-fill-quiet"
           >
-            <CompanyMark name={r.name} logoPath={r.logoPath} size={36} />
-            <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-bold text-ink">{r.name}</span>
-              <span className="block truncate text-[13px] font-semibold text-slate-400">{r.website ?? ""}</span>
+            <CompanyMark name={r.name} logoPath={r.logoPath} size={30} />
+            <span className="flex min-w-0 flex-1 items-center gap-2.5">
+              <span className="truncate text-[14.5px] font-bold text-ink">{r.name}</span>
+              {r.lastRun && RUNNING.has(r.lastRun.status) ? <Chip tone="amber">Searching</Chip> : null}
             </span>
-            {r.lastRun && RUNNING.has(r.lastRun.status) ? <Chip tone="amber">Searching</Chip> : null}
-            <span className="hidden gap-5 text-right sm:flex">
-              {(
-                [
-                  ["Matches", r.matches],
-                  ["Contacted", r.contacted],
-                  ["Joined", r.joined],
-                ] as const
-              ).map(([k, v]) => (
-                <span key={k} className="flex w-[72px] flex-col">
-                  <span className="text-[16px] font-bold tabular-nums text-ink">{v}</span>
-                  <span className="text-[11.5px] font-semibold text-slate-400">{k}</span>
-                </span>
-              ))}
-            </span>
+            {COLS.map(([label, key]) => (
+              <span
+                key={label}
+                className={`${col} text-[15px] font-bold tabular-nums ${r[key] > 0 ? "text-ink" : "text-slate-300"}`}
+              >
+                {r[key]}
+              </span>
+            ))}
           </Link>
         ))}
-      </Card>
-    </div>
+      </ListCard>
+    </ListPage>
   );
 }

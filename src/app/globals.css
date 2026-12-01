@@ -65,6 +65,14 @@ body {
   }
 }
 
+/* A list page fits at every width and runs closer to the bottom edge:
+   24px under the card. */
+.page-fit-tall {
+  height: calc(100cqh - 54px);
+  min-height: 420px;
+  margin-bottom: -48px;
+}
+
 /* iOS Safari zooms the page into any field typed in below 16px and leaves
    it zoomed and panned sideways. Phones get 16px fields everywhere. */
 @media (max-width: 767px) {

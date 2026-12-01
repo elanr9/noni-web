@@ -3,7 +3,7 @@
 import { RotateCcw } from "lucide-react";
 import { useState, useTransition } from "react";
 import { resendInvite } from "@/app/ops/actions";
-import { Avatar, Card, Chip, PageHead, Pill } from "@/components/kit";
+import { Avatar, Chip, ListCard, ListEmpty, ListPage, PageHead, Pill } from "@/components/kit";
 import { statusTone } from "@/lib/ops/mock-data";
 import type { Invite } from "@/lib/ops/types";
 
@@ -30,21 +30,14 @@ export function InvitesView({ invites: initial }: { invites: Invite[] }) {
   };
 
   return (
-    <div>
-      <PageHead
-        title="Invites"
-        sub="Every admin invite we've sent. Pending means they haven't signed in with Google yet."
-      />
-      <Card pad={0} className="overflow-hidden">
-        {invites.length === 0 ? (
-          <p className="m-0 px-5 py-[22px] text-[13.5px] font-semibold text-slate-400">
-            No invites yet.
-          </p>
-        ) : null}
+    <ListPage>
+      <PageHead title="Invites" />
+      <ListCard>
+        {invites.length === 0 ? <ListEmpty>No invites yet.</ListEmpty> : null}
         {invites.map((iv, i) => (
           <div
             key={iv.id}
-            className={`flex items-center gap-3.5 px-5 py-[15px] ${
+            className={`flex items-center gap-3.5 px-5 py-3 ${
               i === invites.length - 1 ? "" : "border-b border-line"
             }`}
           >
@@ -71,7 +64,7 @@ export function InvitesView({ invites: initial }: { invites: Invite[] }) {
             ) : null}
           </div>
         ))}
-      </Card>
-    </div>
+      </ListCard>
+    </ListPage>
   );
 }

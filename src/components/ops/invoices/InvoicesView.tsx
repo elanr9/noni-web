@@ -7,15 +7,13 @@ import { useState } from "react";
 
 import { saveBudget, sendMonthInvoice } from "@/app/ops/invoices/actions";
 import { CompanyMark } from "@/components/CompanySwitcher";
-import { Card, Chip, PageHead, Pill, type ChipTone } from "@/components/kit";
+import { Chip, FilterChips, ListCard, ListEmpty, ListPage, PageHead, Pill, type ChipTone } from "@/components/kit";
 import { invoiceFor, shiftMonth, type InvoiceRow, type InvoiceStatus } from "@/lib/ops/invoices";
 
 /* One month of creator budget invoices. Each row is a company: the budget
    agreed on the call (typed here), what carries over from its balance, and
-   the invoice that leaves. Send is one press a row, or Send all. Nothing
-   scrolls: rows page. */
-
-const PER_PAGE = 7;
+   the invoice that leaves. Send is one press a row, or Send all. Only the
+   card scrolls. */
 
 const FILTERS = [
   ["todo", "To send"],
@@ -71,7 +69,6 @@ export function InvoicesView({ month, current, rows }: { month: string; current:
   const [filter, setFilter] = useState<Filter>(
     () => FILTERS.map(([f]) => f).find((f) => rows.some((r) => bucket(r) === f)) ?? "todo",
   );
-  const [page, setPage] = useState(0);
   const [budgets, setBudgets] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const [done, setDone] = useState<Record<string, Done>>({});
@@ -91,9 +88,6 @@ export function InvoicesView({ month, current, rows }: { month: string; current:
 
   const shown = rows.filter((r) => bucket(r) === filter);
   const count = (f: Filter) => rows.filter((r) => bucket(r) === f).length;
-  const pages = Math.max(1, Math.ceil(shown.length / PER_PAGE));
-  const at = Math.min(page, pages - 1);
-  const visible = shown.slice(at * PER_PAGE, at * PER_PAGE + PER_PAGE);
   const sendable = rows.filter((r) => bucket(r) === "todo" && canSend(r));
 
   const send = async (r: InvoiceRow): Promise<boolean> => {
@@ -141,7 +135,7 @@ export function InvoicesView({ month, current, rows }: { month: string; current:
     "inline-flex h-[34px] w-[34px] items-center justify-center border border-line bg-white text-ink no-underline rounded-pill";
 
   return (
-    <div>
+    <ListPage>
       <PageHead
         title="Invoices"
         right={
@@ -169,28 +163,10 @@ export function InvoicesView({ month, current, rows }: { month: string; current:
           </>
         }
       />
-      <div className="mb-4 flex flex-wrap gap-2">
-        {FILTERS.map(([f, label]) => (
-          <button
-            key={f}
-            type="button"
-            onClick={() => {
-              setFilter(f);
-              setPage(0);
-            }}
-            className={`cursor-pointer rounded-full border px-4 py-1.5 text-[13.5px] font-bold transition-colors ${
-              filter === f ? "border-ink bg-ink text-white" : "border-line bg-white text-slate-500 hover:text-ink"
-            }`}
-          >
-            {label} {count(f)}
-          </button>
-        ))}
-      </div>
-      <Card pad={0} className="overflow-hidden">
-        {visible.length === 0 ? (
-          <p className="m-0 px-5 py-[22px] text-[13.5px] font-semibold text-slate-400">Nothing here.</p>
-        ) : null}
-        {visible.map((r) => {
+      <FilterChips filters={FILTERS} active={filter} count={count} onSelect={setFilter} />
+      <ListCard>
+        {shown.length === 0 ? <ListEmpty>Nothing here.</ListEmpty> : null}
+        {shown.map((r) => {
           const id = r.companyId;
           const finished = done[id];
           const todo = r.status === "todo";
@@ -212,7 +188,7 @@ export function InvoicesView({ month, current, rows }: { month: string; current:
                   ? (["Covered", "green"] as [string, ChipTone])
                   : ["", "slate" as ChipTone];
           return (
-            <div key={id} className="flex min-h-[72px] items-center gap-3.5 border-b border-line px-5 py-3 last:border-b-0">
+            <div key={id} className="flex min-h-[64px] items-center gap-3.5 border-b border-line px-5 py-2.5 last:border-b-0">
               <CompanyMark name={r.name} logoPath={r.logoPath} size={38} />
               <span className="min-w-0 flex-1">
                 <Link href={`/ops/companies/${id}`} className="block truncate text-[15px] font-bold text-ink no-underline hover:text-blue-600">
@@ -268,32 +244,7 @@ export function InvoicesView({ month, current, rows }: { month: string; current:
             </div>
           );
         })}
-      </Card>
-      {pages > 1 ? (
-        <div className="mt-3 flex items-center justify-end gap-2">
-          <button
-            type="button"
-            aria-label="Previous page"
-            disabled={at === 0}
-            onClick={() => setPage(at - 1)}
-            className={`${navDisc} cursor-pointer disabled:cursor-default disabled:opacity-30`}
-          >
-            <ChevronLeft size={16} />
-          </button>
-          <span className="text-[13px] font-bold text-slate-500">
-            {at + 1} / {pages}
-          </span>
-          <button
-            type="button"
-            aria-label="Next page"
-            disabled={at >= pages - 1}
-            onClick={() => setPage(at + 1)}
-            className={`${navDisc} cursor-pointer disabled:cursor-default disabled:opacity-30`}
-          >
-            <ChevronRight size={16} />
-          </button>
-        </div>
-      ) : null}
-    </div>
+      </ListCard>
+    </ListPage>
   );
 }

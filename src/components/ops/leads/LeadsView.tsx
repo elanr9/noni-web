@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { inviteLead, resendLeadInvite, setLeadLost } from "@/app/ops/leads/actions";
-import { Avatar, Card, Chip, Modal, PageHead, Pill, type ChipTone } from "@/components/kit";
+import { Avatar, Chip, FilterChips, ListCard, ListEmpty, ListPage, Modal, PageHead, Pill, type ChipTone } from "@/components/kit";
 import type { SubscriptionPlan } from "@/lib/admin/types";
 
 /* The company pipeline: Get started chat → call booked → invited (plan and
@@ -247,29 +247,16 @@ export function LeadsView({ leads }: { leads: OpsLead[] }) {
     leads.filter((l) => (f === "open" ? l.status === "new" || l.status === "call_booked" : l.status === f)).length;
 
   return (
-    <div>
+    <ListPage>
       <PageHead title="Leads" />
-      <div className="mb-4 flex flex-wrap gap-2">
-        {FILTERS.map(([f, label]) => (
-          <button
-            key={f}
-            type="button"
-            onClick={() => setFilter(f)}
-            className={`cursor-pointer rounded-full border px-4 py-1.5 text-[13.5px] font-bold transition-colors ${
-              filter === f ? "border-ink bg-ink text-white" : "border-line bg-white text-slate-500 hover:text-ink"
-            }`}
-          >
-            {label} {count(f)}
-          </button>
-        ))}
-      </div>
-      <Card pad={0} className="overflow-hidden">
-        {shown.length === 0 ? <p className="m-0 px-5 py-[22px] text-[13.5px] font-semibold text-slate-400">Nothing here.</p> : null}
+      <FilterChips filters={FILTERS} active={filter} count={count} onSelect={setFilter} />
+      <ListCard>
+        {shown.length === 0 ? <ListEmpty>Nothing here.</ListEmpty> : null}
         {shown.map((l) => (
           <Row key={l.id} lead={l} onInvite={() => setInviting(l)} />
         ))}
-      </Card>
+      </ListCard>
       {inviting ? <InviteModal lead={inviting} onClose={() => setInviting(null)} /> : null}
-    </div>
+    </ListPage>
   );
 }

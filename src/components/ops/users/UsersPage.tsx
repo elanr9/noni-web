@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { Avatar, Card, Chip, PageHead, SortDropdown, Tabs } from "@/components/kit";
+import { Avatar, Chip, ListCard, ListEmpty, ListPage, PageHead, SortDropdown, Tabs } from "@/components/kit";
 import { useOpsShell } from "@/components/ops/OpsShell";
 import { fmtK, statusTone } from "@/lib/ops/mock-data";
 import type { Company, Person, Role } from "@/lib/ops/types";
@@ -65,29 +65,22 @@ export function UsersPage({
           : a.name.localeCompare(b.name),
   );
   return (
-    <div>
-      <PageHead
-        title="Users"
-        sub="Everyone on Noni: company admins, campaign managers and creators."
-      />
+    <ListPage>
+      <PageHead title="Users" />
       <Tabs
         tabs={TABS}
         active={filter}
         onSelect={pick}
         right={<SortDropdown options={sortOptions} value={sort} onSelect={setSort} />}
       />
-      <Card pad={0} key={filter + sort} className="animate-om-rise">
-        {shown.length === 0 ? (
-          <p className="m-0 px-5 py-[22px] text-[13.5px] font-semibold text-slate-400">
-            Nobody here yet.
-          </p>
-        ) : null}
+      <ListCard key={filter}>
+        {shown.length === 0 ? <ListEmpty>Nobody here yet.</ListEmpty> : null}
         {shown.map((r, i) => (
           <div
             key={r.id}
             role="button"
             onClick={() => openUserProfile(people.find((p) => p.id === r.id && p.company === r.company) ?? r)}
-            className={`flex cursor-pointer items-center gap-3.5 px-5 py-3.5 transition-colors duration-[160ms] ease-om hover:bg-fill-quiet ${
+            className={`flex cursor-pointer items-center gap-3.5 px-5 py-3 transition-colors duration-[160ms] ease-om hover:bg-fill-quiet ${
               i === shown.length - 1 ? "" : "border-b border-line"
             }`}
           >
@@ -108,7 +101,7 @@ export function UsersPage({
             <Chip tone={statusTone(r.status)}>{r.status}</Chip>
           </div>
         ))}
-      </Card>
-    </div>
+      </ListCard>
+    </ListPage>
   );
 }

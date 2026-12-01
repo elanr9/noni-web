@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Chip, ListCard, ListEmpty, ListPage, PageHead } from "@/components/kit";
 import { createServiceClient } from "@/lib/supabase/service";
 import { resolveReport } from "./actions";
 
@@ -47,26 +48,27 @@ export default async function OpsReportsPage() {
   const personName = new Map((people.data ?? []).map((p) => [p.id as string, (p.full_name as string | null) || "No name"]));
   const companyName = new Map((companies.data ?? []).map((c) => [c.id as string, c.name as string]));
 
+  const link = "font-bold text-ink no-underline hover:text-blue-600";
+
   return (
-    <div className="mx-auto max-w-4xl px-5 py-8">
-      <h1 className="display text-3xl font-semibold text-ink">Reports</h1>
-      {reports.length === 0 ? (
-        <p className="mt-6 text-[15px] text-muted">No reports.</p>
-      ) : (
-        <ul className="mt-6 space-y-3">
-          {reports.map((r) => (
-            <li key={r.id} className="rounded-[20px] border border-line bg-white p-5">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                <span className="font-bold text-ink">{KIND[r.kind] ?? r.kind}</span>
-                <span className="text-muted">{r.reason}</span>
-                <span className="text-muted">{new Date(r.created_at).toLocaleString("en-US")}</span>
-                <span className={r.status === "open" ? "font-bold text-accent-deep" : "text-muted"}>{r.status}</span>
-              </div>
-              {r.excerpt ? <p className="mt-3 text-[15px] text-ink">{r.excerpt}</p> : null}
-              <p className="mt-3 text-sm text-muted">
+    <ListPage>
+      <PageHead title="Reports" />
+      <ListCard>
+        {reports.length === 0 ? <ListEmpty>No reports.</ListEmpty> : null}
+        {reports.map((r) => (
+          <div key={r.id} className="flex items-center gap-3.5 border-b border-line px-5 py-3.5 last:border-b-0">
+            <span className="min-w-0 flex-1">
+              <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <span className="text-[14.5px] font-bold text-ink">{KIND[r.kind] ?? r.kind}</span>
+                <span className="text-[13px] font-semibold text-slate-400">
+                  {r.reason} · {new Date(r.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                </span>
+              </span>
+              {r.excerpt ? <span className="mt-1 block text-[14px] font-semibold leading-[1.45] text-ink">{r.excerpt}</span> : null}
+              <span className="mt-1 block text-[13px] font-semibold text-slate-400">
                 {"About "}
                 {r.target_user_id ? (
-                  <Link className="font-semibold text-ink underline" href={`/ops/users/${r.target_user_id}`}>
+                  <Link className={link} href={`/ops/users/${r.target_user_id}`}>
                     {personName.get(r.target_user_id) ?? "Deleted account"}
                   </Link>
                 ) : (
@@ -75,36 +77,45 @@ export default async function OpsReportsPage() {
                 {r.company_id ? (
                   <>
                     {" at "}
-                    <Link className="font-semibold text-ink underline" href={`/ops/companies/${r.company_id}`}>
+                    <Link className={link} href={`/ops/companies/${r.company_id}`}>
                       {companyName.get(r.company_id) ?? "Deleted company"}
                     </Link>
                   </>
                 ) : null}
-                {". Reported by "}
+                {" · reported by "}
                 {r.reporter_id ? (
-                  <Link className="font-semibold text-ink underline" href={`/ops/users/${r.reporter_id}`}>
+                  <Link className={link} href={`/ops/users/${r.reporter_id}`}>
                     {personName.get(r.reporter_id) ?? "Deleted account"}
                   </Link>
                 ) : (
                   "a deleted account"
                 )}
-                .
-              </p>
-              {r.status === "open" ? (
-                <form action={resolveReport} className="mt-4 flex gap-2">
-                  <input type="hidden" name="id" value={r.id} />
-                  <button name="status" value="actioned" className="rounded-full bg-ink px-4 py-2 text-sm font-bold text-white">
-                    Removed
-                  </button>
-                  <button name="status" value="dismissed" className="rounded-full border border-line px-4 py-2 text-sm font-bold text-ink">
-                    Dismiss
-                  </button>
-                </form>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+              </span>
+            </span>
+            {r.status === "open" ? (
+              <form action={resolveReport} className="flex shrink-0 gap-2">
+                <input type="hidden" name="id" value={r.id} />
+                <button
+                  name="status"
+                  value="actioned"
+                  className="cursor-pointer rounded-full border-none bg-blue-600 px-4 py-2 text-[13px] font-bold text-white"
+                >
+                  Remove
+                </button>
+                <button
+                  name="status"
+                  value="dismissed"
+                  className="cursor-pointer rounded-full border border-line bg-white px-4 py-2 text-[13px] font-bold text-ink"
+                >
+                  Dismiss
+                </button>
+              </form>
+            ) : (
+              <Chip tone="slate">{r.status === "actioned" ? "Removed" : "Dismissed"}</Chip>
+            )}
+          </div>
+        ))}
+      </ListCard>
+    </ListPage>
   );
 }
