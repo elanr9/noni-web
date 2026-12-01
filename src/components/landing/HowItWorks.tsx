@@ -29,13 +29,13 @@ const STEP_MS = 3600;
 
 const ease = [0.22, 0.61, 0.36, 1] as const;
 
-/** A child that pops in after `d` seconds each time its step shows. */
+/** A child that fades in after `d` seconds each time its step shows. */
 function Pop({ d = 0, className = "", children }: { d?: number; className?: string; children: ReactNode }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10, scale: 0.96 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ delay: d, type: "spring", stiffness: 380, damping: 26 }}
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: d, duration: 0.3, ease }}
       className={className}
     >
       {children}
@@ -478,10 +478,16 @@ const FLOWS: Record<Side, Step[]> = {
 /** The iPhone the steps play in, in iPhone 15 Pro proportions: a thin black
     titanium rim, a slim bezel, round corners (container units, so they stay
     circles at any size), the status bar with the Dynamic Island, and the
-    home bar. Height driven: it takes its parent's height. */
-function StagePhone({ children, dark = false }: { children: ReactNode; dark?: boolean }) {
+    home bar. Its size comes in as pixels: Safari gives a size container no
+    width from its height, so the phone never sizes itself. */
+const PHONE_RATIO = 0.488;
+
+function StagePhone({ children, dark = false, width }: { children: ReactNode; dark?: boolean; width: number }) {
   return (
-    <div className="relative h-full max-w-full shrink-0" style={{ aspectRatio: 0.488, containerType: "inline-size" }}>
+    <div
+      className="relative shrink-0"
+      style={{ width, height: Math.round(width / PHONE_RATIO), containerType: "inline-size", visibility: width ? "visible" : "hidden" }}
+    >
       {/* Side buttons */}
       <span className="absolute -left-[0.9cqw] top-[18%] h-[4.5%] w-[1.1cqw] rounded-l-[1cqw] bg-[#2a2b2f]" />
       <span className="absolute -left-[0.9cqw] top-[25.5%] h-[8%] w-[1.1cqw] rounded-l-[1cqw] bg-[#2a2b2f]" />
@@ -567,6 +573,26 @@ export function HowItWorks() {
     const t = setTimeout(() => setStep((s) => (s + 1) % n), steps[step].ms ?? STEP_MS);
     return () => clearTimeout(t);
   }, [step, running, steps, n, play]);
+
+  /* The phone is the biggest that fits the room left for it. */
+  const stage = useRef<HTMLDivElement>(null);
+  const [phoneW, setPhoneW] = useState(0);
+  useEffect(() => {
+    const el = stage.current;
+    if (!el) return;
+    const fit = () => {
+      let w = el.clientWidth;
+      for (const b of Array.from(el.querySelectorAll<HTMLElement>(":scope > button"))) {
+        if (b.offsetWidth) w -= b.offsetWidth + 32;
+      }
+      const next = Math.max(0, Math.floor(Math.min(w, el.clientHeight * PHONE_RATIO)));
+      setPhoneW((prev) => (prev === next ? prev : next));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const Current = steps[step].Screen;
   const last = n - 1;
@@ -690,10 +716,10 @@ export function HowItWorks() {
         </ol>
 
         {/* The phone acting the step out, an arrow either side (wide screens) */}
-        <div className="mt-[clamp(12px,2.6svh,28px)] flex min-h-0 w-full flex-1 items-center justify-center gap-8">
+        <div ref={stage} className="mt-[clamp(12px,2.6svh,28px)] flex min-h-0 w-full flex-1 items-center justify-center gap-8">
           <Arrow dir="prev" onClick={() => go(-1)} className="hidden md:flex" />
-          <div className="flex h-full min-h-0 min-w-0 justify-center" style={{ touchAction: "pan-y" }} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-            <StagePhone dark={Boolean(steps[step].dark)}>
+          <div className="flex shrink-0 justify-center" style={{ touchAction: "pan-y" }} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+            <StagePhone dark={Boolean(steps[step].dark)} width={phoneW}>
               <AnimatePresence mode="popLayout" initial={false}>
                 <motion.div
                   key={`${side}-${step}-${play}`}
