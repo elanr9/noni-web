@@ -250,8 +250,8 @@ function CreatorCard({
     }
     if (text) void navigator.clipboard?.writeText(text).catch(() => undefined);
     window.open(profileUrl(c.platform, c.handle), "_blank", "noopener");
+    // Opening their profile is not sending: they only move once marked sent.
     setBurst(true);
-    window.setTimeout(() => onMove("contacted"), 650);
   };
 
   return (
@@ -287,15 +287,21 @@ function CreatorCard({
           {c.status === "match" ? (
             <>
               <span className="relative flex-1">
-                <Pill size="sm" icon={burst ? Check : MessageCircle} onClick={message} className="w-full" style={{ backgroundColor: accent, boxShadow: "none" }}>
-                  {burst ? "Copied" : "Message"}
+                <Pill
+                  size="sm"
+                  icon={burst ? Check : MessageCircle}
+                  onClick={burst ? () => onMove("contacted") : message}
+                  className="w-full"
+                  style={{ backgroundColor: accent, boxShadow: "none" }}
+                >
+                  {burst ? "Mark sent" : "Message"}
                 </Pill>
                 {burst ? <Burst colors={[accent, "#FFC53D", "#2FD27A"]} count={10} reach={38} /> : null}
               </span>
               {c.email && c.email_body ? (
                 <a
                   href={`mailto:${c.email}?subject=${encodeURIComponent(c.email_subject ?? "")}&body=${encodeURIComponent((c.email_body ?? "").replace(/\{link\}/g, link))}`}
-                  onClick={() => window.setTimeout(() => onMove("contacted"), 400)}
+                  onClick={() => setBurst(true)}
                   aria-label="Email"
                   className="flex h-[33px] w-[33px] items-center justify-center rounded-full bg-fill-quiet text-ink transition-transform active:scale-95"
                 >
@@ -320,7 +326,7 @@ function CreatorCard({
               </span>
               {c.status === "contacted" ? (
                 <Pill size="sm" variant="tint" icon={Check} onClick={() => onMove("replied")}>
-                  Replied
+                  Mark replied
                 </Pill>
               ) : null}
               <button
@@ -408,7 +414,6 @@ function CreatorModal({
     void navigator.clipboard?.writeText(dm.trim()).catch(() => undefined);
     window.open(profileUrl(c.platform, c.handle), "_blank", "noopener");
     setCopied(true);
-    if (c.status === "match") window.setTimeout(() => onMove("contacted"), 500);
   };
 
   const covers = c.videos.filter((v) => v.cover).slice(0, 6);
@@ -493,14 +498,21 @@ function CreatorModal({
           {canSend || (c.email && c.email_body) ? (
             <div className="mt-3 flex items-center gap-2.5">
               {canSend ? (
-                <Pill icon={copied ? Check : MessageCircle} loading={writing} disabled={writing} onClick={send} className="flex-1" style={{ backgroundColor: accent, boxShadow: "none" }}>
-                  {copied ? "Copied" : "Copy and open profile"}
+                <Pill
+                  icon={copied ? Check : MessageCircle}
+                  loading={writing}
+                  disabled={writing}
+                  onClick={copied && c.status === "match" ? () => onMove("contacted") : send}
+                  className="flex-1"
+                  style={{ backgroundColor: accent, boxShadow: "none" }}
+                >
+                  {copied && c.status === "match" ? "Mark sent" : copied ? "Copied" : "Copy and open profile"}
                 </Pill>
               ) : null}
               {c.email && c.email_body ? (
                 <a
                   href={`mailto:${c.email}?subject=${encodeURIComponent(c.email_subject ?? "")}&body=${encodeURIComponent(c.email_body.replace(/\{link\}/g, link))}`}
-                  onClick={() => c.status === "match" && window.setTimeout(() => onMove("contacted"), 400)}
+                  onClick={() => setCopied(true)}
                   className="inline-flex items-center gap-[7px] rounded-pill bg-fill-quiet px-[22px] py-3 text-[14.5px] font-bold text-ink no-underline"
                 >
                   <Mail size={16} /> Email
