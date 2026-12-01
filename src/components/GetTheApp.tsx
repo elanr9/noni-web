@@ -112,7 +112,7 @@ export function GetTheApp({
   }
 
   if (IOS_APP_AVAILABILITY === "testflight" && IOS_APP_URL) {
-    return <TestFlightGuide url={IOS_APP_URL} look={look} hasApp={showOpenApp} onDownload={onDownload} />;
+    return <TestFlightGuide url={IOS_APP_URL} email={email} look={look} hasApp={showOpenApp} onDownload={onDownload} />;
   }
 
   /* invite_only: no public link configured yet. */
@@ -187,11 +187,13 @@ function savedStep(): number {
 
 function TestFlightGuide({
   url,
+  email,
   look,
   hasApp,
   onDownload,
 }: {
   url: string;
+  email: string;
   look: Look;
   hasApp: boolean;
   onDownload?: () => void;
@@ -201,15 +203,18 @@ function TestFlightGuide({
      has said which it is. */
   if (iphone === null) return <div className="h-[252px]" />;
   if (!iphone) return <ScanToGet />;
-  return <GuideSteps url={url} look={look} hasApp={hasApp} onDownload={onDownload} />;
+  return <GuideSteps url={url} email={email} look={look} hasApp={hasApp} onDownload={onDownload} />;
 }
 
 function ScanToGet() {
   const origin = window.location.hostname === "localhost" ? LIVE_ORIGIN : window.location.origin;
+  /* An invite page scans to itself, so the phone also shows which email to
+     sign in with. Every other page scans to the public guide. */
+  const path = window.location.pathname.startsWith("/invite/") ? window.location.pathname : GUIDE_PATH;
   return (
     <div className="flex h-[252px] flex-col items-center justify-center gap-4">
       <div className="rounded-[16px] border border-line bg-white p-3">
-        <QRCodeSVG value={`${origin}${GUIDE_PATH}`} size={164} fgColor="#0f1720" />
+        <QRCodeSVG value={`${origin}${path}`} size={164} fgColor="#0f1720" />
       </div>
       <p className="m-0 text-[17px] font-bold tracking-[-0.3px] text-ink">Scan with your iPhone</p>
     </div>
@@ -218,11 +223,15 @@ function ScanToGet() {
 
 function GuideSteps({
   url,
+  email,
   look,
   hasApp,
   onDownload,
 }: {
   url: string;
+  /** The address to sign in with, shown on the last step when known: an
+      invite only lands on the account with that email. */
+  email: string;
   look: Look;
   hasApp: boolean;
   onDownload?: () => void;
@@ -243,7 +252,7 @@ function GuideSteps({
   const steps = [
     { title: "Get TestFlight", action: "Open App Store", href: TESTFLIGHT_APP_URL },
     { title: "Get Noni", action: "Install Noni", href: url },
-    { title: "Sign in", action: "Open Noni", href: "noni://" },
+    { title: email ? "Sign in with Google" : "Sign in", action: "Open Noni", href: "noni://" },
   ];
   const current = steps[step];
 
@@ -264,6 +273,9 @@ function GuideSteps({
           <Image src="/brand/app-icon.png" alt="" width={64} height={64} className="rounded-[16px] border border-line bg-white" />
         )}
         <p className="m-0 text-[22px] font-bold tracking-[-0.5px] text-ink">{current.title}</p>
+        {step === 2 && email ? (
+          <p className="m-0 -mt-1.5 max-w-full truncate text-[15px] font-semibold text-slate-500">{email}</p>
+        ) : null}
       </div>
 
       <a

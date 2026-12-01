@@ -122,26 +122,8 @@ export default async function InvitePage({ params }: PageProps) {
   return (
     <Shell>
       <h1 className="display text-3xl font-semibold text-ink">
-        You are invited
+        {isCreatorInvite ? `Create for ${companyName}` : `Manage ${companyName}`}
       </h1>
-      <p className="mt-3 text-[15px] text-muted">
-        {isCreatorInvite ? (
-          <>
-            You have been invited to create content for{" "}
-            <span className="font-semibold text-ink">{companyName}</span> on
-            Noni. Get the app below and sign in with{" "}
-            <span className="font-semibold text-ink">{invite.email}</span>.
-          </>
-        ) : (
-          <>
-            You have been invited to manage{" "}
-            <span className="font-semibold text-ink">{companyName}</span> on
-            Noni. Get the app below and sign in with{" "}
-            <span className="font-semibold text-ink">{invite.email}</span>. Noni
-            sets you up as a campaign manager automatically.
-          </>
-        )}
-      </p>
 
       <div className="mt-6">
         <GetTheApp
