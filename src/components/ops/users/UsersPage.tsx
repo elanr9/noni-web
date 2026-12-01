@@ -1,5 +1,6 @@
 "use client";
 
+import { Users } from "lucide-react";
 import { useState } from "react";
 
 import { Avatar, Chip, ListCard, ListEmpty, ListPage, PageHead, SortDropdown, Tabs } from "@/components/kit";
@@ -74,7 +75,7 @@ export function UsersPage({
         right={<SortDropdown options={sortOptions} value={sort} onSelect={setSort} />}
       />
       <ListCard key={filter}>
-        {shown.length === 0 ? <ListEmpty>Nobody here yet.</ListEmpty> : null}
+        {shown.length === 0 ? <ListEmpty icon={Users}>Nobody here yet</ListEmpty> : null}
         {shown.map((r, i) => (
           <div
             key={r.id}

@@ -1,6 +1,6 @@
 "use client";
 
-import { RotateCcw } from "lucide-react";
+import { RotateCcw, Send } from "lucide-react";
 import { useState, useTransition } from "react";
 import { resendInvite } from "@/app/ops/actions";
 import { Avatar, Chip, ListCard, ListEmpty, ListPage, PageHead, Pill } from "@/components/kit";
@@ -33,7 +33,7 @@ export function InvitesView({ invites: initial }: { invites: Invite[] }) {
     <ListPage>
       <PageHead title="Invites" />
       <ListCard>
-        {invites.length === 0 ? <ListEmpty>No invites yet.</ListEmpty> : null}
+        {invites.length === 0 ? <ListEmpty icon={Send}>No invites yet</ListEmpty> : null}
         {invites.map((iv, i) => (
           <div
             key={iv.id}
@@ -43,12 +43,9 @@ export function InvitesView({ invites: initial }: { invites: Invite[] }) {
           >
             <Avatar name={iv.name} size={36} />
             <span className="min-w-0 flex-1">
-              <span className="block text-[14.5px] font-bold text-ink">
-                {iv.name} ·{" "}
-                <span className="font-semibold text-slate-400">{iv.email}</span>
-              </span>
-              <span className="mt-0.5 block text-[13px] font-semibold text-slate-400">
-                {iv.company} · {iv.role ?? "Company admin"} · sent {iv.sent}
+              <span className="block truncate text-[14.5px] font-bold text-ink">{iv.name}</span>
+              <span className="mt-0.5 block truncate text-[13px] font-semibold text-slate-400">
+                {iv.email} · {iv.company} · {iv.role ?? "Company admin"} · {iv.sent}
               </span>
             </span>
             {error && error.id === iv.id ? (

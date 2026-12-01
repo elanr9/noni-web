@@ -21,4 +21,4 @@ export { ProgressBar, type ProgressBarProps } from "./ProgressBar";
 export { SortDropdown, type SortDropdownProps } from "./SortDropdown";
 export { Tabs, type TabsProps } from "./Tabs";
 export { TextArea, type TextAreaProps } from "./TextArea";
-export { FilterChips, ListCard, ListEmpty, ListPage, type FilterChipsProps, type ListCardProps } from "./ListCard";
+export { FilterChips, ListCard, ListEmpty, ListFacts, ListPage, type FilterChipsProps, type ListCardProps } from "./ListCard";

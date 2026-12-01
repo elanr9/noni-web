@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronLeft, ChevronRight, Send } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Receipt, Send } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -307,7 +307,7 @@ export function InvoicesView({
       />
       <FilterChips filters={FILTERS} active={filter} count={count} onSelect={setFilter} />
       <ListCard>
-        {empty ? <ListEmpty>Nothing here.</ListEmpty> : null}
+        {empty ? <ListEmpty icon={Receipt}>No invoices here</ListEmpty> : null}
         {shown.map(companyRow)}
         {filter === "sent" ? open.map(invoiceRow) : null}
         {filter === "paid" ? paid.map(invoiceRow) : null}

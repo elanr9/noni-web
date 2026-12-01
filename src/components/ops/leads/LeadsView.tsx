@@ -1,12 +1,12 @@
 "use client";
 
-import { ExternalLink, RotateCcw, Send, X } from "lucide-react";
+import { Briefcase, ExternalLink, RotateCcw, Send, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { inviteLead, resendLeadInvite, setLeadLost } from "@/app/ops/leads/actions";
-import { Avatar, Chip, FilterChips, ListCard, ListEmpty, ListPage, Modal, PageHead, Pill, type ChipTone } from "@/components/kit";
+import { Avatar, Chip, FilterChips, ListCard, ListEmpty, ListFacts, ListPage, Modal, PageHead, Pill, type ChipTone } from "@/components/kit";
 import type { SubscriptionPlan } from "@/lib/admin/types";
 
 /* The company pipeline: Get started chat → call booked → invited (plan and
@@ -175,64 +175,60 @@ function Row({ lead, onInvite }: { lead: OpsLead; onInvite: () => void }) {
       }
     });
 
+  const open = lead.status === "new" || lead.status === "call_booked";
+  const site = lead.website ? (
+    <a
+      href={`https://${lead.website}`}
+      target="_blank"
+      rel="noreferrer"
+      className="inline-flex items-center gap-1 text-ink no-underline hover:text-blue-600"
+    >
+      {lead.website.replace(/^www\./, "")} <ExternalLink size={12} className="text-slate-400" />
+    </a>
+  ) : null;
+
   return (
-    <div className="flex flex-col gap-3 border-b border-line px-5 py-[18px] last:border-b-0">
+    <div className="border-b border-line px-5 py-4 last:border-b-0">
       <div className="flex items-center gap-3.5">
-        <Avatar name={lead.company || lead.name || "?"} size={38} />
+        <Avatar name={lead.company || lead.name || "?"} size={40} />
         <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-bold text-ink">{lead.company || "No company yet"}</span>
+          <span className="flex items-center gap-2.5">
+            <span className="truncate text-[15.5px] font-bold tracking-[-0.2px] text-ink">{lead.company || "No company yet"}</span>
+            <Chip tone={tone}>{lead.status === "call_booked" && lead.call_booked_at ? `${label} ${when(lead.call_booked_at)}` : label}</Chip>
+          </span>
           <span className="mt-0.5 block truncate text-[13px] font-semibold text-slate-400">
             {[lead.name, lead.email, when(lead.created_at)].filter(Boolean).join(" · ")}
             {!lead.finished_at && lead.status === "new" ? " · stopped partway" : ""}
           </span>
         </span>
-        {lead.website ? (
-          <a href={`https://${lead.website}`} target="_blank" rel="noreferrer" className="hidden items-center gap-1 text-[13px] font-bold text-slate-500 no-underline hover:text-ink sm:inline-flex">
-            {lead.website} <ExternalLink size={12} />
-          </a>
-        ) : null}
-        <Chip tone={tone}>{lead.status === "call_booked" && lead.call_booked_at ? `${label} ${when(lead.call_booked_at)}` : label}</Chip>
-      </div>
-
-      {facts.length ? (
-        <dl className="m-0 grid grid-cols-1 gap-x-6 gap-y-1.5 pl-[52px] sm:grid-cols-2">
-          {facts.map(([k, v]) => (
-            <div key={k} className="flex gap-2 text-[13.5px] leading-[1.45]">
-              <dt className="shrink-0 font-semibold text-slate-400">{k}</dt>
-              <dd className="m-0 font-semibold text-ink">{v}</dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
-
-      <div className="flex flex-wrap items-center gap-2 pl-[52px]">
-        {lead.status === "new" || lead.status === "call_booked" ? (
-          <>
-            <Pill size="sm" icon={Send} onClick={onInvite}>
-              Invite
-            </Pill>
-            <Pill size="sm" variant="quiet" icon={X} disabled={pending} onClick={() => run(() => setLeadLost(lead.id, true), "Marked lost.")}>
-              Lost
-            </Pill>
-          </>
-        ) : null}
-        {lead.status === "invited" ? (
-          <Pill size="sm" variant="quiet" icon={RotateCcw} disabled={pending} onClick={() => run(() => resendLeadInvite(lead.id), "Sent again.")}>
-            {pending ? "Sending…" : "Resend"}
-          </Pill>
-        ) : null}
-        {lead.status === "lost" ? (
-          <Pill size="sm" variant="quiet" icon={RotateCcw} disabled={pending} onClick={() => run(() => setLeadLost(lead.id, false), "Reopened.")}>
-            Reopen
-          </Pill>
-        ) : null}
+        {note ? <span className={`text-[13px] font-semibold ${note.ok ? "text-green" : "text-danger"}`}>{note.text}</span> : null}
         {lead.company_id ? (
           <Link href={`/ops/companies/${lead.company_id}`} className="text-[13px] font-bold text-blue-600 no-underline">
             Open company
           </Link>
         ) : null}
-        {note ? <span className={`text-[13px] font-semibold ${note.ok ? "text-green" : "text-danger"}`}>{note.text}</span> : null}
+        {open ? (
+          <>
+            <Pill size="sm" variant="ghost" icon={X} disabled={pending} onClick={() => run(() => setLeadLost(lead.id, true), "Marked lost.")}>
+              Lost
+            </Pill>
+            <Pill size="sm" icon={Send} onClick={onInvite}>
+              Invite
+            </Pill>
+          </>
+        ) : null}
+        {lead.status === "invited" ? (
+          <Pill size="sm" variant="tint" icon={RotateCcw} disabled={pending} onClick={() => run(() => resendLeadInvite(lead.id), "Sent again.")}>
+            {pending ? "Sending…" : "Resend"}
+          </Pill>
+        ) : null}
+        {lead.status === "lost" ? (
+          <Pill size="sm" variant="tint" icon={RotateCcw} disabled={pending} onClick={() => run(() => setLeadLost(lead.id, false), "Reopened.")}>
+            Reopen
+          </Pill>
+        ) : null}
       </div>
+      <ListFacts className="ml-[54px] mt-3.5" facts={site ? [...facts, ["Website", site] as const] : facts} />
     </div>
   );
 }
@@ -251,7 +247,7 @@ export function LeadsView({ leads }: { leads: OpsLead[] }) {
       <PageHead title="Leads" />
       <FilterChips filters={FILTERS} active={filter} count={count} onSelect={setFilter} />
       <ListCard>
-        {shown.length === 0 ? <ListEmpty>Nothing here.</ListEmpty> : null}
+        {shown.length === 0 ? <ListEmpty icon={Briefcase}>No leads here</ListEmpty> : null}
         {shown.map((l) => (
           <Row key={l.id} lead={l} onInvite={() => setInviting(l)} />
         ))}

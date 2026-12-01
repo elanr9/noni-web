@@ -54,7 +54,7 @@ export default async function OpsReportsPage() {
     <ListPage>
       <PageHead title="Reports" />
       <ListCard>
-        {reports.length === 0 ? <ListEmpty>No reports.</ListEmpty> : null}
+        {reports.length === 0 ? <ListEmpty>No reports</ListEmpty> : null}
         {reports.map((r) => (
           <div key={r.id} className="flex items-center gap-3.5 border-b border-line px-5 py-3.5 last:border-b-0">
             <span className="min-w-0 flex-1">

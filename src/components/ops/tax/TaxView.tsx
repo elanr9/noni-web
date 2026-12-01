@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Download, ExternalLink } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, ExternalLink, FileText } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -133,7 +133,7 @@ export function TaxView({
         }
       />
       <ListCard>
-        {shown.length === 0 ? <ListEmpty>Nothing here.</ListEmpty> : null}
+        {shown.length === 0 ? <ListEmpty icon={FileText}>{filter === "all" ? `Nobody paid in ${year}` : "Nothing here"}</ListEmpty> : null}
         {shown.map((r) => {
           const [formLabel, formTone] = FORM_CHIP[r.form];
           const facts = [r.email, r.country, `${r.payouts} ${r.payouts === 1 ? "payout" : "payouts"}`].filter(Boolean);

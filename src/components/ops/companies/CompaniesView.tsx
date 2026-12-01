@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Plus } from "lucide-react";
+import { ChevronRight, LayoutGrid, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { CompanyMark } from "@/components/CompanySwitcher";
@@ -56,7 +56,7 @@ export function CompaniesView({ companies }: { companies: Company[] }) {
         }
       />
       <ListCard>
-        {shown.length === 0 ? <ListEmpty>No companies yet.</ListEmpty> : null}
+        {shown.length === 0 ? <ListEmpty icon={LayoutGrid}>No companies yet</ListEmpty> : null}
         {shown.map((c, i) => (
           <CompanyRow key={c.id} c={c} last={i === shown.length - 1} />
         ))}

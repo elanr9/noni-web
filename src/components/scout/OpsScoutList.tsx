@@ -44,7 +44,7 @@ export function OpsScoutList({ rows }: { rows: OpsScoutRow[] }) {
           </>
         }
       >
-        {shown.length === 0 ? <ListEmpty>No companies yet.</ListEmpty> : null}
+        {shown.length === 0 ? <ListEmpty>No companies yet</ListEmpty> : null}
         {shown.map((r) => (
           <Link
             key={r.id}

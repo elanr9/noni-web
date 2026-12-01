@@ -52,7 +52,7 @@ export function rangeData(range: Range, weekly: number[]): RangeSeries {
   const lastW = weekly[weekly.length - 1] || 0;
   const wave = (n: number, base: number, amp: number, rise: number) =>
     Array.from({ length: n }, (_, i) =>
-      Math.max(0.1, +(base * (1 + amp * Math.sin(i * 1.35 + 0.8) + (rise * i) / n)).toFixed(1)),
+      Math.max(0, +(base * (1 + amp * Math.sin(i * 1.35 + 0.8) + (rise * i) / n)).toFixed(1)),
     );
   if (range === "Last 24 hours")
     return { data: wave(12, lastW / 7 / 10, 0.45, 0.5), labels: ["2a", "6a", "10a", "2p", "6p", "10p"] };

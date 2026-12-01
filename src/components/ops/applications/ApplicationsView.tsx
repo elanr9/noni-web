@@ -4,7 +4,7 @@ import { Check, ExternalLink, X } from "lucide-react";
 import { useState, useTransition } from "react";
 
 import { decideApplication } from "@/app/ops/actions";
-import { Avatar, Chip, FilterChips, ListCard, ListEmpty, ListPage, PageHead, Pill, type ChipTone } from "@/components/kit";
+import { Avatar, Chip, FilterChips, ListCard, ListEmpty, ListFacts, ListPage, PageHead, Pill, type ChipTone } from "@/components/kit";
 import type { ReviewApplication } from "@/lib/applications";
 
 /* The review queue: who applied, what they said in the chat, and the two
@@ -105,14 +105,7 @@ function Row({ app, onDecided }: { app: ReviewApplication; onDecided: (status: R
         <Chip tone={TONE[app.status]}>{STATUS[app.status]}</Chip>
       </div>
 
-      <dl className="m-0 grid grid-cols-1 gap-x-6 gap-y-1.5 pl-[52px] sm:grid-cols-2">
-        {fields.map(([label, value]) => (
-          <div key={label} className="flex gap-2 text-[13.5px] leading-[1.45]">
-            <dt className="shrink-0 font-semibold text-slate-400">{label}</dt>
-            <dd className="m-0 font-semibold text-ink">{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <ListFacts className="ml-[52px]" facts={fields} />
 
       {r && (r.instagram || r.tiktok || r.portfolio.length) ? (
         <div className="flex flex-wrap gap-2 pl-[52px]">
@@ -202,7 +195,7 @@ export function ApplicationsView({ applications, loadError }: { applications: Re
         }}
       />
       <ListCard>
-        {shown.length === 0 ? <ListEmpty>Nothing here.</ListEmpty> : null}
+        {shown.length === 0 ? <ListEmpty>{filter === "waiting" ? "Nobody waiting" : "Nothing decided"}</ListEmpty> : null}
         {shown.map((a) => (
           <Row key={a.id} app={a} onDecided={(s) => set(a.id, s)} />
         ))}
