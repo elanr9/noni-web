@@ -105,10 +105,35 @@ export async function getSessionProfile(): Promise<{
   const promoted = await ensurePlatformAdmin(user, profile?.role);
   if (promoted) return { userId: user.id, profile: promoted };
 
+  let session = profile
+    ? await toProfile(profile, profile.role === "admin", user.email ?? null)
+    : null;
+
+  /* The app and the website share one active company, and the app's creator
+     side points it at a company the person only creates for. The website has
+     nothing for a creator seat, so it moves the account back to the company
+     this person runs or manages (the one they last worked in) rather than
+     telling an admin to go use the app. */
+  if (profile && session && !session.platform && !hasWebSeat(session)) {
+    const webCompanyId = await lastWebCompany(user.id);
+    if (webCompanyId && webCompanyId !== profile.active_company_id) {
+      const { error } = await supabase.rpc("set_active_company", {
+        p_company_id: webCompanyId,
+      });
+      if (!error) {
+        session = await toProfile(
+          { ...profile, active_company_id: webCompanyId },
+          false,
+          user.email ?? null,
+        );
+      }
+    }
+  }
+
   return {
     userId: user.id,
-    profile: profile
-      ? await toProfile(profile, profile.role === "admin", user.email ?? null)
+    profile: session
+      ? session
       : {
           id: user.id,
           full_name: null,
@@ -119,6 +144,23 @@ export async function getSessionProfile(): Promise<{
           email: user.email,
         },
   };
+}
+
+function hasWebSeat(profile: Profile): boolean {
+  return profile.role === "company_admin" || profile.role === "campaign_manager";
+}
+
+/* The company this person last worked in as its admin or campaign manager. */
+async function lastWebCompany(userId: string): Promise<string | null> {
+  const { data } = await createServiceClient()
+    .from("company_members")
+    .select("company_id")
+    .eq("profile_id", userId)
+    .in("role", ["company_admin", "campaign_manager"])
+    .is("removed_at", null)
+    .order("last_active_at", { ascending: false, nullsFirst: false })
+    .limit(1);
+  return data?.[0]?.company_id ?? null;
 }
 
 function platformAdminAllowList(): string[] {

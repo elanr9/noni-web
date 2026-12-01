@@ -18,6 +18,10 @@ export default async function MobileOnlyPage() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
   const { profile } = await getSessionProfile();
+  /* Anyone who runs or manages a company belongs on its dashboard. */
+  if (profile?.platform || profile?.role === "company_admin" || profile?.role === "campaign_manager") {
+    redirect("/dash");
+  }
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-[#fbfbfc] px-5 py-10 font-ops">
