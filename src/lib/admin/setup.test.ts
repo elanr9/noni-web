@@ -77,16 +77,15 @@ describe("deriveSetupStatus", () => {
       "logo",
       "media",
       "accounts",
-      "campaign",
       "app",
       "managers",
       "creators",
     ]);
   });
 
-  it("counts the mock dataset as 6 of 9 done (billing, sales and logo pending)", () => {
+  it("counts the mock dataset as 5 of 8 done (billing, sales and logo pending)", () => {
     const status = deriveSetupStatus(MOCK_DATASET);
-    expect(status.doneCount).toBe(6);
+    expect(status.doneCount).toBe(5);
     expect(status.remaining).toBe(3);
     expect(status.complete).toBe(false);
     expect(status.steps.find((s) => s.key === "billing")?.done).toBe(false);
@@ -147,7 +146,6 @@ describe("deriveSetupStatus", () => {
       "logo",
       "media",
       "accounts",
-      "campaign",
       "app",
       "managers",
       "creators",
@@ -191,7 +189,7 @@ describe("deriveSetupStatus", () => {
         creatorCount: 0,
       }),
     );
-    expect(status.steps).toHaveLength(9);
+    expect(status.steps).toHaveLength(8);
     expect(status.steps.find((s) => s.key === "managers")?.done).toBe(false);
     expect(status.steps.find((s) => s.key === "creators")?.done).toBe(false);
   });
@@ -200,7 +198,7 @@ describe("deriveSetupStatus", () => {
     const status = deriveSetupStatus(
       dataset({ brainDocs: filledDocs, billing: completeBilling, company: { ...MOCK_DATASET.company, logoPath: "c/logo.png" } }),
     );
-    expect(status.doneCount).toBe(9);
+    expect(status.doneCount).toBe(8);
     expect(status.remaining).toBe(0);
     expect(status.complete).toBe(true);
   });
@@ -213,12 +211,12 @@ describe("deriveSetupStatus", () => {
     expect(status.complete).toBe(false);
   });
 
-  it("keeps the accounts and campaign steps open until each is set up", () => {
+  it("keeps the accounts step open until what creators copy is all there", () => {
     const status = deriveSetupStatus(
-      dataset({ company: { ...MOCK_DATASET.company, accountsReady: false, campaignOpened: false } }),
+      dataset({ company: { ...MOCK_DATASET.company, accountsReady: false } }),
     );
     expect(status.steps.find((s) => s.key === "accounts")?.done).toBe(false);
-    expect(status.steps.find((s) => s.key === "campaign")?.done).toBe(false);
+    expect(status.steps.map((s) => s.key)).not.toContain("campaign");
   });
 
   it("never asks the company to confirm its details", () => {
@@ -237,7 +235,7 @@ describe("deriveSetupStatus when Noni runs the campaigns", () => {
 
   it("marks the manager step done when the admin runs it themselves", () => {
     const status = deriveSetupStatus(withAnswers(dataset({ managers: [] }), { runBy: "me", doesUgc: false }));
-    expect(status.steps.map((s) => s.key)).toEqual(["billing", "sales", "logo", "media", "accounts", "campaign", "app", "managers", "creators"]);
+    expect(status.steps.map((s) => s.key)).toEqual(["billing", "sales", "logo", "media", "accounts", "app", "managers", "creators"]);
     expect(status.steps.find((s) => s.key === "managers")?.done).toBe(true);
   });
 
@@ -249,6 +247,6 @@ describe("deriveSetupStatus when Noni runs the campaigns", () => {
 
   it("keeps the manager step when someone on their team runs it", () => {
     const status = deriveSetupStatus(withAnswers(dataset(), { runBy: "team", doesUgc: false }));
-    expect(status.steps.map((s) => s.key)).toEqual(["billing", "sales", "logo", "media", "accounts", "campaign", "app", "managers", "creators"]);
+    expect(status.steps.map((s) => s.key)).toEqual(["billing", "sales", "logo", "media", "accounts", "app", "managers", "creators"]);
   });
 });

@@ -1,11 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 
 import { startBrainIngest, type BrainResult } from "@/app/admin/brain/knowledge-actions";
 import type { IngestState } from "@/lib/admin/brain-model";
 import { companyPlanAccess } from "@/lib/admin/billing";
 import { getSessionProfile, isCompanyAdmin } from "@/lib/auth";
+import { grabCompanyLogo } from "@/lib/company-logo-grab";
 import { callEdgeFunction } from "@/lib/edge";
 import { isStaleCompany, STALE_COMPANY_ERROR } from "@/lib/stale-company";
 import { isOnboardingTester } from "@/lib/onboarding-tester";
@@ -88,6 +90,8 @@ async function writeAnswers(
       .update({ website })
       .eq("id", gate.companyId);
     if (error) return { ok: false, error: error.message };
+    /* The logo comes off the site by itself, after the answer is back. */
+    after(() => grabCompanyLogo(gate.companyId).then(() => undefined));
   }
 
   const answers: Record<string, unknown> = {};

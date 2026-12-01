@@ -11,6 +11,7 @@ import {
   isPlatformOnly,
   listCompanySummaries,
 } from "@/lib/auth";
+import { grabCompanyLogo } from "@/lib/company-logo-grab";
 import { companyPlanAccess } from "@/lib/admin/billing";
 import { getAdminData } from "@/lib/admin/data";
 import { deriveSetupStatus } from "@/lib/admin/setup";
@@ -53,6 +54,11 @@ export default async function AdminLayout({
   if (!access.entitled && access.status !== "past_due" && access.status !== "unpaid") redirect("/start");
 
   const data = await getAdminData(profile?.active_company_id ?? "");
+  /* No logo yet: Noni takes it from the company's website, once. */
+  if (!data.company.logoPath && data.company.website) {
+    const grabbed = await grabCompanyLogo(data.company.id);
+    if (grabbed) data.company.logoPath = grabbed;
+  }
   const setup = deriveSetupStatus(data);
   /* A renewal Stripe could not charge. */
   const sub = data.billing.subscription;
