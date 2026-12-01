@@ -12,7 +12,8 @@ import type { AdminBilling } from "@/lib/admin/types";
 /* Dev preview of the company admin pages on the mock dataset, inside the
    real shell with a company in the top bar. 404 in production through the
    /internal layout. ?page=home|team|member|posts|settings, ?plan=none shows
-   Settings before a plan, ?dual=1 adds the campaign manager version. */
+   Settings before a plan, ?dual=1 adds the campaign manager version,
+   ?at=logo|app|... shows Onboarding at that step. */
 export default async function AdminPreviewPage({
   searchParams,
 }: {
@@ -93,12 +94,11 @@ export default async function AdminPreviewPage({
         />
       ) : (
         <div>
-          <PageHead title="Hey Riley, take a few minutes to get set up!" />
+          <PageHead title={`Set up ${data.company.name}`} />
           <SetupChecklist
             companyId={data.company.id}
-            companyName={data.company.name}
-            steps={setup.steps}
-            doneCount={setup.doneCount}
+            email="riley@fieldvision.test"
+            steps={typeof sp.at === "string" ? setup.steps.map((s, i, all) => ({ ...s, done: i < all.findIndex((x) => x.key === sp.at) })) : setup.steps}
           />
         </div>
       )}

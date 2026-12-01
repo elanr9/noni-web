@@ -410,6 +410,11 @@ function emptyDataset(companyId: string): AdminDataset {
   };
 }
 
+/** The admin said they have the app (markAppReady in app/admin/app/actions.ts). */
+function appReadyFlag(settings: unknown): boolean {
+  return Boolean(settings && typeof settings === "object" && (settings as Record<string, unknown>).app_ready === true);
+}
+
 /** True once a company admin asked for the TestFlight invite or signed in on the app. */
 async function appRequestedBy(
   supabase: ReturnType<typeof createServiceClient>,
@@ -682,11 +687,13 @@ async function fetchAdminData(companyId: string): Promise<AdminDataset> {
     brainConfirmed: snapshotConfirmed(
       ((brainSurveyRes.data as { snapshot?: CompanySnapshot | null } | null)?.snapshot ?? null) || null,
     ),
-    appRequested: await appRequestedBy(
-      supabase,
-      profileRows.filter((p) => p.member_role === "company_admin").map((p) => p.id),
-      emailById,
-    ),
+    appRequested:
+      appReadyFlag(companyRow?.settings) ||
+      (await appRequestedBy(
+        supabase,
+        profileRows.filter((p) => p.member_role === "company_admin").map((p) => p.id),
+        emailById,
+      )),
     accountsReady:
       template.usernames.some((u) => u.trim()) &&
       template.name.trim().length > 0 &&

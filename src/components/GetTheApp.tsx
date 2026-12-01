@@ -54,6 +54,7 @@ export function GetTheApp({
   source,
   look = "site",
   showOpenApp = true,
+  bare = false,
   onDownload,
 }: {
   /** The address the person signs in with; their TestFlight invite goes here. */
@@ -64,6 +65,8 @@ export function GetTheApp({
   look?: Look;
   /** Offer the noni:// deep link for people who already have the app. */
   showOpenApp?: boolean;
+  /** Leave out the guide's own step bar: the page around it has one. */
+  bare?: boolean;
   /** Called after the primary download link opens. */
   onDownload?: () => void;
 }) {
@@ -112,7 +115,7 @@ export function GetTheApp({
   }
 
   if (IOS_APP_AVAILABILITY === "testflight" && IOS_APP_URL) {
-    return <TestFlightGuide url={IOS_APP_URL} email={email} look={look} hasApp={showOpenApp} onDownload={onDownload} />;
+    return <TestFlightGuide url={IOS_APP_URL} email={email} look={look} hasApp={showOpenApp} bare={bare} onDownload={onDownload} />;
   }
 
   /* invite_only: no public link configured yet. */
@@ -190,12 +193,14 @@ function TestFlightGuide({
   email,
   look,
   hasApp,
+  bare,
   onDownload,
 }: {
   url: string;
   email: string;
   look: Look;
   hasApp: boolean;
+  bare: boolean;
   onDownload?: () => void;
 }) {
   const iphone = useIsIphone();
@@ -203,7 +208,7 @@ function TestFlightGuide({
      has said which it is. */
   if (iphone === null) return <div className="h-[252px]" />;
   if (!iphone) return <ScanToGet />;
-  return <GuideSteps url={url} email={email} look={look} hasApp={hasApp} onDownload={onDownload} />;
+  return <GuideSteps url={url} email={email} look={look} hasApp={hasApp} bare={bare} onDownload={onDownload} />;
 }
 
 function ScanToGet() {
@@ -226,6 +231,7 @@ function GuideSteps({
   email,
   look,
   hasApp,
+  bare,
   onDownload,
 }: {
   url: string;
@@ -234,6 +240,7 @@ function GuideSteps({
   email: string;
   look: Look;
   hasApp: boolean;
+  bare: boolean;
   onDownload?: () => void;
 }) {
   const [step, setStep] = useState(savedStep);
@@ -258,11 +265,13 @@ function GuideSteps({
 
   return (
     <div className="flex h-[252px] flex-col items-center">
-      <div className="flex w-full gap-1.5" aria-label={`Step ${step + 1} of 3`}>
-        {steps.map((s, i) => (
-          <span key={s.title} className={`h-1 flex-1 rounded-full ${i <= step ? "bg-blue-500" : "bg-line"}`} />
-        ))}
-      </div>
+      {bare ? null : (
+        <div className="flex w-full gap-1.5" aria-label={`Step ${step + 1} of 3`}>
+          {steps.map((s, i) => (
+            <span key={s.title} className={`h-1 flex-1 rounded-full ${i <= step ? "bg-blue-500" : "bg-line"}`} />
+          ))}
+        </div>
+      )}
 
       <div className="flex flex-1 flex-col items-center justify-center gap-3">
         {step === 0 ? (

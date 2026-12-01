@@ -88,14 +88,32 @@ function LoginForm() {
           Welcome back
         </h1>
 
+        <button
+          type="button"
+          disabled={busy !== null}
+          onClick={() => void signInWith("google")}
+          className="mt-6 flex w-full items-center justify-center gap-2.5 rounded-full border border-line bg-white px-5 py-3 text-[15px] font-semibold text-ink transition hover:bg-soft disabled:opacity-50"
+        >
+          <GoogleLogo />
+          {busy === "google" ? "Opening Google…" : "Continue with Google"}
+        </button>
+
+
+        <div className="mt-5 flex items-center gap-3 text-[12px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+          <span className="h-px flex-1 bg-line" />
+          or
+          <span className="h-px flex-1 bg-line" />
+        </div>
+
+
         {sentTo ? (
-          <div className="mt-6 rounded-2xl bg-soft px-4 py-4 text-center">
+          <div className="mt-4 rounded-2xl bg-soft px-4 py-4 text-center">
             <p className="m-0 text-[15px] font-semibold text-ink">Check your inbox</p>
             <p className="m-0 mt-1 text-[13px] text-muted">{sentTo}</p>
           </div>
         ) : (
           <form
-            className="mt-6 flex flex-col gap-2.5"
+            className="mt-4 flex flex-col gap-2.5"
             onSubmit={(e) => {
               e.preventDefault();
               void emailLink();
@@ -120,21 +138,6 @@ function LoginForm() {
           </form>
         )}
 
-        <div className="mt-5 flex items-center gap-3 text-[12px] font-semibold uppercase tracking-[0.08em] text-slate-400">
-          <span className="h-px flex-1 bg-line" />
-          Creators
-          <span className="h-px flex-1 bg-line" />
-        </div>
-
-        <button
-          type="button"
-          disabled={busy !== null}
-          onClick={() => void signInWith("google")}
-          className="mt-4 flex w-full items-center justify-center gap-2.5 rounded-full border border-line bg-white px-5 py-3 text-[15px] font-semibold text-ink transition hover:bg-soft disabled:opacity-50"
-        >
-          <GoogleLogo />
-          {busy === "google" ? "Opening Google…" : "Continue with Google"}
-        </button>
 
         {error ? (
           <p className="mt-4 rounded-xl bg-red-50 px-3.5 py-2.5 text-[13px] font-medium text-red-600">

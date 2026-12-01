@@ -5,6 +5,7 @@ import { PageHead } from "@/components/kit";
 import { getAdminData } from "@/lib/admin/data";
 import { deriveSetupStatus } from "@/lib/admin/setup";
 import { getSessionProfile } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
 
 /* Onboarding tab: the setup to-do. */
 export default async function AdminOnboardingPage() {
@@ -15,17 +16,15 @@ export default async function AdminOnboardingPage() {
   /* Tab retirement: once setup is done this tab no longer exists. */
   if (setup.complete) redirect("/admin/analytics");
 
-  const firstName = profile?.full_name?.trim().split(/\s+/)[0] || "there";
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
   return (
     <div>
-      <PageHead title={`Hey ${firstName}, take a few minutes to get set up!`} />
-      <SetupChecklist
-        companyId={data.company.id}
-        companyName={data.company.name}
-        steps={setup.steps}
-        doneCount={setup.doneCount}
-      />
+      <PageHead title={`Set up ${data.company.name}`} />
+      <SetupChecklist companyId={data.company.id} email={user?.email ?? ""} steps={setup.steps} />
     </div>
   );
 }

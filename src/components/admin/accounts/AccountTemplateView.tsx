@@ -149,7 +149,7 @@ export function AccountTemplateView({
   );
 
   return (
-    <div className="flex min-h-[calc(100cqh-20px)] flex-col md:block md:min-h-0">
+    <div className="flex min-h-[calc(100cqh-60px)] flex-col md:block md:min-h-0">
       <CompanyTabs
         active="/admin/accounts"
         right={

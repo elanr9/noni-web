@@ -13,12 +13,12 @@
    3b. Accounts: done once what creators copy onto their new accounts is
       there: a username idea, the profile name, the bio and a screenshot
       of an account that gets it right.
-   4. App: done once a company admin asked for the iPhone app invite
-      (TestFlight while in beta) or signed in on the app.
-   5. Managers: done once at least one campaign manager is on the team,
-      or the admin runs the campaigns themselves (runBy "me", or the
-      "I'll manage it" option on the step).
-   6. Creators: done once at least one creator is on the team.
+   4. App: done once a company admin signed in on the iPhone app or said
+      they have it. Always a step: the admin is a campaign manager too, and
+      managing happens in the app.
+   5. Creators: done once at least one creator is on the team.
+   Inviting a campaign manager is never a step: the admin manages, and more
+   managers are invited from Team whenever they like.
    The company details are never a step: onboarding and the site scan
    settle them, and Noni fills the brain itself.
    When the company hands the campaigns to Noni (onboarding chat: "Noni runs
@@ -38,7 +38,6 @@ export type SetupStepKey =
   | "app"
   | "media"
   | "accounts"
-  | "managers"
   | "creators"
   | "sales";
 
@@ -65,14 +64,10 @@ export interface SetupStatus {
 
 export function deriveSetupStatus(dataset: AdminDataset): SetupStatus {
   const { onboarding } = dataset.company;
-
   const { subscription } = dataset.billing;
   const billingDone =
     subscription.status === "active" || subscription.status === "trialing";
 
-  /* Running the campaigns themselves: the admin is the manager. */
-  const runsItThemselves = onboarding.runBy === "me" || onboarding.selfIsManager;
-  const managersDone = runsItThemselves || dataset.managers.length >= 1;
   const creatorsDone = dataset.creators.length >= 1;
 
   const steps: SetupStep[] = [
@@ -123,14 +118,6 @@ export function deriveSetupStatus(dataset: AdminDataset): SetupStatus {
       short: "App",
       action: "Get the app",
       href: "/admin/app",
-    },
-    {
-      key: "managers",
-      done: managersDone,
-      title: "Invite a campaign manager",
-      short: "Manager",
-      action: "Invite a manager",
-      href: "/admin/team?tab=managers",
     },
     {
       key: "creators",

@@ -69,7 +69,7 @@ const pastDue = {
 };
 
 describe("deriveSetupStatus", () => {
-  it("orders the steps plan, connections, screenshots, app, managers, creators", () => {
+  it("orders the steps plan, connections, screenshots, app, creators", () => {
     const status = deriveSetupStatus(MOCK_DATASET);
     expect(status.steps.map((s) => s.key)).toEqual([
       "billing",
@@ -78,18 +78,16 @@ describe("deriveSetupStatus", () => {
       "media",
       "accounts",
       "app",
-      "managers",
       "creators",
     ]);
   });
 
-  it("counts the mock dataset as 5 of 8 done (billing, sales and logo pending)", () => {
+  it("counts the mock dataset as 4 of 7 done (billing, sales and logo pending)", () => {
     const status = deriveSetupStatus(MOCK_DATASET);
-    expect(status.doneCount).toBe(5);
+    expect(status.doneCount).toBe(4);
     expect(status.remaining).toBe(3);
     expect(status.complete).toBe(false);
     expect(status.steps.find((s) => s.key === "billing")?.done).toBe(false);
-    expect(status.steps.find((s) => s.key === "managers")?.done).toBe(true);
     expect(status.steps.find((s) => s.key === "creators")?.done).toBe(true);
   });
 
@@ -147,27 +145,23 @@ describe("deriveSetupStatus", () => {
       "media",
       "accounts",
       "app",
-      "managers",
       "creators",
     ]);
   });
 
-  it("titles invite steps as first invite, not the onboarding counts", () => {
+  it("titles the creator step as first invite, not the onboarding count", () => {
     const status = deriveSetupStatus(
       withAnswers(dataset({ managers: [], creators: [] }), {
         managerCount: 2,
         creatorCount: 3,
       }),
     );
-    expect(status.steps.find((s) => s.key === "managers")?.title).toBe(
-      "Invite a campaign manager",
-    );
     expect(status.steps.find((s) => s.key === "creators")?.title).toBe(
       "Invite your first creator",
     );
   });
 
-  it("marks invite steps done after the first person, even if the onboarding count is higher", () => {
+  it("marks the creator step done after the first creator, even if the onboarding count is higher", () => {
     const status = deriveSetupStatus(
       withAnswers(
         dataset({
@@ -177,11 +171,10 @@ describe("deriveSetupStatus", () => {
         { managerCount: 3, creatorCount: 5 },
       ),
     );
-    expect(status.steps.find((s) => s.key === "managers")?.done).toBe(true);
     expect(status.steps.find((s) => s.key === "creators")?.done).toBe(true);
   });
 
-  it("defaults both invite requirements to 1 when the company is new to UGC", () => {
+  it("asks for one creator when the company is new to UGC", () => {
     const status = deriveSetupStatus(
       withAnswers(dataset({ managers: [], creators: [] }), {
         doesUgc: false,
@@ -189,8 +182,7 @@ describe("deriveSetupStatus", () => {
         creatorCount: 0,
       }),
     );
-    expect(status.steps).toHaveLength(8);
-    expect(status.steps.find((s) => s.key === "managers")?.done).toBe(false);
+    expect(status.steps).toHaveLength(7);
     expect(status.steps.find((s) => s.key === "creators")?.done).toBe(false);
   });
 
@@ -198,7 +190,7 @@ describe("deriveSetupStatus", () => {
     const status = deriveSetupStatus(
       dataset({ brainDocs: filledDocs, billing: completeBilling, company: { ...MOCK_DATASET.company, logoPath: "c/logo.png" } }),
     );
-    expect(status.doneCount).toBe(8);
+    expect(status.doneCount).toBe(7);
     expect(status.remaining).toBe(0);
     expect(status.complete).toBe(true);
   });
@@ -233,20 +225,15 @@ describe("deriveSetupStatus when Noni runs the campaigns", () => {
     expect(status.steps.map((s) => s.key)).toEqual(["billing", "sales", "logo", "app"]);
   });
 
-  it("marks the manager step done when the admin runs it themselves", () => {
-    const status = deriveSetupStatus(withAnswers(dataset({ managers: [] }), { runBy: "me", doesUgc: false }));
-    expect(status.steps.map((s) => s.key)).toEqual(["billing", "sales", "logo", "media", "accounts", "app", "managers", "creators"]);
-    expect(status.steps.find((s) => s.key === "managers")?.done).toBe(true);
+  it("never asks for a campaign manager: the admin manages", () => {
+    for (const runBy of ["me", "team"] as const) {
+      const status = deriveSetupStatus(withAnswers(dataset({ managers: [] }), { runBy, doesUgc: false }));
+      expect(status.steps.map((s) => s.key)).toEqual(["billing", "sales", "logo", "media", "accounts", "app", "creators"]);
+    }
   });
 
-  it("links each invite step to its own Team tab", () => {
+  it("links the creator step to the Team creators tab", () => {
     const status = deriveSetupStatus(dataset());
-    expect(status.steps.find((s) => s.key === "managers")?.href).toBe("/admin/team?tab=managers");
     expect(status.steps.find((s) => s.key === "creators")?.href).toBe("/admin/team?tab=creators");
-  });
-
-  it("keeps the manager step when someone on their team runs it", () => {
-    const status = deriveSetupStatus(withAnswers(dataset(), { runBy: "team", doesUgc: false }));
-    expect(status.steps.map((s) => s.key)).toEqual(["billing", "sales", "logo", "media", "accounts", "app", "managers", "creators"]);
   });
 });

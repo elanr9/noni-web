@@ -99,6 +99,9 @@ export function PlanPicker({
   const [cadence, setCadence] = useState<BillingCadence>("annual");
   const [busy, setBusy] = useState<SubscriptionPlan | null>(null);
   const [contactOpen, setContactOpen] = useState(false);
+  /* A phone shows one plan at a time, picked from the switch over the
+     cards, so the page never scrolls. Starts on the popular one. */
+  const [shown, setShown] = useState(1);
   const annual = cadence === "annual";
   const active = subscription.status !== "none";
   const currentTier = active ? subscription.tier : null;
@@ -200,11 +203,6 @@ export function PlanPicker({
             <h1 className="display m-0 text-[22px] font-bold leading-[1.2] tracking-[-0.5px] text-ink">
               Pick your plan
             </h1>
-            {selfServeOnly ? null : (
-              <p className="mb-0 mt-1 text-[13px] font-medium leading-[1.5] text-slate-500">
-                Pick how many creators you run, or have Noni run it for you.
-              </p>
-            )}
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
             {cadenceSwitch}
@@ -232,12 +230,27 @@ export function PlanPicker({
         </>
       )}
 
+      <div className={`flex w-full rounded-pill bg-fill-quiet p-1 lg:hidden ${compact ? "mt-4" : "mt-6"}`}>
+        {[...SELF_SERVE_PLANS.map((p) => TIER_LABEL[p.tier]), "Enterprise", ...(selfServeOnly ? [] : [TIER_LABEL.managed])].map((label, i) => (
+          <button
+            key={label}
+            type="button"
+            onClick={() => setShown(i)}
+            className={`min-w-0 flex-1 cursor-pointer truncate border-none px-0 py-2 text-[12px] font-bold tracking-[-0.2px] transition-colors duration-150 rounded-pill ${
+              shown === i ? "bg-white text-ink shadow-[0_1px_2px_rgba(15,23,32,0.08)]" : "bg-transparent text-slate-500"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       <div
-        className={`plan-grid om-stagger grid w-full items-stretch lg:grid-cols-3 ${
-          compact ? "mt-5 gap-3.5" : "mt-9 max-w-[1000px] gap-5"
+        className={`plan-grid grid w-full items-stretch lg:grid-cols-3 ${
+          compact ? "mt-3 gap-3.5 lg:mt-5" : "mt-3 max-w-[1000px] gap-5 lg:mt-9"
         }`}
       >
-        {SELF_SERVE_PLANS.map((p) => {
+        {SELF_SERVE_PLANS.map((p, planIndex) => {
           const popular = p.tier === "premium";
           const current = currentTier === p.tier;
           const plan: SubscriptionPlan = `${p.tier}_${cadence}`;
@@ -269,7 +282,7 @@ export function PlanPicker({
           return (
             <div
               key={p.tier}
-              className={`flex flex-col rounded-[20px] bg-white transition-[translate,box-shadow] duration-200 ease-om hover:-translate-y-1 hover:shadow-[0_16px_36px_rgba(15,23,32,0.10)] ${
+              className={`${shown === planIndex ? "flex" : "hidden"} flex-col rounded-[20px] bg-white transition-[translate,box-shadow] duration-200 ease-om hover:-translate-y-1 hover:shadow-[0_16px_36px_rgba(15,23,32,0.10)] lg:flex ${
                 popular
                   ? `relative border-2 border-blue-500 shadow-[0_12px_32px_rgba(27,166,238,0.14)] ${
                       compact ? "p-[19px]" : "px-[27px] py-[29px]"
@@ -339,7 +352,7 @@ export function PlanPicker({
         })}
 
         <div
-          className={`flex flex-col rounded-[20px] border border-line bg-white text-ink transition-[translate,box-shadow] duration-200 ease-om hover:-translate-y-1 hover:shadow-[0_16px_36px_rgba(15,23,32,0.12)] ${cardPad}`}
+          className={`${shown === SELF_SERVE_PLANS.length ? "flex" : "hidden"} flex-col rounded-[20px] border border-line bg-white text-ink transition-[translate,box-shadow] duration-200 ease-om hover:-translate-y-1 hover:shadow-[0_16px_36px_rgba(15,23,32,0.12)] lg:flex ${cardPad}`}
         >
           <span className="text-[17px] font-bold">Enterprise</span>
           {compact ? null : (
@@ -376,8 +389,8 @@ export function PlanPicker({
       {/* Done for you: the last option, a full-width band under the cards. */}
       {selfServeOnly ? null : (
       <div
-        className={`flex w-full flex-col gap-x-6 gap-y-4 rounded-[20px] border border-line bg-white shadow-[0_1px_3px_rgba(15,23,32,0.04)] transition-[translate,box-shadow] duration-200 ease-om hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(15,23,32,0.08)] md:flex-row md:items-center ${
-          compact ? "mt-3.5 px-5 py-4" : "mt-5 max-w-[1000px] px-7 py-6"
+        className={`${shown === SELF_SERVE_PLANS.length + 1 ? "flex" : "hidden"} w-full flex-col gap-x-6 gap-y-4 rounded-[20px] border border-line bg-white shadow-[0_1px_3px_rgba(15,23,32,0.04)] transition-[translate,box-shadow] duration-200 ease-om hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(15,23,32,0.08)] md:flex-row md:items-center lg:flex ${
+          compact ? "px-5 py-4 lg:mt-3.5" : "max-w-[1000px] px-7 py-6 lg:mt-5"
         }`}
       >
         <div className="min-w-0 flex-1">

@@ -23,3 +23,12 @@ Every screen, page, card and chat line uses as few words as possible.
 - No dashes as punctuation, no emoji, no hype words.
 
 When in doubt, delete the line.
+
+# Layout: no scrolling, ever
+
+No page scrolls, on a laptop or on a phone. This is the owner's rule for every screen (2026-12-01: "no scrolling ever").
+
+- When content does not fit one screen, split it: tabs, a switch that shows one thing at a time, steps, or paging. Never let the page or a panel inside it scroll.
+- One step at a time. A flow shows the step in hand and its one action; the other steps are a strip, not a list of rows.
+- Check every new or changed screen at about 1440x900 and 390x844 before calling it done. The dashboard frame scrolls inside `.page-scroll`, so measure that, not the document.
+- A chat transcript and a long table page instead of growing the screen.
