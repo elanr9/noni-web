@@ -33,6 +33,8 @@ export type ScoutVideo = {
 
 export type ScoutCreator = {
   id: string;
+  /** The run that found them; null for people who came through the join link. */
+  run_id: string | null;
   /** search: read from the platform for this company. pool: someone Scout already knew. link: applied with the join link. */
   source: "search" | "pool" | "link";
   platform: ScoutPlatform;
@@ -71,8 +73,12 @@ export type ScoutRunStatus = "planning" | "searching" | "enriching" | "vetting" 
 
 export type ScoutRun = {
   id: string;
+  /** The saved search this run belongs to; null when the run started it. */
+  search_id: string | null;
+  title: string | null;
   brief: string;
   plan: {
+    title?: string;
     ideal?: string;
     tiktok_queries?: string[];
     tiktok_hashtags?: string[];
@@ -88,28 +94,47 @@ export type ScoutRun = {
   finished_at: string | null;
 };
 
+/** A saved search: its first run and every Find more after it. */
+export type ScoutSearch = {
+  id: string;
+  title: string;
+  brief: string;
+  created_at: string;
+  runIds: string[];
+  /** Its newest run, which says whether it is still going. */
+  last: ScoutRun;
+};
+
 export type ScoutData = {
   companyId: string;
   companyName: string;
   color: string | null;
   joinSlug: string;
+  /** The company's newest run. */
   run: ScoutRun | null;
+  /** Newest first. */
+  searches: ScoutSearch[];
+  /** Searches left this calendar month. */
+  left: number;
   creators: ScoutCreator[];
 };
+
+/** Each search costs about $2 to $3 of Apify, so a company gets three a month. Matches the scout edge function. */
+export const SEARCHES_A_MONTH = 3;
 
 export const ACTIVE_RUN: ScoutRunStatus[] = ["planning", "searching", "enriching", "vetting"];
 
 const CREATOR_COLUMNS =
-  "id, source, platform, handle, name, avatar_url, bio, followers, median_views, posts_per_week, last_post_at, engagement_rate, kind, on_camera, gender, age, email, videos, score, why, tags, dm, email_subject, email_body, status, code, contacted_at, joined_at, created_at";
+  "id, run_id, source, platform, handle, name, avatar_url, bio, followers, median_views, posts_per_week, last_post_at, engagement_rate, kind, on_camera, gender, age, email, videos, score, why, tags, dm, email_subject, email_body, status, code, contacted_at, joined_at, created_at";
 
 /* Vetted and turned down by Claude or skipped by the company: only the
-   strongest are worth showing again. */
+   strongest of each search are worth showing again. */
 const SKIPPED_SHOWN = 300;
 
 /* Everyone on the board. A search returns hundreds and the API pages at
    1000 rows, so this reads page after page. Accounts still being read
    (found, vetting) are not on the board yet. */
-async function loadCreators(db: ReturnType<typeof createServiceClient>, companyId: string): Promise<ScoutCreator[]> {
+async function loadCreators(db: ReturnType<typeof createServiceClient>, companyId: string, searches: ScoutSearch[]): Promise<ScoutCreator[]> {
   const board: ScoutCreator[] = [];
   for (let from = 0; from < 5000; from += 1000) {
     const { data } = await db
@@ -123,32 +148,77 @@ async function loadCreators(db: ReturnType<typeof createServiceClient>, companyI
     board.push(...((data ?? []) as ScoutCreator[]));
     if ((data?.length ?? 0) < 1000) break;
   }
-  const { data: skipped } = await db
-    .from("scout_creators")
-    .select(CREATOR_COLUMNS)
-    .eq("company_id", companyId)
-    .eq("status", "skipped")
-    .order("score", { ascending: false, nullsFirst: false })
-    .order("id")
-    .limit(SKIPPED_SHOWN);
-  return [...board, ...((skipped ?? []) as ScoutCreator[])];
+  const skipped = await Promise.all(
+    searches.map((s) =>
+      db
+        .from("scout_creators")
+        .select(CREATOR_COLUMNS)
+        .eq("company_id", companyId)
+        .eq("status", "skipped")
+        .in("run_id", s.runIds)
+        .order("score", { ascending: false, nullsFirst: false })
+        .order("id")
+        .limit(SKIPPED_SHOWN),
+    ),
+  );
+  return [...board, ...skipped.flatMap((r) => (r.data ?? []) as ScoutCreator[])];
+}
+
+/* A run's name: the planner's title, else the start of its brief. */
+function titleOf(r: ScoutRun): string {
+  const t = (r.title ?? r.plan.title ?? "").trim();
+  if (t) return t;
+  const words = r.brief.trim().split(/\s+/).filter(Boolean);
+  return words.length ? words.slice(0, 4).join(" ").replace(/[.,;:]+$/, "") : "Search";
+}
+
+/* Runs folded into saved searches, newest first. A run whose first run is
+   gone stands as its own search. */
+export function groupSearches(runs: ScoutRun[]): ScoutSearch[] {
+  const ids = new Set(runs.map((r) => r.id));
+  const byHead = new Map<string, ScoutRun[]>();
+  for (const r of [...runs].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))) {
+    const head = r.search_id && ids.has(r.search_id) ? r.search_id : r.id;
+    byHead.set(head, [...(byHead.get(head) ?? []), r]);
+  }
+  return [...byHead.entries()]
+    .map(([id, list]) => {
+      const first = list.find((r) => r.id === id) ?? list[0];
+      return { id, title: titleOf(first), brief: first.brief, created_at: first.created_at, runIds: list.map((r) => r.id), last: list[list.length - 1] };
+    })
+    .sort((a, b) => Date.parse(b.last.created_at) - Date.parse(a.last.created_at));
+}
+
+/* The month starts at midnight in New York (5am UTC, near enough in summer
+   time too), so it does not turn over at 7pm for a US company. Matches the
+   scout edge function. */
+export function monthStart(now = new Date()): number {
+  const [m, y] = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "numeric", year: "numeric" }).format(now).split("/").map(Number);
+  return Date.UTC(y, m - 1, 1, 5);
+}
+
+export function searchesLeft(runs: ScoutRun[], now = new Date()): number {
+  const month = monthStart(now);
+  const used = runs.filter((r) => r.status !== "failed" && Date.parse(r.created_at) >= month).length;
+  return Math.max(0, SEARCHES_A_MONTH - used);
 }
 
 export async function loadScout(companyId: string): Promise<ScoutData | null> {
   const db = createServiceClient();
-  const [{ data: company }, { data: slug }, { data: run }, creators] = await Promise.all([
+  const [{ data: company }, { data: slug }, { data: runRows }] = await Promise.all([
     db.from("companies").select("id, name, settings").eq("id", companyId).maybeSingle(),
     db.rpc("scout_join_slug", { p_company_id: companyId }),
     db
       .from("scout_runs")
-      .select("id, brief, plan, status, counts, error, lease_until, created_at, finished_at")
+      .select("id, search_id, title, brief, plan, status, counts, error, lease_until, created_at, finished_at")
       .eq("company_id", companyId)
       .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-    loadCreators(db, companyId),
+      .limit(200),
   ]);
   if (!company) return null;
+  const runs = (runRows ?? []) as ScoutRun[];
+  const searches = groupSearches(runs);
+  const creators = await loadCreators(db, companyId, searches);
   const settings = (company.settings ?? {}) as { overlay_theme?: { color?: unknown } };
   const color = typeof settings.overlay_theme?.color === "string" ? settings.overlay_theme.color : null;
   return {
@@ -156,7 +226,9 @@ export async function loadScout(companyId: string): Promise<ScoutData | null> {
     companyName: company.name as string,
     color,
     joinSlug: (slug as string | null) ?? "",
-    run: (run as ScoutRun | null) ?? null,
+    run: runs[0] ?? null,
+    searches,
+    left: searchesLeft(runs),
     creators,
   };
 }

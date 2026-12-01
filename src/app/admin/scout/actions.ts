@@ -31,6 +31,8 @@ export async function startScout(input: {
   /** Who the search must reach, from the board's filters: in words and as values. */
   want?: string;
   filters?: { gender: string[]; age: string[]; kind: string[]; on_camera: boolean };
+  /** Find more inside this saved search; without it a new saved search starts. */
+  searchId?: string;
 }): Promise<{ ok: true; data: ScoutData } | { ok: false; error: string }> {
   const g = await gate(input.companyId);
   if (!g.ok) return g;
@@ -44,6 +46,7 @@ export async function startScout(input: {
     max_followers: input.maxFollowers,
     want: input.want || undefined,
     filters: input.filters,
+    search_id: input.searchId,
   });
   if (r.error !== null) return { ok: false, error: r.error };
   const data = await loadScout(g.companyId);

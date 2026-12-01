@@ -40,6 +40,8 @@ import {
   type ScoutCreator,
   type ScoutData,
   type ScoutFilters,
+  type ScoutRun,
+  type ScoutSearch,
   searchFromFilters,
   type ScoutPlatform,
   type ScoutSort,
@@ -703,9 +705,7 @@ function SearchForm({
 
 const STEPS = ["Searching", "Reading profiles", "Watching videos"];
 
-function stepOf(data: ScoutData): number {
-  const r = data.run;
-  if (!r) return 0;
+function stepOf(r: ScoutRun): number {
   if (r.status === "planning" || r.status === "searching") return 0;
   if (r.status === "enriching") return 1;
   return 2;
@@ -735,9 +735,8 @@ function Counter({ value, label }: { value: number; label: string }) {
   );
 }
 
-function RunStrip({ data, accent }: { data: ScoutData; accent: string }) {
-  const r = data.run!;
-  const step = stepOf(data);
+function RunStrip({ run: r, accent }: { run: ScoutRun; accent: string }) {
+  const step = stepOf(r);
   const terms = [...(r.plan.account_queries ?? []), ...(r.plan.tiktok_queries ?? []), ...(r.plan.tiktok_hashtags ?? []).map((h) => `#${h}`), ...(r.plan.instagram_hashtags ?? []).map((h) => `#${h}`)];
   const unique = [...new Set(terms)];
   return (
@@ -775,6 +774,76 @@ function RunStrip({ data, accent }: { data: ScoutData; accent: string }) {
         <Counter value={r.counts.matches ?? 0} label="Matches" />
       </div>
     </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ saved searches */
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function day(iso: string): string {
+  const d = new Date(iso);
+  return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
+}
+
+/* Every search the company ran, kept like saved chats: New search on top,
+   newest first, one tap opens its people. A row across the top on a phone. */
+function SearchRail({
+  searches,
+  selected,
+  onSelect,
+  onNew,
+  left,
+  canSearch,
+  matches,
+  accent,
+}: {
+  searches: ScoutSearch[];
+  selected: string | null;
+  onSelect: (id: string) => void;
+  onNew: () => void;
+  left: number;
+  canSearch: boolean;
+  matches: Map<string, number>;
+  accent: string;
+}) {
+  return (
+    <nav className="-mx-1 flex shrink-0 gap-1.5 overflow-x-auto px-1 pb-3 [scrollbar-width:none] lg:mx-0 lg:mr-5 lg:w-[228px] lg:flex-col lg:overflow-x-visible lg:px-0 lg:pb-0">
+      <button
+        type="button"
+        disabled={!canSearch}
+        onClick={onNew}
+        className="flex shrink-0 cursor-pointer items-center gap-2 rounded-[14px] border-none px-3.5 py-2.5 text-[14px] font-bold text-white transition-transform active:scale-[0.98] disabled:cursor-default disabled:opacity-45 lg:mb-2"
+        style={{ backgroundColor: accent }}
+      >
+        <Plus size={16} strokeWidth={2.6} />
+        <span className="whitespace-nowrap lg:flex-1 lg:text-left">New search</span>
+        <span className="whitespace-nowrap text-[12px] font-semibold opacity-80">{left} left</span>
+      </button>
+      <div className="flex gap-1.5 lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-0.5 lg:overflow-y-auto">
+        {searches.map((s) => {
+          const on = s.id === selected;
+          const going = ACTIVE_RUN.includes(s.last.status);
+          const n = matches.get(s.id) ?? 0;
+          const meta = going ? "Searching" : s.last.status === "failed" && n === 0 ? "Stopped" : `${n.toLocaleString()} ${n === 1 ? "match" : "matches"}`;
+          return (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => onSelect(s.id)}
+              className={`flex shrink-0 cursor-pointer flex-col items-start gap-0.5 rounded-[12px] border-none px-3.5 py-2.5 text-left transition-colors lg:w-full ${
+                on ? "bg-white shadow-card" : "bg-transparent hover:bg-fill-quiet max-lg:bg-fill-quiet"
+              }`}
+            >
+              <span className={`whitespace-nowrap text-[14px] font-bold leading-[19px] lg:whitespace-normal ${on ? "text-ink" : "text-slate-600"}`}>{s.title}</span>
+              <span className="flex items-center gap-1.5 whitespace-nowrap text-[12px] font-semibold text-slate-400">
+                {going ? <span className="om-spinner !h-[9px] !w-[9px]" /> : null}
+                {day(s.created_at)} · {meta}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </nav>
   );
 }
 
@@ -823,10 +892,36 @@ export function ScoutView({
   const closedRun = useSyncExternalStore(onClosedRun, readClosedRun, () => null);
 
   const accent = data.color ?? "#1BA6EE";
+  /* Any search of the company still going: one runs at a time. */
   const running = Boolean(data.run && ACTIVE_RUN.includes(data.run.status));
-  /* One search per company: once it is done the company works through who
-     it found. Noni (ops, which passes a company) can always run another. */
-  const canSearch = Boolean(companyId) || data.run?.status !== "done";
+  /* Three searches a month per company. Noni (ops, which passes a company)
+     can always run another. */
+  const canSearch = !running && (Boolean(companyId) || data.left > 0);
+
+  /* The saved search on screen, newest until another is picked. */
+  const [picked, setPicked] = useState<string | null>(null);
+  const selSearch = data.searches.find((x) => x.id === picked) ?? data.searches[0] ?? null;
+  const selRun = selSearch?.last ?? null;
+  const selRunning = Boolean(selRun && ACTIVE_RUN.includes(selRun.status));
+  const searchOf = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const x of data.searches) for (const id of x.runIds) m.set(id, x.id);
+    return m;
+  }, [data.searches]);
+  /* Matches in each saved search, for the list. */
+  const matchCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const c of data.creators) {
+      const sid = c.run_id ? searchOf.get(c.run_id) : undefined;
+      if (sid && c.status === "match") m.set(sid, (m.get(sid) ?? 0) + 1);
+    }
+    return m;
+  }, [data.creators, searchOf]);
+  /* This search's people, plus anyone who came through the join link. */
+  const scoped = useMemo(
+    () => (selSearch ? data.creators.filter((c) => !c.run_id || searchOf.get(c.run_id) === selSearch.id) : data.creators),
+    [data.creators, searchOf, selSearch],
+  );
 
   const pull = useCallback(async () => {
     const r = await refreshScout(companyId);
@@ -839,9 +934,9 @@ export function ScoutView({
     return () => window.clearInterval(t);
   }, [running, pull]);
 
-  const last = data.run;
+  const last = selRun;
   const outcome =
-    !last || running || !canSearch || closedRun === last.id
+    !last || selRunning || !canSearch || closedRun === last.id
       ? null
       : last.status === "failed"
         ? "Search stopped"
@@ -861,15 +956,21 @@ export function ScoutView({
   /* Typing narrows the board at once. */
   const [query, setQuery] = useState("");
   const typed = query.trim();
-  const haystacks = useMemo(() => new Map(data.creators.map((c) => [c.id, searchText(c)])), [data.creators]);
+  const haystacks = useMemo(() => new Map(scoped.map((c) => [c.id, searchText(c)])), [scoped]);
 
   /* A new search for exactly the people the filters ask for. The filters
      stay on, so the matches land in this view as they are vetted. */
   const findMore = async () => {
-    if (finding || running || !canSearch) return;
+    if (finding || !canSearch) return;
     setFinding(true);
     setError(null);
-    const r = await startScout({ companyId, brief: typed || (data.run?.brief ?? ""), seeds: [], ...searchFromFilters(filters) });
+    const r = await startScout({
+      companyId,
+      brief: typed || (selSearch?.brief ?? ""),
+      seeds: [],
+      ...searchFromFilters(filters),
+      searchId: selSearch?.id,
+    });
     setFinding(false);
     if (!r.ok) {
       setError(r.error);
@@ -885,9 +986,9 @@ export function ScoutView({
   const kept = useMemo(
     () =>
       nFilters || typed
-        ? data.creators.filter((c) => (!nFilters || passes(c, filters)) && (!typed || matchesText(haystacks.get(c.id) ?? "", typed)))
-        : data.creators,
-    [data.creators, filters, nFilters, typed, haystacks],
+        ? scoped.filter((c) => (!nFilters || passes(c, filters)) && (!typed || matchesText(haystacks.get(c.id) ?? "", typed)))
+        : scoped,
+    [scoped, filters, nFilters, typed, haystacks],
   );
 
   const counts = useMemo(() => {
@@ -972,9 +1073,17 @@ export function ScoutView({
 
   const started = (d: ScoutData) => {
     setData(d);
+    setPicked(d.searches[0]?.id ?? null);
     setSearching(false);
     setTab("match");
     setPage(0);
+  };
+
+  const pick = (id: string) => {
+    setPicked(id);
+    setTab("match");
+    setPage(0);
+    setQuery("");
   };
 
   const head = (
@@ -1005,12 +1114,6 @@ export function ScoutView({
                   className="min-w-0 flex-1 border-none bg-transparent text-[14px] font-semibold text-ink outline-none placeholder:text-slate-400"
                 />
               </label>
-              {canSearch ? (
-                <Pill size="sm" icon={Plus} disabled={running} onClick={() => setSearching(true)} style={{ backgroundColor: accent, boxShadow: "none" }}>
-                  <span className="max-md:hidden">New search</span>
-                  <span className="md:hidden">New</span>
-                </Pill>
-              ) : null}
             </form>
           ) : null}
         </div>
@@ -1036,7 +1139,19 @@ export function ScoutView({
   return (
     <div className="page-fit flex flex-col">
       {head}
-      {running ? <RunStrip data={data} accent={accent} /> : null}
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+      <SearchRail
+        searches={data.searches}
+        selected={selSearch?.id ?? null}
+        onSelect={pick}
+        onNew={() => setSearching(true)}
+        left={data.left}
+        canSearch={canSearch}
+        matches={matchCounts}
+        accent={accent}
+      />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      {selRunning && selRun ? <RunStrip run={selRun} accent={accent} /> : null}
 
       <div className="mb-3 flex shrink-0 flex-wrap items-center gap-2">
         <div className="-mx-1 flex w-full min-w-0 gap-2 overflow-x-auto px-1 [scrollbar-width:none] lg:w-auto lg:flex-1">
@@ -1161,7 +1276,7 @@ export function ScoutView({
             </span>
             {nFilters || typed ? (
               <span className="flex items-center gap-2">
-                {running || !canSearch ? null : (
+                {!canSearch ? null : (
                   <Pill size="sm" icon={Search} loading={finding} onClick={() => void findMore()} style={{ backgroundColor: accent, boxShadow: "none" }}>
                     Find more
                   </Pill>
@@ -1180,6 +1295,8 @@ export function ScoutView({
             ) : null}
           </Card>
         )}
+      </div>
+      </div>
       </div>
 
       {openCreator ? (
@@ -1205,14 +1322,14 @@ export function ScoutView({
           count={list.length}
           accent={accent}
           onClose={() => setFiltering(false)}
-          onFindMore={running || !canSearch ? undefined : () => void findMore()}
+          onFindMore={!canSearch ? undefined : () => void findMore()}
           finding={finding}
         />
       ) : null}
 
       {searching ? (
         <Modal title="New search" onClose={() => setSearching(false)} width={560}>
-          <SearchForm accent={accent} initialBrief={data.run?.brief ?? ""} onStarted={started} companyId={companyId} compactLayout />
+          <SearchForm accent={accent} initialBrief="" onStarted={started} companyId={companyId} compactLayout />
         </Modal>
       ) : null}
     </div>
