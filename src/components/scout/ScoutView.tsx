@@ -785,6 +785,10 @@ function day(iso: string): string {
   return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
 }
 
+function leftText(left: number): string {
+  return `${left} ${left === 1 ? "search" : "searches"} left this month`;
+}
+
 /* Every search the company ran, kept like saved chats: New search on top,
    newest first, one tap opens its people. A row across the top on a phone. */
 function SearchRail({
@@ -816,9 +820,11 @@ function SearchRail({
         style={{ backgroundColor: accent }}
       >
         <Plus size={16} strokeWidth={2.6} />
-        <span className="whitespace-nowrap lg:flex-1 lg:text-left">New search</span>
-        <span className="whitespace-nowrap text-[12px] font-semibold opacity-80">{left} left</span>
+        <span className="whitespace-nowrap">New search</span>
       </button>
+      <span className="shrink-0 self-center whitespace-nowrap px-1 text-[12px] font-semibold text-slate-400 lg:mb-2 lg:self-start lg:px-2">
+        {leftText(left)}
+      </span>
       <div className="flex gap-1.5 lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-0.5 lg:overflow-y-auto">
         {searches.map((s) => {
           const on = s.id === selected;
@@ -896,12 +902,18 @@ export function ScoutView({
   const running = Boolean(data.run && ACTIVE_RUN.includes(data.run.status));
   /* Three searches a month per company. Noni (ops, which passes a company)
      can always run another. */
-  const canSearch = !running && (Boolean(companyId) || data.left > 0);
+  /* Ops (which passes a company) can always run another and sees the board
+     as one. A company gets three a month, and its saved searches list shows
+     once it has run a second. */
+  const ops = Boolean(companyId);
+  const canSearch = !running && (ops || data.left > 0);
+  const showRail = !ops && data.searches.length > 1;
 
   /* The saved search on screen, newest until another is picked. */
   const [picked, setPicked] = useState<string | null>(null);
-  const selSearch = data.searches.find((x) => x.id === picked) ?? data.searches[0] ?? null;
-  const selRun = selSearch?.last ?? null;
+  const newest = data.searches[0] ?? null;
+  const selSearch = showRail ? (data.searches.find((x) => x.id === picked) ?? newest) : null;
+  const selRun = selSearch ? selSearch.last : data.run;
   const selRunning = Boolean(selRun && ACTIVE_RUN.includes(selRun.status));
   const searchOf = useMemo(() => {
     const m = new Map<string, string>();
@@ -966,10 +978,10 @@ export function ScoutView({
     setError(null);
     const r = await startScout({
       companyId,
-      brief: typed || (selSearch?.brief ?? ""),
+      brief: typed || ((selSearch ?? newest)?.brief ?? ""),
       seeds: [],
       ...searchFromFilters(filters),
-      searchId: selSearch?.id,
+      searchId: (selSearch ?? newest)?.id,
     });
     setFinding(false);
     if (!r.ok) {
@@ -1114,6 +1126,15 @@ export function ScoutView({
                   className="min-w-0 flex-1 border-none bg-transparent text-[14px] font-semibold text-ink outline-none placeholder:text-slate-400"
                 />
               </label>
+              {!showRail ? (
+                <>
+                  {ops ? null : <span className="whitespace-nowrap text-[12.5px] font-semibold text-slate-400 max-md:hidden">{leftText(data.left)}</span>}
+                  <Pill size="sm" icon={Plus} disabled={!canSearch} onClick={() => setSearching(true)} style={{ backgroundColor: accent, boxShadow: "none" }}>
+                    <span className="max-md:hidden">New search</span>
+                    <span className="md:hidden">New</span>
+                  </Pill>
+                </>
+              ) : null}
             </form>
           ) : null}
         </div>
@@ -1140,6 +1161,7 @@ export function ScoutView({
     <div className="page-fit flex flex-col">
       {head}
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+      {showRail ? (
       <SearchRail
         searches={data.searches}
         selected={selSearch?.id ?? null}
@@ -1150,6 +1172,7 @@ export function ScoutView({
         matches={matchCounts}
         accent={accent}
       />
+      ) : null}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       {selRunning && selRun ? <RunStrip run={selRun} accent={accent} /> : null}
 
