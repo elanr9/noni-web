@@ -397,21 +397,23 @@ function ListingEditor({
     <Modal title="Your campaign" onClose={onClose} width={820}>
       <div className="flex flex-col gap-6 md:flex-row">
         <div className="min-w-0 flex-1">
-          <div className="mb-4 flex items-center gap-1">
+          <div className="mb-4 flex items-center gap-3">
+            <div className="scrollbar-none -mx-1 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-1">
             {tabs.map((t) => (
               <button
                 key={t}
                 type="button"
                 onClick={() => setTab(t)}
-                className={`cursor-pointer rounded-full px-[14px] py-[6px] text-[13px] font-bold ${
+                className={`shrink-0 cursor-pointer rounded-full px-2.5 py-[6px] text-[13px] font-bold sm:px-[14px] ${
                   tab === t ? "bg-blue-100 text-blue-700" : "text-slate-400 hover:text-ink"
                 }`}
               >
                 {t}
               </button>
             ))}
+            </div>
             {listing ? (
-              <span className="ml-auto flex items-center gap-2 text-[13px] font-bold text-slate-500">
+              <span className="flex shrink-0 items-center gap-2 text-[13px] font-bold text-slate-500 max-sm:absolute max-sm:right-[64px] max-sm:top-[22px]">
                 Open
                 <Toggle on={open} onChange={setOpen} label="Open to applications" />
               </span>

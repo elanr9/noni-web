@@ -398,3 +398,13 @@ body {
   transition: none;
   animation: nav-grow 6s cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
 }
+
+/* iOS Safari zooms the page into any field whose text is under 16px and
+   leaves it zoomed. On a phone every field types at 16px. */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}

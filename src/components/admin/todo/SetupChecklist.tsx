@@ -19,6 +19,12 @@ import type { SetupStep } from "@/lib/admin/setup";
    card fills the screen under the page title and the rows share its
    height, so there is no empty space below and nothing scrolls. A row is
    its title and nothing else. */
+/* On a phone the step's button is a round arrow beside its title, so a step
+   stays one line tall; the words come back on a wider screen. */
+const ROUND_ON_PHONE = "shrink-0 max-sm:h-11 max-sm:w-11 max-sm:gap-0 max-sm:px-0";
+const MANAGE_SELF =
+  "cursor-pointer border-none bg-transparent p-0 text-[13.5px] font-bold text-slate-500 underline-offset-4 transition-colors duration-150 hover:text-ink hover:underline disabled:cursor-default disabled:opacity-50";
+
 export function SetupChecklist({
   companyId,
   companyName,
@@ -61,7 +67,7 @@ export function SetupChecklist({
 
   return (
     <Card pad={0} className="flex min-h-[calc(100dvh-232px)] flex-col">
-      <div data-tour="onb-progress" className="px-7 pb-4 pt-[22px]">
+      <div data-tour="onb-progress" className="px-5 pb-4 pt-[22px] sm:px-7">
         <div className="flex items-center gap-2.5">
           <Label className="flex-1">Set up {companyName}</Label>
           <span className="text-[13px] font-bold text-slate-500">
@@ -86,7 +92,7 @@ export function SetupChecklist({
               key={s.key}
               data-tour={i === 0 ? "onb-first-step" : undefined}
               aria-disabled={locked || undefined}
-              className={`flex min-h-[64px] flex-1 flex-wrap items-center gap-x-[18px] gap-y-3 px-7 py-3 ${
+              className={`flex min-h-[64px] flex-1 items-center gap-x-3.5 gap-y-3 px-5 py-3 sm:flex-wrap sm:gap-x-[18px] sm:px-7 ${
                 isCurrent ? "bg-blue-100/40" : ""
               } ${i === steps.length - 1 ? "rounded-b-[inherit]" : "border-b border-line"}`}
             >
@@ -101,10 +107,10 @@ export function SetupChecklist({
               >
                 {s.done ? <Check size={15} className="text-green" /> : i + 1}
               </span>
-              <span className="min-w-[200px] flex-1">
+              <span className="min-w-0 flex-1 sm:min-w-[200px]">
                 <span
                   className={`block font-bold tracking-[-0.2px] ${
-                    isCurrent ? "text-[20px]" : "text-[17px]"
+                    isCurrent ? "text-[17px] sm:text-[20px]" : "text-[16px] sm:text-[17px]"
                   } ${
                     s.done
                       ? "text-ink line-through decoration-slate-400"
@@ -115,14 +121,19 @@ export function SetupChecklist({
                 >
                   {s.title}
                 </span>
+                {isCurrent && s.key === "managers" ? (
+                  <button type="button" disabled={selfPending} onClick={manageMyself} className={`${MANAGE_SELF} mt-1 block sm:hidden`}>
+                    I&apos;ll manage it
+                  </button>
+                ) : null}
               </span>
               {s.done ? (
                 <Chip tone="green">Done</Chip>
               ) : isCurrent && s.key === "logo" ? (
                 <span className="flex items-center gap-3">
                   {logoError ? <span className="text-[13px] font-semibold text-danger">{logoError}</span> : null}
-                  <Pill icon={Upload} onClick={() => logoInput.current?.click()}>
-                    {s.action}
+                  <Pill icon={Upload} onClick={() => logoInput.current?.click()} className={ROUND_ON_PHONE}>
+                    <span className="sr-only sm:not-sr-only">{s.action}</span>
                   </Pill>
                   <input
                     ref={logoInput}
@@ -153,12 +164,12 @@ export function SetupChecklist({
                     type="button"
                     disabled={selfPending}
                     onClick={manageMyself}
-                    className="cursor-pointer border-none bg-transparent p-0 text-[13.5px] font-bold text-slate-500 underline-offset-4 transition-colors duration-150 hover:text-ink hover:underline disabled:cursor-default disabled:opacity-50"
+                    className={`${MANAGE_SELF} hidden sm:block`}
                   >
                     I&apos;ll manage it
                   </button>
-                  <Pill icon={ArrowRight} loading={pending} onClick={() => go(s.href)}>
-                    {s.action}
+                  <Pill icon={ArrowRight} loading={pending} onClick={() => go(s.href)} className={ROUND_ON_PHONE}>
+                    <span className="sr-only sm:not-sr-only">{s.action}</span>
                   </Pill>
                 </span>
               ) : isCurrent ? (
@@ -166,13 +177,14 @@ export function SetupChecklist({
                   icon={ArrowRight}
                   loading={pending}
                   onClick={() => go(s.href)}
+                  className={ROUND_ON_PHONE}
                 >
-                  {s.action}
+                  <span className="sr-only sm:not-sr-only">{s.action}</span>
                 </Pill>
               ) : (
                 <span className="inline-flex items-center gap-1.5 text-[12.5px] font-bold text-slate-400">
                   <Lock size={13} />
-                  After step {current + 1}
+                  <span className="hidden sm:inline">After step {current + 1}</span>
                 </span>
               )}
             </div>

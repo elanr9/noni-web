@@ -69,7 +69,7 @@ function BulletEditor({
   const [text, setText] = useState(value);
   return (
     <form
-      className="flex min-w-0 flex-1 items-center gap-2 animate-om-rise"
+      className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2 py-1 animate-om-rise"
       onSubmit={(e) => {
         e.preventDefault();
         if (text.trim() && !busy) onSave(text.trim());
@@ -84,7 +84,7 @@ function BulletEditor({
         onKeyDown={(e) => {
           if (e.key === "Escape") onCancel();
         }}
-        className={`${FIELD} min-w-0 flex-1 py-2 text-[15px]`}
+        className={`${FIELD} min-w-0 basis-full py-2 text-[15px] sm:flex-1 sm:basis-0`}
       />
       <Pill size="sm" type="submit" disabled={!text.trim() || busy}>
         {busy ? "Saving…" : "Save"}
@@ -273,7 +273,7 @@ function ReadSite({
         Give Noni your website and it learns what you sell in about a minute.
       </p>
       <form
-        className="mx-auto mt-5 flex max-w-[460px] items-center gap-2"
+        className="mx-auto mt-5 flex max-w-[460px] flex-col items-stretch gap-2 sm:flex-row sm:items-center"
         onSubmit={(e) => {
           e.preventDefault();
           if (url.trim() && !busy) onRead(url);

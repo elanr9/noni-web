@@ -54,8 +54,8 @@ export function Modal({ title, onClose, children, width = 460 }: ModalProps) {
       className="fixed inset-0 z-[100] flex items-center justify-center bg-scrim font-ops animate-om-fade"
     >
       <div
-        className="relative overflow-y-auto bg-white p-[26px] shadow-raised rounded-ops-xl animate-om-pop"
-        style={{ width, maxWidth: "calc(100vw - 48px)", maxHeight: "calc(100vh - 56px)" }}
+        className="relative overflow-y-auto overflow-x-hidden bg-white p-5 shadow-raised rounded-ops-xl animate-om-pop sm:p-[26px]"
+        style={{ width, maxWidth: "min(calc(100vw - 24px), 100%)", maxHeight: "calc(100dvh - 32px)" }}
       >
         {title ? (
           <div className="mb-[18px] flex items-center gap-3">

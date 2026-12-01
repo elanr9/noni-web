@@ -149,7 +149,7 @@ export function AccountTemplateView({
   );
 
   return (
-    <div className="-mb-10 pb-20 md:mb-0 md:pb-0">
+    <div className="flex min-h-[calc(100cqh-20px)] flex-col md:block md:min-h-0">
       <CompanyTabs
         active="/admin/accounts"
         right={
@@ -159,7 +159,7 @@ export function AccountTemplateView({
           </div>
         }
       />
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch">
+      <div className="mb-4 flex flex-col gap-4 md:mb-0 lg:flex-row lg:items-stretch">
         <Card pad={0} className="min-w-0 flex-1 overflow-hidden">
           {fields.usernames.map((idea, n) => (
             <Row key={n} label={n === 0 ? "Usernames" : undefined} divider={false} top={n === 0} labelClass="pt-[14px] sm:pt-[17px]" hint={usernames[n] ? `@${usernames[n]}` : undefined}>
@@ -219,13 +219,21 @@ export function AccountTemplateView({
           className="relative block h-16 w-full shrink-0 cursor-pointer overflow-hidden border border-line bg-white p-0 shadow-card rounded-ops-md md:h-[220px] lg:h-auto lg:w-[380px]"
         >
           {image ? (
-            <>
+            <span className="flex h-full items-center gap-3 px-3 md:hidden">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={image} alt="" className="h-11 w-11 shrink-0 border border-line object-cover object-top rounded-ops-sm" />
+              <span className="min-w-0 flex-1 text-left text-[14px] font-bold text-ink">Example profile</span>
+              <span className="bg-fill-quiet px-3 py-1.5 text-[12.5px] font-bold text-ink rounded-pill">Change</span>
+            </span>
+          ) : null}
+          {image ? (
+            <span className="hidden md:block">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={image} alt="" className="absolute left-0 top-0 w-full" />
               <span className="absolute bottom-1/2 right-3 translate-y-1/2 border border-line bg-white px-3 py-1.5 text-[12.5px] font-bold text-ink shadow-card rounded-pill md:bottom-3 md:translate-y-0">
                 Change
               </span>
-            </>
+            </span>
           ) : (
             <span className="flex h-full items-center justify-center gap-2.5 text-[14px] font-bold text-ink md:flex-col">
               <ImagePlus size={22} className="text-slate-400" />
@@ -244,8 +252,8 @@ export function AccountTemplateView({
           }}
         />
       </div>
-      {/* On a phone Save sits under the thumb, always in reach. */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 md:hidden">
+      {/* On a phone Save sits under the thumb, always in reach. It sticks to the foot of the page scroll: a fixed bar floats mid screen in iOS Safari after the keyboard closes. */}
+      <div className="sticky bottom-0 z-30 -mx-4 -mb-10 mt-auto border-t border-line bg-white px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 md:hidden">
         {error ? <div className="mb-2 text-center text-[13px] font-bold text-danger">{error}</div> : null}
         {saveButton("w-full")}
       </div>
