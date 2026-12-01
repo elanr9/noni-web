@@ -1,23 +1,22 @@
 "use client";
 
-import { ArrowRight, Check, Upload } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, Lock } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 
 import { markAppReady } from "@/app/admin/app/actions";
-import { LogoCropModal } from "@/components/company/LogoCropModal";
-import { GetTheApp } from "@/components/GetTheApp";
-import { Card, Pill } from "@/components/kit";
+import { Pill, ProgressBar } from "@/components/kit";
 import { useNavigate } from "@/components/motion/NavProgress";
 import type { SetupStep } from "@/lib/admin/setup";
-import { COMPANY_LOGO_ACCEPT, validateCompanyLogo } from "@/lib/company-logo";
 
-/* The Onboarding tab: one step at a time. The strip along the top is every
-   step (green once done, blue for the one in hand, grey while locked) and
-   the rest of the card is only the step in hand: its title and the one
-   thing to do. Steps that can be done right here are (the logo picker, the
-   iPhone app); the others open their page. The card fills the screen under
-   the page title, so nothing scrolls on a laptop or a phone. */
+/* The Onboarding tab: the setup list. Every step is its own row card,
+   in order: finished ones carry a green check and open their page again,
+   the step in hand is the raised card with the one button, and the ones
+   after it wait, greyed, until it is done. Every step opens its page. The rows share the height under the
+   page title, so nothing scrolls on a laptop or a phone. */
+/* On a phone the step's button is a round arrow beside its title, so a row
+   stays one line tall; the words come back on a wider screen. */
+const ROUND_ON_PHONE = "shrink-0 max-sm:h-11 max-sm:w-11 max-sm:gap-0 max-sm:px-0";
 const QUIET =
   "cursor-pointer border-none bg-transparent p-0 text-[13.5px] font-bold text-slate-500 transition-colors duration-150 hover:text-ink disabled:cursor-default disabled:opacity-50";
 
@@ -27,19 +26,14 @@ const APP_CHECK_MS = 6000;
 
 export function SetupChecklist({
   companyId,
-  email,
   steps,
 }: {
   /** The company this card was rendered for. */
   companyId: string;
-  /** The admin's sign in email, shown on the app step. */
-  email: string;
   steps: SetupStep[];
 }) {
   const { go, pending } = useNavigate();
   const router = useRouter();
-  const logoInput = useRef<HTMLInputElement>(null);
-  const [logoFile, setLogoFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [appPending, startApp] = useTransition();
 
@@ -65,90 +59,89 @@ export function SetupChecklist({
     });
   };
 
-  /* The logo step opens the file picker right here, then the crop. */
-  const pickLogo = (file: File | undefined) => {
-    if (!file) return;
-    const invalid = validateCompanyLogo(file);
-    setError(invalid);
-    if (!invalid) setLogoFile(file);
-  };
-
   if (!step) return null;
 
+  const doneCount = steps.filter((s) => s.done).length;
+
   return (
-    <Card pad={0} className="flex min-h-[calc(100dvh-232px)] flex-col">
-      <ol data-tour="onb-progress" className="m-0 flex list-none gap-1.5 px-5 pb-0 pt-5 sm:gap-2 sm:px-7 sm:pt-6">
-        {steps.map((s, i) => (
-          <li key={s.key} className="min-w-0 flex-1" aria-current={i === current ? "step" : undefined}>
-            <span
-              className={`block h-[5px] rounded-pill ${s.done ? "bg-green" : i === current ? "bg-blue-500" : "bg-fill-quiet"}`}
-            />
-            <span
-              className={`mt-2 hidden items-center gap-1 truncate text-[12.5px] font-bold md:flex ${
-                s.done ? "text-green" : i === current ? "text-ink" : "text-slate-400"
-              }`}
-            >
-              {s.done ? <Check size={12} strokeWidth={3} className="shrink-0" /> : null}
-              <span className="truncate">{s.short}</span>
-            </span>
-          </li>
-        ))}
-      </ol>
-
-      <div data-tour="onb-first-step" className="flex flex-1 flex-col items-center justify-center gap-5 px-5 py-6 text-center">
-        <span className="text-[13px] font-bold text-slate-400">
-          Step {current + 1} of {steps.length}
+    <div className="flex min-h-[calc(100dvh-232px)] flex-col gap-2 sm:gap-2.5">
+      <div data-tour="onb-progress" className="flex items-center gap-3.5 pb-1.5">
+        <ProgressBar value={(doneCount / steps.length) * 100} label="Setup" tone="green" className="h-[6px] flex-1" />
+        <span className="text-[13px] font-bold tabular-nums text-slate-500">
+          {doneCount} of {steps.length}
         </span>
-        <h2 className="m-0 text-[28px] font-bold leading-[1.1] tracking-[-0.8px] text-ink sm:text-[36px]">{step.title}</h2>
-
-        {step.key === "app" ? (
-          <>
-            <div className="w-full max-w-[340px]">
-              <GetTheApp email={email} source="dashboard" look="ops" showOpenApp={false} bare />
-            </div>
-            <button type="button" disabled={appPending} onClick={haveApp} className={QUIET}>
-              I have the app
-            </button>
-          </>
-        ) : step.key === "logo" ? (
-          <>
-            <Pill icon={Upload} onClick={() => logoInput.current?.click()}>
-              {step.action}
-            </Pill>
-            <input
-              ref={logoInput}
-              type="file"
-              accept={COMPANY_LOGO_ACCEPT}
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                e.target.value = "";
-                pickLogo(f);
-              }}
-            />
-            {logoFile ? (
-              <LogoCropModal
-                file={logoFile}
-                onClose={() => setLogoFile(null)}
-                onSaved={() => {
-                  setLogoFile(null);
-                  router.refresh();
-                }}
-              />
-            ) : null}
-          </>
-        ) : (
-          <Pill icon={ArrowRight} loading={pending} onClick={() => go(step.href)}>
-            {step.action}
-          </Pill>
-        )}
-
-        {error ? (
-          <p role="alert" className="m-0 text-[13px] font-semibold text-danger">
-            {error}
-          </p>
-        ) : null}
       </div>
-    </Card>
+
+      {steps.map((s, i) => {
+        const isCurrent = i === current;
+        const badge = (
+          <span
+            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-pill text-[14px] font-extrabold ${
+              s.done ? "bg-green-soft text-green" : isCurrent ? "bg-blue-500 text-white" : "bg-fill-quiet text-slate-400"
+            }`}
+          >
+            {s.done ? <Check size={16} strokeWidth={3} /> : i + 1}
+          </span>
+        );
+        const row = "flex min-h-[56px] flex-1 items-center gap-3.5 rounded-ops-md border border-line px-4 sm:gap-4 sm:px-6";
+
+        if (s.done) {
+          return (
+            <button
+              key={s.key}
+              type="button"
+              onClick={() => go(s.href)}
+              className={`${row} group cursor-pointer bg-white text-left transition-colors duration-150 hover:bg-fill-quiet/50`}
+            >
+              {badge}
+              <span className="min-w-0 flex-1 truncate text-[16px] font-bold tracking-[-0.2px] text-slate-500">{s.title}</span>
+              <ChevronRight size={18} className="shrink-0 text-slate-300 transition-colors duration-150 group-hover:text-slate-500" />
+            </button>
+          );
+        }
+
+        if (!isCurrent) {
+          return (
+            <div key={s.key} aria-disabled className={`${row} bg-white/50`}>
+              {badge}
+              <span className="min-w-0 flex-1 truncate text-[16px] font-bold tracking-[-0.2px] text-slate-400">{s.title}</span>
+              <Lock size={15} className="shrink-0 text-slate-300" />
+            </div>
+          );
+        }
+
+        return (
+          <div
+            key={s.key}
+            data-tour="onb-first-step"
+            aria-current="step"
+            className={`${row} flex-[1.5_1_0%] bg-white py-3 shadow-raised`}
+          >
+            {badge}
+            <span className="min-w-0 flex-1">
+              <span className="block text-[18px] font-bold leading-[1.2] tracking-[-0.3px] text-ink sm:text-[21px]">{s.title}</span>
+              {error ? (
+                <span role="alert" className="mt-1 block text-[13px] font-semibold text-danger">
+                  {error}
+                </span>
+              ) : null}
+              {s.key === "app" ? (
+                <button type="button" disabled={appPending} onClick={haveApp} className={`${QUIET} mt-1 block sm:hidden`}>
+                  I have the app
+                </button>
+              ) : null}
+            </span>
+            {s.key === "app" ? (
+              <button type="button" disabled={appPending} onClick={haveApp} className={`${QUIET} hidden shrink-0 sm:block`}>
+                I have the app
+              </button>
+            ) : null}
+            <Pill icon={ArrowRight} loading={pending} onClick={() => go(s.href)} className={ROUND_ON_PHONE}>
+              <span className="sr-only sm:not-sr-only">{s.action}</span>
+            </Pill>
+          </div>
+        );
+      })}
+    </div>
   );
 }

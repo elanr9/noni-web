@@ -53,7 +53,6 @@ const completeBilling: AdminDataset["billing"] = {
   creditBalance: 0,
   autoTopUp: false,
   stripeConnected: true,
-  supabaseConnected: true,
   stripeAccountId: "····1FVA",
   topUpHistory: [],
 };
@@ -69,23 +68,22 @@ const pastDue = {
 };
 
 describe("deriveSetupStatus", () => {
-  it("orders the steps plan, connections, screenshots, app, creators", () => {
+  it("orders the steps plan, connections, account template, media, app, creators", () => {
     const status = deriveSetupStatus(MOCK_DATASET);
     expect(status.steps.map((s) => s.key)).toEqual([
       "billing",
       "sales",
-      "logo",
-      "media",
       "accounts",
+      "media",
       "app",
       "creators",
     ]);
   });
 
-  it("counts the mock dataset as 4 of 7 done (billing, sales and logo pending)", () => {
+  it("counts the mock dataset as 4 of 6 done (billing and sales pending)", () => {
     const status = deriveSetupStatus(MOCK_DATASET);
     expect(status.doneCount).toBe(4);
-    expect(status.remaining).toBe(3);
+    expect(status.remaining).toBe(2);
     expect(status.complete).toBe(false);
     expect(status.steps.find((s) => s.key === "billing")?.done).toBe(false);
     expect(status.steps.find((s) => s.key === "creators")?.done).toBe(true);
@@ -141,9 +139,8 @@ describe("deriveSetupStatus", () => {
     expect(status.steps.map((s) => s.key)).toEqual([
       "billing",
       "sales",
-      "logo",
-      "media",
       "accounts",
+      "media",
       "app",
       "creators",
     ]);
@@ -182,7 +179,7 @@ describe("deriveSetupStatus", () => {
         creatorCount: 0,
       }),
     );
-    expect(status.steps).toHaveLength(7);
+    expect(status.steps).toHaveLength(6);
     expect(status.steps.find((s) => s.key === "creators")?.done).toBe(false);
   });
 
@@ -190,7 +187,7 @@ describe("deriveSetupStatus", () => {
     const status = deriveSetupStatus(
       dataset({ brainDocs: filledDocs, billing: completeBilling, company: { ...MOCK_DATASET.company, logoPath: "c/logo.png" } }),
     );
-    expect(status.doneCount).toBe(7);
+    expect(status.doneCount).toBe(6);
     expect(status.remaining).toBe(0);
     expect(status.complete).toBe(true);
   });
@@ -222,13 +219,13 @@ describe("deriveSetupStatus", () => {
 describe("deriveSetupStatus when Noni runs the campaigns", () => {
   it("asks only for the plan, the connections and the app", () => {
     const status = deriveSetupStatus(withAnswers(dataset(), { runBy: "noni" }));
-    expect(status.steps.map((s) => s.key)).toEqual(["billing", "sales", "logo", "app"]);
+    expect(status.steps.map((s) => s.key)).toEqual(["billing", "sales", "app"]);
   });
 
   it("never asks for a campaign manager: the admin manages", () => {
     for (const runBy of ["me", "team"] as const) {
       const status = deriveSetupStatus(withAnswers(dataset({ managers: [] }), { runBy, doesUgc: false }));
-      expect(status.steps.map((s) => s.key)).toEqual(["billing", "sales", "logo", "media", "accounts", "app", "creators"]);
+      expect(status.steps.map((s) => s.key)).toEqual(["billing", "sales", "accounts", "media", "app", "creators"]);
     }
   });
 

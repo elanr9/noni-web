@@ -97,7 +97,6 @@ export default async function AdminPreviewPage({
           <PageHead title={`Set up ${data.company.name}`} />
           <SetupChecklist
             companyId={data.company.id}
-            email="riley@fieldvision.test"
             steps={typeof sp.at === "string" ? setup.steps.map((s, i, all) => ({ ...s, done: i < all.findIndex((x) => x.key === sp.at) })) : setup.steps}
           />
         </div>

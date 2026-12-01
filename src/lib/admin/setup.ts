@@ -3,16 +3,16 @@
    found. The company sets itself up first and brings people in last:
    1. Plan: a running subscription (active or trialing). The creator budget
       is set by the Noni team and does not gate the step.
-   2. Connections: done once both Stripe (sales) and Supabase (sign-ups)
-      are connected, so every post shows what it brought in.
-   2b. Logo: done once the company has a logo; creators see it on the
-      campaign card. Noni takes it from the company's website by itself
-      (company-logo-grab.ts), so the step only waits on a site with no icon.
-   3. Screenshots: done once the media library holds at least one
-      screenshot or recording of the product.
-   3b. Accounts: done once what creators copy onto their new accounts is
-      there: a username idea, the profile name, the bio and a screenshot
-      of an account that gets it right.
+   2. Connections: done once Stripe (sales) is connected, so every post
+      shows what it brought in.
+   3. Account template: done once what creators copy onto their new
+      accounts is there: a username idea, the profile name, the bio and a
+      screenshot of an account that gets it right.
+   3b. Media: done once the media library holds at least one screenshot or
+      recording of the product.
+   The logo is never a step (owner, 2026-12-01): Noni takes it from the
+   company's website by itself (company-logo-grab.ts), and it can be changed
+   on the Company page.
    4. App: done once a company admin signed in on the iPhone app or said
       they have it. Always a step: the admin is a campaign manager too, and
       managing happens in the app.
@@ -34,7 +34,6 @@ import type { AdminDataset } from "./types";
 
 export type SetupStepKey =
   | "billing"
-  | "logo"
   | "app"
   | "media"
   | "accounts"
@@ -81,19 +80,19 @@ export function deriveSetupStatus(dataset: AdminDataset): SetupStatus {
     },
     {
       key: "sales",
-      done: dataset.billing.stripeConnected && dataset.billing.supabaseConnected,
-      title: "Connect Stripe and Supabase",
+      done: dataset.billing.stripeConnected,
+      title: "Connect Stripe",
       short: "Connections",
       action: "Connect",
       href: "/admin/billing?step=sales",
     },
     {
-      key: "logo",
-      done: Boolean(dataset.company.logoPath),
-      title: "Upload your logo",
-      short: "Logo",
-      action: "Upload logo",
-      href: "/admin/brain",
+      key: "accounts",
+      done: dataset.company.accountsReady,
+      title: "Account template",
+      short: "Account template",
+      action: "Set up template",
+      href: "/admin/accounts",
     },
     {
       key: "media",
@@ -102,14 +101,6 @@ export function deriveSetupStatus(dataset: AdminDataset): SetupStatus {
       short: "Media",
       action: "Add media",
       href: "/onboarding/media",
-    },
-    {
-      key: "accounts",
-      done: dataset.company.accountsReady,
-      title: "Set up creator accounts",
-      short: "Accounts",
-      action: "Set up accounts",
-      href: "/admin/accounts",
     },
     {
       key: "app",
@@ -129,7 +120,7 @@ export function deriveSetupStatus(dataset: AdminDataset): SetupStatus {
     },
   ];
 
-  const keep: SetupStepKey[] = ["billing", "sales", "logo", "app"];
+  const keep: SetupStepKey[] = ["billing", "sales", "app"];
   const shown = onboarding.runBy === "noni" ? steps.filter((s) => keep.includes(s.key)) : steps;
 
   const doneCount = shown.filter((s) => s.done).length;
