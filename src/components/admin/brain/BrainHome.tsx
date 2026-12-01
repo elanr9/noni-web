@@ -143,26 +143,27 @@ function Summary({
     }
     return (
       <span key={key} className="group flex min-w-0 items-center gap-1">
+        {/* The pencil is always there, in blue: a line reads as editable before it is hovered, and on a phone there is no hover. */}
         <button
           type="button"
-          title={item.text}
+          title="Edit"
+          aria-label={`Edit ${text}`}
           onClick={() => setEditing(key)}
-          className="-mx-2 min-w-0 cursor-pointer border-none bg-transparent px-2 py-1 text-left text-[16px] font-bold leading-[1.35] tracking-[-0.2px] text-ink rounded-ops-sm hover:bg-fill-quiet"
+          className="-mx-2 flex min-w-0 cursor-pointer items-center gap-2.5 border-none bg-transparent px-2 py-1 text-left text-[16px] font-bold leading-[1.35] tracking-[-0.2px] text-ink rounded-ops-sm hover:bg-fill-quiet"
         >
-          {text}
+          <span className="min-w-0">{text}</span>
+          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center bg-blue-100 text-blue-700 rounded-pill transition-transform duration-150 ease-om group-hover:scale-110">
+            <Pencil size={13} />
+          </span>
         </button>
-        <Pencil
-          size={13}
-          className="shrink-0 text-slate-300 opacity-0 transition-opacity duration-150 group-hover:opacity-100"
-        />
         {slot.part === "features" ? (
           <button
             type="button"
             aria-label={`Remove ${text}`}
             onClick={() => settle(slot, "dismiss")}
-            className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent text-slate-300 opacity-0 transition-opacity duration-150 rounded-pill hover:bg-fill-quiet hover:text-ink group-hover:opacity-100"
+            className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent text-slate-400 rounded-pill hover:bg-fill-quiet hover:text-ink"
           >
-            <X size={13} />
+            <X size={14} />
           </button>
         ) : null}
       </span>

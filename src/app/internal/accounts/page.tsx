@@ -1,10 +1,11 @@
+import { AdminShell } from "@/components/admin/AdminShell";
 import { AccountTemplateView } from "@/components/admin/accounts/AccountTemplateView";
 
 /* Dev preview of /admin/accounts with sample values. 404 in production
    through the /internal layout. Save does nothing useful here. */
 export default function AccountsPreview() {
   return (
-    <div className="mx-auto max-w-[1100px] p-8">
+    <AdminShell companyName="Inkbound AI" name="Preview" people={[]} setupRemaining={0} setupComplete>
       <AccountTemplateView
         companyId="preview"
         firstName="Elan"
@@ -16,6 +17,6 @@ export default function AccountsPreview() {
           link: "https://inkbound.ai",
         }}
       />
-    </div>
+    </AdminShell>
   );
 }

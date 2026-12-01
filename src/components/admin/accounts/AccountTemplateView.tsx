@@ -23,7 +23,7 @@ import { createClient } from "@/lib/supabase/client";
 const IDEA_HINTS = [".collegerecruiting", ".d1recruit", "recruitingwithname"];
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const INPUT =
-  "w-full border border-line bg-white px-3.5 py-3 text-[14.5px] font-semibold text-ink outline-none rounded-ops-sm placeholder:text-slate-300 focus:border-blue-500 focus:[box-shadow:var(--ring-focus)]";
+  "w-full border border-line bg-white px-3.5 py-3 text-[16px] font-semibold text-ink outline-none rounded-ops-sm placeholder:text-slate-300 sm:text-[14.5px] focus:border-blue-500 focus:[box-shadow:var(--ring-focus)]";
 
 function clean(f: AccountTemplateFields): string {
   return JSON.stringify([f.usernames.map((u) => u.trim()).filter(Boolean), f.name.trim(), f.bio.trim(), f.link.trim()]);
@@ -120,17 +120,22 @@ export function AccountTemplateView({
     }
   };
 
+  const isSaved = done && !changed;
+  const saveButton = (className: string) => (
+    <Pill icon={isSaved ? Check : undefined} variant={isSaved ? "tint" : "primary"} disabled={!changed && !done} loading={busy} onClick={() => void save()} className={className}>
+      {isSaved ? "Saved" : "Save"}
+    </Pill>
+  );
+
   return (
-    <div>
+    <div className="pb-20 md:pb-0">
       <CompanyTabs
         active="/admin/accounts"
         right={
-          <>
+          <div className="hidden items-center gap-2.5 md:flex">
             {error ? <span className="text-[13px] font-bold text-danger">{error}</span> : null}
-            <Pill icon={done && !changed ? Check : undefined} variant={done && !changed ? "tint" : "primary"} disabled={!changed && !done} loading={busy} onClick={() => void save()}>
-              {done && !changed ? "Saved" : "Save"}
-            </Pill>
-          </>
+            {saveButton("")}
+          </div>
         }
       />
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
@@ -139,7 +144,7 @@ export function AccountTemplateView({
             <div className="flex flex-col gap-2">
               <Label>Usernames</Label>
               {fields.usernames.map((idea, n) => (
-                <div key={n} className="flex items-center gap-3">
+                <div key={n} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
                   <input
                     value={idea}
                     onChange={(e) => set({ usernames: fields.usernames.map((u, k) => (k === n ? e.target.value : u)) })}
@@ -149,24 +154,24 @@ export function AccountTemplateView({
                     autoCapitalize="none"
                     autoCorrect="off"
                     spellCheck={false}
-                    className={`${INPUT} max-w-[280px]`}
+                    className={`${INPUT} sm:max-w-[280px]`}
                   />
-                  <span className="min-w-0 flex-1 truncate text-[13.5px] font-bold text-slate-400">{usernames[n] ? `@${usernames[n]}` : ""}</span>
+                  {usernames[n] ? <span className="min-w-0 truncate pl-1 text-[13.5px] font-bold text-slate-400 sm:flex-1 sm:pl-0">@{usernames[n]}</span> : null}
                 </div>
               ))}
             </div>
             <div className="flex flex-col gap-2">
               <Label>Name</Label>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
                 <input
                   value={fields.name}
                   onChange={(e) => set({ name: e.target.value })}
                   placeholder="name | College Recruiting"
                   aria-label="Name"
                   maxLength={60}
-                  className={`${INPUT} max-w-[280px]`}
+                  className={`${INPUT} sm:max-w-[280px]`}
                 />
-                <span className="min-w-0 flex-1 truncate text-[13.5px] font-bold text-slate-400">{shownName}</span>
+                {shownName ? <span className="min-w-0 truncate pl-1 text-[13.5px] font-bold text-slate-400 sm:flex-1 sm:pl-0">{shownName}</span> : null}
               </div>
             </div>
             <div className="flex flex-col gap-2">
@@ -241,6 +246,11 @@ export function AccountTemplateView({
             </div>
           </div>
         </div>
+      </div>
+      {/* On a phone Save sits under the thumb, always in reach. */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 md:hidden">
+        {error ? <div className="mb-2 text-center text-[13px] font-bold text-danger">{error}</div> : null}
+        {saveButton("w-full")}
       </div>
     </div>
   );

@@ -26,7 +26,7 @@ export function Tabs<T extends string>({
           key={t}
           type="button"
           onClick={() => onSelect(t)}
-          className={`shrink-0 cursor-pointer whitespace-nowrap border-none px-[15px] py-[7px] text-[13px] font-bold transition-colors duration-[160ms] ease-om rounded-pill ${
+          className={`shrink-0 cursor-pointer whitespace-nowrap border-none px-2.5 py-[7px] text-[13px] sm:px-[15px] font-bold transition-colors duration-[160ms] ease-om rounded-pill ${
             active === t ? "bg-blue-100 text-blue-700" : "bg-transparent text-slate-400"
           }`}
         >
