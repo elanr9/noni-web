@@ -43,6 +43,8 @@ export interface OnboardingAnswers {
    { view_financials, view_signups, invite_creators }. */
 export interface ManagerAccess {
   viewFinancials: boolean;
+  /** No longer shown or set on the web. Carried through untouched so a
+      save of the other flags never changes what the app has stored. */
   viewSignups: boolean;
   inviteCreators: boolean;
 }
@@ -95,6 +97,10 @@ export interface AdminCompany {
   brainConfirmed: boolean;
   /** Someone running the company asked for the iPhone app invite or signed in on the app. */
   appRequested: boolean;
+  /** What creators copy onto their accounts is all there: a username idea, the name, the bio and the example screenshot. */
+  accountsReady: boolean;
+  /** The campaign has been opened to creators at least once. */
+  campaignOpened: boolean;
 }
 
 export interface Member {
@@ -155,7 +161,6 @@ export interface AdminPost {
 
 export interface DayActivity {
   views: number;
-  signups: number;
   /** Dollars of sales attributed that day. */
   sales: number;
   /** Posts published that day, ids into AdminDataset.posts. */
@@ -203,8 +208,6 @@ export interface AdminBilling {
   creditBalance: number;
   autoTopUp: boolean;
   stripeConnected: boolean;
-  /** The company's own Supabase project is connected, for sign-up counts. */
-  supabaseConnected: boolean;
   /** Masked connected-account fragment shown on the Stripe card, e.g.
       "····1FVA". Null until Connect completes. */
   stripeAccountId: string | null;
@@ -293,12 +296,11 @@ export interface Stat {
   delta: string;
 }
 
-/* Analytics stat strip: views / posts / sign-ups attributed / paid to
-   creators, each with a delta line. */
+/* Analytics stat strip: views / posts / paid to creators, each with a
+   delta line. */
 export interface StatStrip {
   views: Stat;
   posts: Stat;
-  signups: Stat;
   paidToCreators: Stat;
 }
 

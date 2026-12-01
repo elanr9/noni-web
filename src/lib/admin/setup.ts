@@ -3,12 +3,16 @@
    found. The company sets itself up first and brings people in last:
    1. Plan: a running subscription (active or trialing). The creator budget
       is set by the Noni team and does not gate the step.
-   2. Connections: done once both Stripe (sales) and Supabase (sign-ups)
-      are connected, so every post shows what it brought in.
+   2. Connections: done once Stripe (sales) is connected, so every post
+      shows what it brought in.
    2b. Logo: done once the company has uploaded its logo; creators see it
       on the campaign card.
    3. Screenshots: done once the media library holds at least one
       screenshot or recording of the product.
+   3b. Accounts: done once what creators copy onto their new accounts is
+      there: a username idea, the profile name, the bio and a screenshot
+      of an account that gets it right.
+   3c. Campaign: done once the campaign creators apply to has been opened.
    4. App: done once a company admin asked for the iPhone app invite
       (TestFlight while in beta) or signed in on the app.
    5. Managers: done once at least one campaign manager is on the team,
@@ -33,6 +37,8 @@ export type SetupStepKey =
   | "logo"
   | "app"
   | "media"
+  | "accounts"
+  | "campaign"
   | "managers"
   | "creators"
   | "sales";
@@ -81,8 +87,8 @@ export function deriveSetupStatus(dataset: AdminDataset): SetupStatus {
     },
     {
       key: "sales",
-      done: dataset.billing.stripeConnected && dataset.billing.supabaseConnected,
-      title: "Connect Stripe and Supabase",
+      done: dataset.billing.stripeConnected,
+      title: "Connect Stripe",
       short: "Connections",
       action: "Connect",
       href: "/admin/billing?step=sales",
@@ -102,6 +108,22 @@ export function deriveSetupStatus(dataset: AdminDataset): SetupStatus {
       short: "Screenshots",
       action: "Add screenshots",
       href: "/onboarding/media",
+    },
+    {
+      key: "accounts",
+      done: dataset.company.accountsReady,
+      title: "Set up creator accounts",
+      short: "Accounts",
+      action: "Set up accounts",
+      href: "/admin/accounts",
+    },
+    {
+      key: "campaign",
+      done: dataset.company.campaignOpened,
+      title: "Open your campaign",
+      short: "Campaign",
+      action: "Open campaign",
+      href: "/admin/campaign",
     },
     {
       key: "app",

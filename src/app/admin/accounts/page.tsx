@@ -12,7 +12,7 @@ export default async function AdminAccountsPage() {
   const companyId = profile?.active_company_id ?? "";
   const db = createServiceClient();
   const { data } = companyId
-    ? await db.from("companies").select("settings").eq("id", companyId).maybeSingle()
+    ? await db.from("companies").select("settings, website").eq("id", companyId).maybeSingle()
     : { data: null };
   const { examplePath, ...fields } = readAccountTemplate(data?.settings ?? null);
   const signed = examplePath
@@ -22,6 +22,7 @@ export default async function AdminAccountsPage() {
     <AccountTemplateView
       companyId={companyId}
       initial={fields}
+      website={((data as { website?: string | null } | null)?.website ?? "").trim()}
       exampleUrl={signed?.data?.signedUrl ?? null}
       firstName={(profile?.full_name ?? "").trim().split(/\s+/)[0] || "Sam"}
     />

@@ -14,6 +14,7 @@
    muted on source_accounts) are read defensively off select("*") rows and
    default sensibly. The SQL to add them lives in supabase/migrations/. */
 
+import { readAccountTemplate } from "@/lib/account-template";
 import { snapshotConfirmed, type CompanySnapshot } from "./brain-model";
 import { cache } from "react";
 
@@ -121,7 +122,6 @@ interface CreditLedgerRow {
 
 interface ConversionRow {
   day: string;
-  new_accounts: number;
   sales_cents: number;
 }
 
@@ -363,7 +363,6 @@ const EMPTY_BILLING: AdminBilling = {
   creditBalance: 0,
   autoTopUp: false,
   stripeConnected: false,
-  supabaseConnected: false,
   stripeAccountId: null,
   topUpHistory: [],
 };
@@ -385,6 +384,8 @@ function emptyDataset(companyId: string): AdminDataset {
       mediaCount: 0,
       brainConfirmed: false,
       appRequested: false,
+      accountsReady: false,
+      campaignOpened: false,
     },
     managers: [],
     creators: [],
@@ -400,7 +401,6 @@ function emptyDataset(companyId: string): AdminDataset {
     statStrip: {
       views: emptyStat("Views this month"),
       posts: emptyStat("Posts"),
-      signups: emptyStat("Sign-ups attributed"),
       paidToCreators: emptyStat("Paid to creators"),
     },
     weeklyViews: [],
@@ -458,7 +458,6 @@ async function fetchAdminData(companyId: string): Promise<AdminDataset> {
     sourcePostsRes,
     mediaCountRes,
     brainSurveyRes,
-    signupSourceRes,
   ] = await Promise.all([
     /* select("*") so onboarding-answer columns that have not been migrated
        yet do not error the query; readers default when absent. */
@@ -496,7 +495,7 @@ async function fetchAdminData(companyId: string): Promise<AdminDataset> {
       .order("created_at", { ascending: false }),
     supabase
       .from("conversion_daily")
-      .select("day, new_accounts, sales_cents")
+      .select("day, sales_cents")
       .eq("company_id", companyId)
       .is("creator_id", null)
       .gte("day", prevMonthStartDay),
@@ -563,11 +562,6 @@ async function fetchAdminData(companyId: string): Promise<AdminDataset> {
       .select("id", { count: "exact", head: true })
       .eq("company_id", companyId),
     supabase.from("brain_survey").select("snapshot").eq("company_id", companyId).maybeSingle(),
-    supabase
-      .from("company_signup_sources")
-      .select("project_ref")
-      .eq("company_id", companyId)
-      .maybeSingle(),
   ]);
 
   const companyRow = (companyRes.data ?? null) as LooseRow | null;
@@ -581,8 +575,8 @@ async function fetchAdminData(companyId: string): Promise<AdminDataset> {
   const firstCampaignDay = firstCampaignDayOf(
     (campaignsRes.data ?? []) as CampaignDateRow[],
   );
-  /* No campaign yet means no conversion numbers at all: Stripe sales and
-     sign-ups only count from the day the first campaign started on Noni. */
+  /* No campaign yet means no conversion numbers at all: Stripe sales only
+     count from the day the first campaign started on Noni. */
   const conversionRows = (
     (conversionsRes.data ?? []) as ConversionRow[]
   ).filter((r) => firstCampaignDay !== null && r.day >= firstCampaignDay);
@@ -663,6 +657,11 @@ async function fetchAdminData(companyId: string): Promise<AdminDataset> {
       return by === "noni" || by === "me" || by === "team" ? by : null;
     })(),
   };
+  const template = readAccountTemplate(companyRow?.settings ?? null);
+  const { data: listingRows } = await supabase
+    .from("marketplace_listings")
+    .select("status, opened_at")
+    .eq("company_id", companyId);
   const company = {
     id: companyId,
     name: readStr(companyRow, "name") ?? "Your company",
@@ -678,6 +677,14 @@ async function fetchAdminData(companyId: string): Promise<AdminDataset> {
       supabase,
       profileRows.filter((p) => p.member_role === "company_admin").map((p) => p.id),
       emailById,
+    ),
+    accountsReady:
+      template.usernames.some((u) => u.trim()) &&
+      template.name.trim().length > 0 &&
+      template.bio.trim().length > 0 &&
+      template.examplePath !== null,
+    campaignOpened: ((listingRows ?? []) as { status?: string | null; opened_at?: string | null }[]).some(
+      (l) => l.status === "open" || Boolean(l.opened_at),
     ),
   };
 
@@ -815,14 +822,13 @@ async function fetchAdminData(companyId: string): Promise<AdminDataset> {
   /* Daily activity */
   const dayActivity: DayActivityMap = {};
   const ensureDay = (day: number): DayActivity =>
-    (dayActivity[day] ??= { views: 0, signups: 0, sales: 0, postIds: [] });
+    (dayActivity[day] ??= { views: 0, sales: 0, postIds: [] });
   const monthStartIso = `${monthStart.getFullYear()}-${String(
     monthStart.getMonth() + 1,
   ).padStart(2, "0")}-01`;
   for (const row of conversionRows) {
     if (row.day < monthStartIso) continue;
     const entry = ensureDay(Number(row.day.slice(8, 10)));
-    entry.signups += row.new_accounts;
     entry.sales += Math.round(row.sales_cents / 100);
   }
   for (const g of groups) {
@@ -875,9 +881,6 @@ async function fetchAdminData(companyId: string): Promise<AdminDataset> {
     spentThisMonth: Math.round(spentCents / 100),
     creditBalance: Math.round((readNum(billingRow, "credit_balance_cents") ?? 0) / 100),
     autoTopUp: readBool(billingRow, "auto_top_up") ?? false,
-    supabaseConnected: Boolean(
-      (signupSourceRes.data as { project_ref?: string | null } | null)?.project_ref,
-    ),
     stripeConnected:
       (readBool(billingRow, "stripe_connected") ?? false) ||
       Boolean(rawAccountId),
@@ -1009,13 +1012,6 @@ async function fetchAdminData(companyId: string): Promise<AdminDataset> {
   const weekMs = 7 * 24 * 60 * 60 * 1000;
   const weekPosts = groups.filter((g) => g.postedAt >= Date.now() - weekMs).length;
 
-  let monthSignups = 0;
-  let prevMonthSignups = 0;
-  for (const row of conversionRows) {
-    if (row.day >= monthStartIso) monthSignups += row.new_accounts;
-    else prevMonthSignups += row.new_accounts;
-  }
-
   const paidCents = ledgerRows
     .filter((r) => new Date(r.created_at) >= monthStart)
     .reduce((n, r) => n + r.amount_cents, 0);
@@ -1030,11 +1026,6 @@ async function fetchAdminData(companyId: string): Promise<AdminDataset> {
       label: "Posts",
       value: String(monthGroups.length),
       delta: weekPosts > 0 ? `+${weekPosts} this week` : "",
-    },
-    signups: {
-      label: "Sign-ups attributed",
-      value: String(monthSignups),
-      delta: pctDelta(monthSignups, prevMonthSignups, prevMonthName),
     },
     paidToCreators: {
       label: "Paid to creators",

@@ -50,16 +50,19 @@ export function AccountTemplateView({
   initial,
   exampleUrl,
   firstName,
+  website = "",
 }: {
   companyId: string;
   initial: AccountTemplateFields;
   exampleUrl: string | null;
   firstName: string;
+  /** The company's site: the link in bio starts as this until one is saved. */
+  website?: string;
 }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [saved, setSaved] = useState(initial);
-  const [fields, setFields] = useState(initial);
+  const [fields, setFields] = useState(() => ({ ...initial, link: initial.link || website }));
   /** A screenshot picked on this visit: shown at once, uploaded on Save. */
   const [picked, setPicked] = useState<{ file: File; url: string } | null>(null);
   const [busy, setBusy] = useState(false);
