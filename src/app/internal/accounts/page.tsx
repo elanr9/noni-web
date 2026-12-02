@@ -8,7 +8,6 @@ export default function AccountsPreview() {
     <AdminShell companyName="Inkbound AI" name="Preview" people={[]} setupRemaining={0} setupComplete>
       <AccountTemplateView
         companyId="preview"
-        firstName="Elan"
         exampleUrl={null}
         initial={{
           usernames: [".collegerecruiting", ".d1recruit", "recruitingwithname"],

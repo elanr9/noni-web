@@ -24,7 +24,6 @@ export default async function AdminAccountsPage() {
       initial={fields}
       website={((data as { website?: string | null } | null)?.website ?? "").trim()}
       exampleUrl={signed?.data?.signedUrl ?? null}
-      firstName={(profile?.full_name ?? "").trim().split(/\s+/)[0] || "Sam"}
     />
   );
 }

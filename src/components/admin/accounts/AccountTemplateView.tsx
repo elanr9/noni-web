@@ -24,9 +24,12 @@ import { createClient } from "@/lib/supabase/client";
    "Usernames"), is edited in place and shows what a creator ends up with, the
    admin's own first name put in. Beside it, the screenshot of a profile that gets it right. */
 
-/* Greyed examples, written with the admin's own first name so they read as
-   real usernames; "yourtopic" is the part the company fills in. */
-const exampleUsernames = (first: string) => [`${first}.yourtopic`, `yourtopicwith${first}`, `${first}_yourtopic`];
+/* Greyed examples, written with the stand-in name so they read as
+   real usernames; "yourniche" is the part the company fills in. */
+const exampleUsernames = (first: string) => [`${first}.yourniche`, `yournichewith${first}`, `${first}_yourniche`];
+/* The stand-in creator every example is written with (owner, 2026-12-01:
+   "say jake", not the admin's own name). */
+const EXAMPLE_NAME = "Jake";
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const INPUT =
   "min-w-0 flex-1 border-none bg-transparent px-0 text-[16px] font-semibold text-ink outline-none placeholder:text-slate-300 sm:text-[15px]";
@@ -70,25 +73,23 @@ export function AccountTemplateView({
   companyId,
   initial,
   exampleUrl,
-  firstName,
   website = "",
 }: {
   companyId: string;
   initial: AccountTemplateFields;
   exampleUrl: string | null;
-  firstName: string;
   /** The company's site: the link in bio starts as this until one is saved. */
   website?: string;
 }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   /* The fields hold what the admin reads and types: usernames and the profile
-     name with their own first name in them. The saved ideas mark that spot
+     name with the stand-in first name (Jake) in them. The saved ideas mark that spot
      with the word "name", which is put back on Save. */
   const [saved, setSaved] = useState(() => ({
     ...initial,
-    usernames: initial.usernames.map((u) => usernameFromIdea(u, firstName)),
-    name: displayNameFromIdea(initial.name, firstName),
+    usernames: initial.usernames.map((u) => usernameFromIdea(u, EXAMPLE_NAME)),
+    name: displayNameFromIdea(initial.name, EXAMPLE_NAME),
   }));
   const [fields, setFields] = useState(() => ({ ...saved, link: saved.link || website }));
   /** A screenshot picked on this visit: shown at once, uploaded on Save. */
@@ -109,12 +110,12 @@ export function AccountTemplateView({
   const image = picked?.url ?? exampleUrl;
 
   /* Beside each line: what a creator gets, shown for one with another name. */
-  const creator = firstName.trim().toLowerCase() === "mia" ? "Sam" : "Mia";
-  const ideas = fields.usernames.map((u) => ideaFromExample(u, firstName));
-  const nameIdea = nameIdeaFromExample(fields.name, firstName);
+  const creator = "Mia";
+  const ideas = fields.usernames.map((u) => ideaFromExample(u, EXAMPLE_NAME));
+  const nameIdea = nameIdeaFromExample(fields.name, EXAMPLE_NAME);
   const usernames = ideas.map((u) => usernameFromIdea(u, creator));
   const shownName = displayNameFromIdea(nameIdea, creator);
-  const hints = exampleUsernames(usernameFromIdea("name", firstName));
+  const hints = exampleUsernames(usernameFromIdea("name", EXAMPLE_NAME));
 
   const pick = (file: File | undefined) => {
     if (!file) return;
@@ -195,7 +196,7 @@ export function AccountTemplateView({
               <input
                 value={fields.name}
                 onChange={(e) => set({ name: e.target.value })}
-                placeholder={`${firstName} | Your topic`}
+                placeholder={`${EXAMPLE_NAME} | Your niche`}
                 aria-label="Creator profile name"
                 maxLength={60}
                 className={`${INPUT} py-1.5 sm:py-2`}
