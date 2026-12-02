@@ -73,6 +73,7 @@ export default async function AdminPreviewPage({
           managers={data.managers}
           creators={data.creators}
           managerAccess={data.company.managerAccess}
+          warming={sp.warm === "1" && data.creators[0] ? { [data.creators[0].id]: new Date(Date.now() + 31 * 3600_000).toISOString() } : undefined}
         />
       ) : page === "member" && member ? (
         <MemberProfile

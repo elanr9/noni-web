@@ -1,6 +1,7 @@
 import { TeamView } from "@/components/admin/team/TeamView";
 import { getAdminData } from "@/lib/admin/data";
 import { getSessionProfile } from "@/lib/auth";
+import { listWarmingCreators } from "@/lib/manager/warming";
 
 export default async function AdminTeamPage({
   searchParams,
@@ -8,7 +9,10 @@ export default async function AdminTeamPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const { profile } = await getSessionProfile();
-  const data = await getAdminData(profile?.active_company_id ?? "");
+  const [data, warming] = await Promise.all([
+    getAdminData(profile?.active_company_id ?? ""),
+    listWarmingCreators(profile?.active_company_id ?? ""),
+  ]);
 
   return (
     <TeamView
@@ -16,6 +20,7 @@ export default async function AdminTeamPage({
       companyId={data.company.id}
       managers={data.managers}
       creators={data.creators}
+      warming={Object.fromEntries(warming.map((w) => [w.id, w.endsAt]))}
       managerAccess={data.company.managerAccess}
     />
   );

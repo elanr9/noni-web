@@ -1,12 +1,13 @@
 "use client";
 
-import { ChevronRight, Clock, Plus, Send } from "lucide-react";
+import { ChevronRight, Clock, Flame, Plus, Send } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { sendTeamInvite, updateManagerAccess } from "@/app/admin/team/actions";
 import { PlanBlockMessage } from "@/components/admin/billing/PlanNotice";
 import { Avatar, Card, Chip, Field, Label, Modal, PageHead, Pill, Tabs } from "@/components/kit";
+import { warmingLeft } from "@/lib/manager/warming-format";
 import type { ManagerAccess, Member, MemberRole } from "@/lib/admin/types";
 
 /* Team tab (TeamPage in AdminSetupTabs.jsx): Campaign managers + Creators
@@ -108,11 +109,14 @@ function InviteModal({
 function TeamSection({
   label,
   people,
+  warming = {},
   inviteLabel,
   onInvite,
 }: {
   label: string;
   people: Member[];
+  /** Creator id to when their 48 hour warm up ends. */
+  warming?: Record<string, string>;
   inviteLabel: string;
   onInvite: () => void;
 }) {
@@ -150,7 +154,11 @@ function TeamSection({
                 {p.email}
               </span>
             </span>
-            {p.status === "Active" ? (
+            {warming[p.id] ? (
+              <Chip tone="amber">
+                <Flame size={12} /> {`Warming up · ${warmingLeft(warming[p.id])}`}
+              </Chip>
+            ) : p.status === "Active" ? (
               <Chip tone="green">Active</Chip>
             ) : (
               <Chip tone="amber">
@@ -173,6 +181,7 @@ export function TeamView({
   managers,
   creators,
   managerAccess,
+  warming = {},
   start = "Managers",
 }: {
   /** The tab to open on; the onboarding steps link straight to theirs. */
@@ -183,6 +192,8 @@ export function TeamView({
   managers: Member[];
   creators: Member[];
   managerAccess: ManagerAccess;
+  /** Creator id to when their 48 hour warm up ends. */
+  warming?: Record<string, string>;
 }) {
   const [inviting, setInviting] = useState<MemberRole | null>(null);
   const [access, setAccess] = useState(managerAccess);
@@ -255,6 +266,7 @@ export function TeamView({
           <TeamSection
             label="Creators"
             people={creators}
+            warming={warming}
             inviteLabel="Invite creator"
             onInvite={() => setInviting("Creator")}
           />

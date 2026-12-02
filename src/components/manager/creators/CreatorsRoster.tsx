@@ -1,12 +1,13 @@
 "use client";
 
-import { ChevronRight, Clock, Plus, Send } from "lucide-react";
+import { ChevronRight, Clock, Flame, Plus, Send } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 
 import { sendCreatorInvite } from "@/app/manager/creators/actions";
 import { Card, Chip, Field, Label, Modal, PageHead, Pill } from "@/components/kit";
 import type { CreatorRoster } from "@/lib/manager/creators";
+import { warmingLeft, type WarmingCreator } from "@/lib/manager/warming-format";
 
 import { CreatorAvatar } from "./CreatorAvatar";
 import { fmtViews, formatCents, shortDate } from "./format";
@@ -132,11 +133,14 @@ function Stat({
 
 export function CreatorsRoster({
   roster,
+  warming = [],
   companyId,
   viewFinancials,
   canInvite,
 }: {
   roster: CreatorRoster;
+  /** Creators inside their 48 hour account warm up; they are not approved yet, so they sit in their own card. */
+  warming?: WarmingCreator[];
   /** The company this roster was rendered for; the invite refuses when
       the account has since switched to another one. */
   companyId: string;
@@ -185,6 +189,30 @@ export function CreatorsRoster({
       </div>
 
       <div className="flex flex-col gap-3.5">
+        {warming.length > 0 ? (
+          <Card pad={0}>
+            <div className="px-5 py-4">
+              <Label>{`Warming up · ${warming.length}`}</Label>
+            </div>
+            {warming.map((w) => (
+              <div
+                key={w.id}
+                role="button"
+                onClick={() => router.push(`/manager/creators/${w.id}`)}
+                className="flex cursor-pointer items-center gap-3 border-t border-line px-5 py-3 transition-colors duration-[160ms] ease-om hover:bg-fill-quiet"
+              >
+                <CreatorAvatar name={w.name} url={w.avatarUrl} size={34} />
+                <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[14px] font-bold text-ink">
+                  {w.name}
+                </span>
+                <Chip tone="amber">
+                  <Flame size={12} /> {warmingLeft(w.endsAt)}
+                </Chip>
+                <ChevronRight size={15} className="shrink-0 text-slate-400" />
+              </div>
+            ))}
+          </Card>
+        ) : null}
         <Card pad={0}>
           <div className="px-5 py-4">
             <Label>
