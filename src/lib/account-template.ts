@@ -72,3 +72,32 @@ export function displayNameFromIdea(idea: string, firstName: string): string {
   const first = firstName.trim() || "Creator";
   return /\bname\b/i.test(text) ? text.replace(/\bname\b/i, first) : `${first} | ${text}`;
 }
+
+/* The admin never writes the word "name". They write each username and the
+   profile name the way their own would read, with their own first name in
+   it, and these turn that back into the saved idea, where "name" marks where
+   each creator's first name goes. */
+
+/** A username written with the admin's own first name, as the saved idea. */
+export function ideaFromExample(example: string, adminFirstName: string): string {
+  const raw = example
+    .trim()
+    .toLowerCase()
+    .replace(/^@/, "")
+    .replace(/[^a-z0-9._]/g, "");
+  const first = handleToken(adminFirstName).slice(0, 12);
+  if (!raw || first.length < 2) return raw;
+  if (raw === first) return "name";
+  if (raw.startsWith(first) && /[._]/.test(raw[first.length] ?? "")) return `name${raw.slice(first.length)}`;
+  if (first.length >= 3 && raw.endsWith(first) && raw.length > first.length) return `${raw.slice(0, -first.length)}name`;
+  return raw;
+}
+
+/** A profile name written with the admin's own first name, as the saved idea. */
+export function nameIdeaFromExample(example: string, adminFirstName: string): string {
+  const text = example.replace(/\s+/g, " ").trim();
+  const first = adminFirstName.trim();
+  if (!text || !first) return text;
+  const escaped = first.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return text.replace(new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "iu"), "$1name");
+}

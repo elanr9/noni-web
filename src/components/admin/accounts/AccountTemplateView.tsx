@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Check, ImagePlus } from "lucide-react";
+import { Check, ImagePlus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -11,6 +11,8 @@ import {
   ACCOUNT_TEMPLATE_BUCKET,
   BIO_MAX,
   displayNameFromIdea,
+  ideaFromExample,
+  nameIdeaFromExample,
   usernameFromIdea,
   type AccountTemplateFields,
 } from "@/lib/account-template";
@@ -22,7 +24,9 @@ import { createClient } from "@/lib/supabase/client";
    "Usernames"), is edited in place and shows what a creator ends up with, the
    admin's own first name put in. Beside it, the screenshot of a profile that gets it right. */
 
-const IDEA_HINTS = [".collegerecruiting", ".d1recruit", "recruitingwithname"];
+/* Greyed examples, written with the admin's own first name so they read as
+   real usernames; "yourtopic" is the part the company fills in. */
+const exampleUsernames = (first: string) => [`${first}.yourtopic`, `yourtopicwith${first}`, `${first}_yourtopic`];
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const INPUT =
   "min-w-0 flex-1 border-none bg-transparent px-0 text-[16px] font-semibold text-ink outline-none placeholder:text-slate-300 sm:text-[15px]";
@@ -54,8 +58,7 @@ function Line({ lead, gets, top = false, children }: { lead?: ReactNode; gets?: 
       {lead ? <span className="shrink-0 text-[15px] font-bold text-slate-300">{lead}</span> : null}
       {children}
       {gets ? (
-        <span className="hidden min-w-0 max-w-[48%] shrink-0 items-center gap-1.5 text-[13px] font-bold text-slate-400 sm:flex">
-          <ArrowRight size={13} className="shrink-0" />
+        <span className="hidden min-w-0 max-w-[55%] shrink-0 text-[13px] font-bold text-slate-400 sm:flex">
           <span className="truncate">{gets}</span>
         </span>
       ) : null}
@@ -79,8 +82,15 @@ export function AccountTemplateView({
 }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
-  const [saved, setSaved] = useState(initial);
-  const [fields, setFields] = useState(() => ({ ...initial, link: initial.link || website }));
+  /* The fields hold what the admin reads and types: usernames and the profile
+     name with their own first name in them. The saved ideas mark that spot
+     with the word "name", which is put back on Save. */
+  const [saved, setSaved] = useState(() => ({
+    ...initial,
+    usernames: initial.usernames.map((u) => usernameFromIdea(u, firstName)),
+    name: displayNameFromIdea(initial.name, firstName),
+  }));
+  const [fields, setFields] = useState(() => ({ ...saved, link: saved.link || website }));
   /** A screenshot picked on this visit: shown at once, uploaded on Save. */
   const [picked, setPicked] = useState<{ file: File; url: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -98,8 +108,13 @@ export function AccountTemplateView({
   const changed = picked !== null || clean(fields) !== clean(saved);
   const image = picked?.url ?? exampleUrl;
 
-  const usernames = fields.usernames.map((u) => usernameFromIdea(u, firstName));
-  const shownName = displayNameFromIdea(fields.name, firstName);
+  /* Beside each line: what a creator gets, shown for one with another name. */
+  const creator = firstName.trim().toLowerCase() === "mia" ? "Sam" : "Mia";
+  const ideas = fields.usernames.map((u) => ideaFromExample(u, firstName));
+  const nameIdea = nameIdeaFromExample(fields.name, firstName);
+  const usernames = ideas.map((u) => usernameFromIdea(u, creator));
+  const shownName = displayNameFromIdea(nameIdea, creator);
+  const hints = exampleUsernames(usernameFromIdea("name", firstName));
 
   const pick = (file: File | undefined) => {
     if (!file) return;
@@ -125,7 +140,7 @@ export function AccountTemplateView({
           .uploadToSignedUrl(target.path, target.token, picked.file, { contentType: picked.file.type, upsert: true });
         if (upErr) throw new Error("Could not upload the screenshot. Try again.");
       }
-      const r = await saveAccountTemplate(companyId, { ...fields, exampleUploaded: picked !== null });
+      const r = await saveAccountTemplate(companyId, { ...fields, usernames: ideas, name: nameIdea, exampleUploaded: picked !== null });
       if (!r.ok) throw new Error(r.error);
       setSaved(fields);
       setPicked(null);
@@ -160,11 +175,11 @@ export function AccountTemplateView({
         <Card pad={0} className="min-w-0 flex-1 overflow-hidden">
           <Section label="Suggested creator usernames" divider={false}>
             {fields.usernames.map((idea, n) => (
-              <Line key={n} lead="@" gets={usernames[n] ? `@${usernames[n]}` : undefined}>
+              <Line key={n} lead="@" gets={usernames[n] ? `${creator} gets @${usernames[n]}` : undefined}>
                 <input
                   value={idea}
                   onChange={(e) => set({ usernames: fields.usernames.map((u, k) => (k === n ? e.target.value : u)) })}
-                  placeholder={IDEA_HINTS[n]}
+                  placeholder={hints[n]}
                   aria-label={`Suggested creator username ${n + 1}`}
                   maxLength={30}
                   autoCapitalize="none"
@@ -176,11 +191,11 @@ export function AccountTemplateView({
             ))}
           </Section>
           <Section label="Creator profile name">
-            <Line gets={shownName || undefined}>
+            <Line gets={shownName ? `${creator} gets ${shownName}` : undefined}>
               <input
                 value={fields.name}
                 onChange={(e) => set({ name: e.target.value })}
-                placeholder="name | College Recruiting"
+                placeholder={`${firstName} | Your topic`}
                 aria-label="Creator profile name"
                 maxLength={60}
                 className={`${INPUT} py-1.5 sm:py-2`}
