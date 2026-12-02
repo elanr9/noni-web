@@ -4,8 +4,9 @@ import { Check, ImagePlus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { exampleUploadTarget, saveAccountTemplate } from "@/app/admin/accounts/actions";
+import { exampleUploadTarget, saveAccountTemplate, type StepDoneInfo } from "@/app/admin/accounts/actions";
 import { CompanyTabs } from "@/components/admin/CompanyTabs";
+import { StepDone } from "@/components/admin/todo/StepDone";
 import { Card, Pill } from "@/components/kit";
 import {
   ACCOUNT_TEMPLATE_BUCKET,
@@ -74,12 +75,15 @@ export function AccountTemplateView({
   initial,
   exampleUrl,
   website = "",
+  previewStepDone = null,
 }: {
   companyId: string;
   initial: AccountTemplateFields;
   exampleUrl: string | null;
   /** The company's site: the link in bio starts as this until one is saved. */
   website?: string;
+  /** Dev preview only: opens with the step done reward showing. */
+  previewStepDone?: StepDoneInfo | null;
 }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -97,6 +101,7 @@ export function AccountTemplateView({
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [stepDone, setStepDone] = useState<StepDoneInfo | null>(previewStepDone);
 
   useEffect(() => () => {
     if (picked) URL.revokeObjectURL(picked.url);
@@ -146,6 +151,7 @@ export function AccountTemplateView({
       setSaved(fields);
       setPicked(null);
       setDone(true);
+      setStepDone(r.stepDone);
       router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save. Try again.");
@@ -276,6 +282,15 @@ export function AccountTemplateView({
           }}
         />
       </div>
+      {stepDone ? (
+        <StepDone
+          title="Account template done"
+          done={stepDone.done}
+          total={stepDone.total}
+          next={stepDone.next}
+          onClose={() => setStepDone(null)}
+        />
+      ) : null}
       {/* On a phone Save sits under the thumb, always in reach. It sticks to the foot of the page scroll: a fixed bar floats mid screen in iOS Safari after the keyboard closes. */}
       <div className="sticky bottom-0 z-30 -mx-4 -mb-10 mt-auto border-t border-line bg-white px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 md:hidden">
         {error ? <div className="mb-2 text-center text-[13px] font-bold text-danger">{error}</div> : null}

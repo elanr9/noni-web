@@ -8,6 +8,8 @@ import {
   exampleScreenshotPath,
   type AccountTemplateFields,
 } from "@/lib/account-template";
+import { getAdminData } from "@/lib/admin/data";
+import { deriveSetupStatus } from "@/lib/admin/setup";
 import { getSessionProfile, isCompanyAdmin, isPlatformAdmin } from "@/lib/auth";
 import { isStaleCompany, STALE_COMPANY_ERROR } from "@/lib/stale-company";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -44,10 +46,45 @@ export async function exampleUploadTarget(
   return { ok: true, path, token: data.token };
 }
 
+/** What the page shows once this save leaves the setup step done. */
+export type StepDoneInfo = {
+  done: number;
+  total: number;
+  /** The step to go to next; null when setup is finished. */
+  next: { title: string; href: string } | null;
+};
+
+function isReady(t: Record<string, unknown>): boolean {
+  const text = (v: unknown) => typeof v === "string" && v.trim().length > 0;
+  return (
+    Array.isArray(t.username_ideas) &&
+    t.username_ideas.some(text) &&
+    text(t.display_name) &&
+    (text(t.instagram_bio) || text(t.tiktok_bio) || text(t.bio)) &&
+    text(t.example_screenshot_path)
+  );
+}
+
+/* The reward is for the setup step: shown when this save finished it, and on
+   any later save while the company is still setting up, so the admin is
+   walked on to what is next. Once setup is over a save is just a save. */
+async function stepDoneAfterSave(companyId: string, wasReady: boolean): Promise<StepDoneInfo | null> {
+  try {
+    const setup = deriveSetupStatus(await getAdminData(companyId));
+    const step = setup.steps.find((s) => s.key === "accounts");
+    if (!step?.done) return null;
+    if (wasReady && setup.complete) return null;
+    const next = setup.steps.find((s) => !s.done) ?? null;
+    return { done: setup.doneCount, total: setup.steps.length, next: next ? { title: next.title, href: next.href } : null };
+  } catch {
+    return null;
+  }
+}
+
 export async function saveAccountTemplate(
   renderedFor: string,
   input: AccountTemplateFields & { exampleUploaded: boolean },
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<{ ok: true; stepDone: StepDoneInfo | null } | { ok: false; error: string }> {
   const g = await gate(renderedFor);
   if (!g.ok) return g;
   const db = createServiceClient();
@@ -90,5 +127,5 @@ export async function saveAccountTemplate(
     .eq("id", g.companyId);
   if (error) return { ok: false, error: "Could not save. Try again." };
   revalidatePath("/admin/accounts");
-  return { ok: true };
+  return { ok: true, stepDone: await stepDoneAfterSave(g.companyId, isReady(had)) };
 }

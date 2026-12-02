@@ -19,7 +19,7 @@ export function celebrate(title: string): void {
 }
 
 /** Confetti thrown outward from the middle of the card, then falling. */
-function Confetti() {
+export function Confetti() {
   const count = 44;
   return (
     <span aria-hidden className="pointer-events-none absolute left-1/2 top-[42%] h-0 w-0">
