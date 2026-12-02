@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 
 export const COMPANY_TABS = [
   { href: "/admin/brain", label: "Brain" },
-  { href: "/admin/accounts", label: "Accounts" },
+  { href: "/admin/accounts", label: "Account template" },
   { href: "/admin/campaign", label: "Campaign" },
 ] as const;
 
@@ -22,7 +22,7 @@ export function CompanyTabs({ active, right }: { active: CompanyTabHref; right?:
             key={t.href}
             href={t.href}
             aria-current={t.href === active ? "page" : undefined}
-            className={`flex-1 px-[18px] py-2.5 text-center text-[13.5px] font-bold sm:flex-none sm:py-2 transition-colors duration-[160ms] ease-om rounded-pill ${
+            className={`flex-1 whitespace-nowrap px-2 py-2.5 text-center sm:px-[18px] text-[13.5px] font-bold sm:flex-none sm:py-2 transition-colors duration-[160ms] ease-om rounded-pill ${
               t.href === active ? "bg-blue-100 text-blue-700" : "text-slate-500 hover:bg-fill-quiet hover:text-ink"
             }`}
           >

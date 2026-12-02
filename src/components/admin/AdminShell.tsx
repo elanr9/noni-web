@@ -42,7 +42,7 @@ const TAB_PAGES: ReadonlyArray<{ href: string; label: string; icon: LucideIcon; 
   { href: "/admin/brain", label: "Company Brain", icon: Sparkles, find: "sells for hook does logo website what noni knows" },
   {
     href: "/admin/accounts",
-    label: "Creator accounts",
+    label: "Account template",
     icon: AtSign,
     find: "bio username usernames handle name names link in bio profile screenshot example account template tiktok instagram",
   },

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ImagePlus } from "lucide-react";
+import { ArrowRight, Check, ImagePlus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -17,9 +17,10 @@ import {
 import { createClient } from "@/lib/supabase/client";
 
 /* Creator accounts: what every creator copies when they make their TikTok
-   and Instagram for this company, on one card that fits the screen: each line
-   is edited in place and shows how a creator gets it, with the admin's own
-   first name put in. Beside it, the screenshot of a profile that gets it right. */
+   and Instagram for this company, on one card that fits the screen: each part
+   says in full what is asked for ("Suggested creator usernames", never just
+   "Usernames"), is edited in place and shows what a creator ends up with, the
+   admin's own first name put in. Beside it, the screenshot of a profile that gets it right. */
 
 const IDEA_HINTS = [".collegerecruiting", ".d1recruit", "recruitingwithname"];
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -30,38 +31,34 @@ function clean(f: AccountTemplateFields): string {
   return JSON.stringify([f.usernames.map((u) => u.trim()).filter(Boolean), f.name.trim(), f.bio.trim(), f.link.trim()]);
 }
 
-/** One line of the card: what it is on the left, the words to edit beside
-    it. A click anywhere on the line lands in its field. */
-function Row({
-  label,
-  hint,
-  divider = true,
-  top = false,
-  labelClass = "pt-[15px]",
-  children,
-}: {
-  label?: string;
-  /** How a creator gets it, with their own first name put in. */
-  hint?: string;
-  divider?: boolean;
-  top?: boolean;
-  /** Lines the label up with the first line of a field that is not centred. */
-  labelClass?: string;
-  children: ReactNode;
-}) {
+/** One part of the card: what the company is asked for, in full words, over
+    its field or fields. */
+function Section({ label, divider = true, children }: { label: string; divider?: boolean; children: ReactNode }) {
+  return (
+    <div className={`px-5 pb-1.5 pt-3 sm:px-6 sm:pb-2 sm:pt-4 ${divider ? "border-t border-line" : ""}`}>
+      <div className="text-[13px] font-bold text-slate-500">{label}</div>
+      {children}
+    </div>
+  );
+}
+
+/** One field of a section. A click anywhere on the line lands in it. Beside
+    it, what a creator ends up with, the admin's own first name put in. */
+function Line({ lead, gets, top = false, children }: { lead?: ReactNode; gets?: string; top?: boolean; children: ReactNode }) {
   return (
     <label
-      className={`flex cursor-text gap-3 px-5 transition-colors duration-[160ms] ease-om focus-within:bg-blue-50 sm:px-6 ${
-        divider ? "border-t border-line" : ""
-      } ${top ? "items-start" : "items-center"}`}
+      className={`-mx-5 flex cursor-text gap-2 px-5 transition-colors duration-[160ms] ease-om focus-within:bg-blue-50 sm:-mx-6 sm:px-6 ${
+        top ? "items-start" : "items-center"
+      }`}
     >
-      <span className={`w-[84px] shrink-0 text-[13.5px] font-bold text-slate-500 sm:w-[120px] ${top ? labelClass : ""}`}>{label}</span>
-      <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-4">
-        {children}
-        {hint ? (
-          <span className="hidden min-w-0 max-w-[50%] shrink-0 truncate text-[13px] font-bold text-slate-400 sm:block">{hint}</span>
-        ) : null}
-      </span>
+      {lead ? <span className="shrink-0 text-[15px] font-bold text-slate-300">{lead}</span> : null}
+      {children}
+      {gets ? (
+        <span className="hidden min-w-0 max-w-[48%] shrink-0 items-center gap-1.5 text-[13px] font-bold text-slate-400 sm:flex">
+          <ArrowRight size={13} className="shrink-0" />
+          <span className="truncate">{gets}</span>
+        </span>
+      ) : null}
     </label>
   );
 }
@@ -161,83 +158,94 @@ export function AccountTemplateView({
       />
       <div className="mb-4 flex flex-col gap-4 md:mb-0 lg:flex-row lg:items-stretch">
         <Card pad={0} className="min-w-0 flex-1 overflow-hidden">
-          {fields.usernames.map((idea, n) => (
-            <Row key={n} label={n === 0 ? "Usernames" : undefined} divider={false} top={n === 0} labelClass="pt-[14px] sm:pt-[17px]" hint={usernames[n] ? `@${usernames[n]}` : undefined}>
+          <Section label="Suggested creator usernames" divider={false}>
+            {fields.usernames.map((idea, n) => (
+              <Line key={n} lead="@" gets={usernames[n] ? `@${usernames[n]}` : undefined}>
+                <input
+                  value={idea}
+                  onChange={(e) => set({ usernames: fields.usernames.map((u, k) => (k === n ? e.target.value : u)) })}
+                  placeholder={IDEA_HINTS[n]}
+                  aria-label={`Suggested creator username ${n + 1}`}
+                  maxLength={30}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  className={`${INPUT} py-1.5 sm:py-2`}
+                />
+              </Line>
+            ))}
+          </Section>
+          <Section label="Creator profile name">
+            <Line gets={shownName || undefined}>
               <input
-                value={idea}
-                onChange={(e) => set({ usernames: fields.usernames.map((u, k) => (k === n ? e.target.value : u)) })}
-                placeholder={IDEA_HINTS[n]}
-                aria-label={`Username ${n + 1}`}
-                maxLength={30}
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                className={`${INPUT} ${n === 0 ? "pb-2 pt-3 sm:pb-2.5 sm:pt-4" : n === 2 ? "pb-3 pt-2 sm:pb-4 sm:pt-2.5" : "py-2 sm:py-2.5"}`}
+                value={fields.name}
+                onChange={(e) => set({ name: e.target.value })}
+                placeholder="name | College Recruiting"
+                aria-label="Creator profile name"
+                maxLength={60}
+                className={`${INPUT} py-1.5 sm:py-2`}
               />
-            </Row>
-          ))}
-          <Row label="Name" hint={shownName || undefined}>
-            <input
-              value={fields.name}
-              onChange={(e) => set({ name: e.target.value })}
-              placeholder="name | College Recruiting"
-              aria-label="Name"
-              maxLength={60}
-              className={`${INPUT} py-3.5 sm:py-4`}
-            />
-          </Row>
-          <Row label="Bio" top>
-            <textarea
-              value={fields.bio}
-              onChange={(e) => set({ bio: e.target.value })}
-              aria-label="Bio"
-              rows={4}
-              maxLength={BIO_MAX}
-              className={`${INPUT} scrollbar-none block h-[100px] resize-none py-3.5 leading-[1.5] sm:h-auto`}
-            />
-            {fields.bio.length >= BIO_MAX - 20 ? (
-              <span className="shrink-0 self-end pb-3.5 text-[12px] font-bold text-slate-400">{fields.bio.length}/{BIO_MAX}</span>
-            ) : null}
-          </Row>
-          <Row label="Link">
-            <input
-              type="url"
-              value={fields.link}
-              onChange={(e) => set({ link: e.target.value })}
-              aria-label="Link in bio"
-              autoCapitalize="none"
-              spellCheck={false}
-              className={`${INPUT} py-3.5 sm:py-4`}
-            />
-          </Row>
+            </Line>
+          </Section>
+          <Section label="Creator bio">
+            <Line top>
+              <textarea
+                value={fields.bio}
+                onChange={(e) => set({ bio: e.target.value })}
+                aria-label="Creator bio"
+                rows={3}
+                maxLength={BIO_MAX}
+                className={`${INPUT} scrollbar-none block h-[76px] resize-none py-1.5 leading-[1.5] sm:h-[92px] sm:py-2`}
+              />
+              {fields.bio.length >= BIO_MAX - 20 ? (
+                <span className="shrink-0 self-end pb-2 text-[12px] font-bold text-slate-400">{fields.bio.length}/{BIO_MAX}</span>
+              ) : null}
+            </Line>
+          </Section>
+          <Section label="Link in bio">
+            <Line>
+              <input
+                type="url"
+                value={fields.link}
+                onChange={(e) => set({ link: e.target.value })}
+                aria-label="Link in bio"
+                autoCapitalize="none"
+                spellCheck={false}
+                className={`${INPUT} py-1.5 sm:py-2`}
+              />
+            </Line>
+          </Section>
         </Card>
 
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
-          aria-label={image ? "Change example profile" : "Add example profile"}
+          aria-label={image ? "Change example creator profile" : "Add example creator profile"}
           className="relative block h-16 w-full shrink-0 cursor-pointer overflow-hidden border border-line bg-white p-0 shadow-card rounded-ops-md md:h-[220px] lg:h-auto lg:w-[380px]"
         >
           {image ? (
             <span className="flex h-full items-center gap-3 px-3 md:hidden">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={image} alt="" className="h-11 w-11 shrink-0 border border-line object-cover object-top rounded-ops-sm" />
-              <span className="min-w-0 flex-1 text-left text-[14px] font-bold text-ink">Example profile</span>
+              <span className="min-w-0 flex-1 text-left text-[14px] font-bold text-ink">Example creator profile</span>
               <span className="bg-fill-quiet px-3 py-1.5 text-[12.5px] font-bold text-ink rounded-pill">Change</span>
             </span>
           ) : null}
           {image ? (
-            <span className="hidden md:block">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={image} alt="" className="absolute left-0 top-0 w-full" />
-              <span className="absolute bottom-1/2 right-3 translate-y-1/2 border border-line bg-white px-3 py-1.5 text-[12.5px] font-bold text-ink shadow-card rounded-pill md:bottom-3 md:translate-y-0">
-                Change
+            <span className="hidden h-full flex-col md:flex">
+              <span className="flex shrink-0 items-center border-b border-line px-5 py-3">
+                <span className="flex-1 text-left text-[13px] font-bold text-slate-500">Example creator profile</span>
+                <span className="bg-fill-quiet px-3 py-1.5 text-[12.5px] font-bold text-ink rounded-pill">Change</span>
+              </span>
+              <span className="relative block min-h-0 flex-1 overflow-hidden">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={image} alt="" className="absolute left-0 top-0 w-full" />
               </span>
             </span>
           ) : (
             <span className="flex h-full items-center justify-center gap-2.5 text-[14px] font-bold text-ink md:flex-col">
               <ImagePlus size={22} className="text-slate-400" />
-              Add example profile
+              Add example creator profile
             </span>
           )}
         </button>
