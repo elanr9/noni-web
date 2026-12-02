@@ -18,6 +18,8 @@ export interface AccountTemplateFields {
   name: string;
   bio: string;
   link: string;
+  /** What creators' feeds should be about, typed by a person ("college recruitment"). The app says Search {niche} topics. */
+  niche: string;
 }
 
 export function readAccountTemplate(settings: unknown): AccountTemplateFields & { examplePath: string | null } {
@@ -33,6 +35,7 @@ export function readAccountTemplate(settings: unknown): AccountTemplateFields & 
     name: str(t.display_name),
     bio: str(t.instagram_bio) || str(t.tiktok_bio) || str(t.bio),
     link: str(t.instagram_link),
+    niche: str(t.niche),
     examplePath: str(t.example_screenshot_path) || null,
   };
 }

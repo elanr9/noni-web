@@ -21,6 +21,7 @@ export default async function AccountsPreview({
           name: "name | College Recruiting",
           bio: "Helping you get recruited to play college soccer\nFree recruiting tips every day",
           link: "https://inkbound.ai",
+          niche: "college recruitment",
         }}
       />
     </AdminShell>

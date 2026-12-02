@@ -108,7 +108,7 @@ export async function saveAccountTemplate(
     .update({
       settings: {
         ...settings,
-        // The niche, search phrases and anything else the app keeps here stay as they are.
+        // Search phrases and anything else the app keeps here stay as they are.
         account_template: {
           ...had,
           // One bio for both apps.
@@ -120,6 +120,7 @@ export async function saveAccountTemplate(
             .filter(Boolean)
             .slice(0, 3),
           display_name: input.name.trim().slice(0, 60),
+          niche: input.niche.trim().slice(0, 40),
           ...(input.exampleUploaded ? { example_screenshot_path: exampleScreenshotPath(g.companyId) } : {}),
         },
       },

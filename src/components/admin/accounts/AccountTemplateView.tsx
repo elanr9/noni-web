@@ -36,7 +36,7 @@ const INPUT =
   "min-w-0 flex-1 border-none bg-transparent px-0 text-[16px] font-semibold text-ink outline-none placeholder:text-slate-300 sm:text-[15px]";
 
 function clean(f: AccountTemplateFields): string {
-  return JSON.stringify([f.usernames.map((u) => u.trim()).filter(Boolean), f.name.trim(), f.bio.trim(), f.link.trim()]);
+  return JSON.stringify([f.usernames.map((u) => u.trim()).filter(Boolean), f.name.trim(), f.bio.trim(), f.link.trim(), f.niche.trim()]);
 }
 
 /** One part of the card: what the company is asked for, in full words, over
@@ -222,6 +222,18 @@ export function AccountTemplateView({
               {fields.bio.length >= BIO_MAX - 20 ? (
                 <span className="shrink-0 self-end pb-2 text-[12px] font-bold text-slate-400">{fields.bio.length}/{BIO_MAX}</span>
               ) : null}
+            </Line>
+          </Section>
+          <Section label="Niche">
+            <Line gets={fields.niche.trim() ? `Search ${fields.niche.trim()} topics` : undefined}>
+              <input
+                value={fields.niche}
+                onChange={(e) => set({ niche: e.target.value })}
+                placeholder="college recruitment"
+                aria-label="Niche"
+                maxLength={40}
+                className={`${INPUT} py-1.5 sm:py-2`}
+              />
             </Line>
           </Section>
           <Section label="Link in bio">
