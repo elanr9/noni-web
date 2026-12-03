@@ -50,7 +50,7 @@ import {
 } from "@/lib/scout";
 
 /* Scout: creators Noni found for this company. One screen, no scroll:
-   a run's progress on top, then the board paged eight at a time, sorted
+   a run's progress on top, then the board paged (eight on a laptop), sorted
    and filtered by what a company picks on: size, how often they post,
    engagement, who they are.
    Message copies Noni's drafted DM (with the creator's own join link) and
@@ -58,20 +58,18 @@ import {
 
 const TABS = [
   { key: "match", label: "Matches", has: ["match"] },
-  { key: "contacted", label: "Contacted", has: ["contacted", "replied"] },
   { key: "applied", label: "Applied", has: ["applied"] },
-  { key: "joined", label: "Joined", has: ["joined"] },
   { key: "skipped", label: "Skipped", has: ["skipped", "passed"] },
 ] as const satisfies ReadonlyArray<{ key: string; label: string; has: readonly ScoutStatus[] }>;
 type TabKey = (typeof TABS)[number]["key"];
 
 /* The board never scrolls and never clips: it measures the room it has and
-   shows as many columns and full rows of cards as fit, whatever the window
-   or the sidebar is doing. A phone gets one column and scrolls. */
-const CARD_W = 236;
+   lays out whole cards. A laptop gets 4 across and 2 down, eight a page; a
+   narrow window or a phone gets fewer across, as many rows as fit. */
+const CARD_MIN = 164;
 const GAP = 12;
-/* What a card needs under its videos (handle, numbers, three lines, button). */
-const CARD_TEXT = 184;
+/* What a card needs under its videos (handle, numbers, button). */
+const CARD_TEXT = 112;
 const VIDEO_SHAPE = 9 / 16;
 
 /* rowMax: the tallest a card gets, so its three videos keep a video's shape
@@ -83,26 +81,23 @@ function useBoard(node: HTMLDivElement | null): Board {
   useEffect(() => {
     if (!node) return;
     const measure = () => {
-      const cols = Math.max(1, Math.min(6, Math.floor((node.clientWidth + GAP) / (CARD_W + GAP))));
-      let rows: number | null = null;
-      let rowMax: number | null = null;
-      if (window.innerWidth >= 1024) {
-        /* 1 to 4 rows of cards: keep the count whose videos are closest to
-           a video's own shape, more cards winning a near tie. */
-        const coverW = ((node.clientWidth - (cols - 1) * GAP) / cols - 12 - 8) / 3;
-        let best = Infinity;
-        for (let r = 1; r <= 4; r++) {
-          const h = (node.clientHeight - (r - 1) * GAP) / r - CARD_TEXT;
-          if (r > 1 && h < 80) break;
-          const off = h > 0 ? Math.abs(Math.log(coverW / h / VIDEO_SHAPE)) - r * 0.05 : 99;
-          if (off < best) {
-            best = off;
-            rows = r;
-          }
+      const cols = Math.max(1, Math.min(4, Math.floor((node.clientWidth + GAP) / (CARD_MIN + GAP))));
+      /* Rows: the count whose videos sit closest to a video's own shape,
+         more cards winning a near tie. Four across stops at two rows. */
+      const coverW = ((node.clientWidth - (cols - 1) * GAP) / cols - 12 - 8) / 3;
+      let rows = 1;
+      let best = Infinity;
+      for (let r = 1; r <= (cols === 4 ? 2 : 3); r++) {
+        const h = (node.clientHeight - (r - 1) * GAP) / r - CARD_TEXT;
+        if (r > 1 && h < 70) break;
+        const off = h > 0 ? Math.abs(Math.log(coverW / h / VIDEO_SHAPE)) - r * 0.05 : 99;
+        if (off < best) {
+          best = off;
+          rows = r;
         }
-        rowMax = Math.round(CARD_TEXT + coverW / 0.5);
       }
-      const perPage = rows === null ? (cols > 2 ? cols * 3 : 8) : cols * rows;
+      const rowMax = Math.round(CARD_TEXT + coverW / 0.4);
+      const perPage = cols * rows;
       setBoard((b) =>
         b.cols === cols && b.rows === rows && b.perPage === perPage && b.rowMax === rowMax ? b : { cols, rows, perPage, rowMax },
       );
@@ -265,7 +260,6 @@ function CreatorCard({
   const [burst, setBurst] = useState(false);
   const covers = c.videos.slice(0, 3);
   const rank = rankOf(c);
-  const why = c.why ?? (c.source === "link" ? "Applied with your join link" : "");
 
   const message = () => {
     const text = messageFor(c, link);
@@ -281,8 +275,8 @@ function CreatorCard({
   };
 
   return (
-    <Card pad={0} lift onClick={onOpen} className="relative flex h-full min-h-0 cursor-pointer flex-col overflow-hidden">
-      <div className="relative grid h-[170px] min-h-0 grid-cols-3 gap-1 p-1.5 pb-0 lg:h-auto lg:flex-1">
+    <Card pad={0} lift onClick={onOpen} className="relative flex h-full min-h-0 cursor-pointer flex-col overflow-hidden [container-type:inline-size]">
+      <div className="relative grid min-h-0 flex-1 grid-cols-3 gap-1 p-1.5 pb-0">
         {covers.length ? (
           covers.map((v) => <Cover key={v.url} url={v.url} cover={v.cover} views={v.views} className="h-full" />)
         ) : (
@@ -292,22 +286,26 @@ function CreatorCard({
         )}
       </div>
 
-      <div className="flex shrink-0 flex-col gap-1.5 px-3.5 pb-3 pt-2.5">
-        {/* The whole handle, always: a long one is set smaller. */}
+      <div className="flex shrink-0 flex-col gap-1 px-3 pb-3 pt-2">
+        {/* The whole handle on one line: a long one is set smaller to fit
+            the card's own width (less the mark, the score and the padding). */}
         <span
-          className={`flex items-center gap-1.5 font-bold leading-[20px] text-ink ${
-            c.handle.length > 22 ? "text-[11.5px]" : c.handle.length > 19 ? "text-[12.5px]" : "text-[14px]"
-          }`}
+          className="flex items-center gap-1.5 font-bold leading-[20px] text-ink"
+          style={{ fontSize: `clamp(10px, calc((100cqw - 74px) / ${(c.handle.length + 1) * 0.64}), 14px)` }}
         >
           <PlatformMark platform={c.platform} />
           <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">@{c.handle}</span>
           {rank !== null ? <span className={`shrink-0 text-[13px] tabular-nums ${SCORE_INK[scoreTone(rank)]}`}>{rank}</span> : null}
         </span>
 
-        {c.source !== "link" ? <StatLine c={c} lit={lit} accent={accent} /> : null}
-
-        {/* Three whole lines, no cut off words. */}
-        <p className={`m-0 mb-1 h-[51px] overflow-hidden font-medium leading-[17px] text-slate-600 ${why.length > 92 ? "text-[11.5px]" : "text-[12.5px]"}`}>{why}</p>
+        {/* Why they fit is on the opened card, not here. */}
+        <div className="mb-1.5 h-[18px]">
+          {c.source !== "link" ? (
+            <StatLine c={c} lit={lit} accent={accent} />
+          ) : (
+            <span className="text-[12px] font-medium leading-[18px] text-slate-400">Join link</span>
+          )}
+        </div>
 
         <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
           {c.status === "match" ? (
@@ -1066,13 +1064,9 @@ export function ScoutView({
     return m;
   }, [kept]);
 
-  /* Contacted and Joined read newest first until a sort is picked. */
   const list = useMemo(() => {
     const t = TABS.find((x) => x.key === tab)!;
     const rows = kept.filter((c) => (t.has as readonly ScoutStatus[]).includes(c.status));
-    if (sort === "Best" && (tab === "contacted" || tab === "joined")) {
-      return rows.sort((a, b) => Date.parse(b.contacted_at ?? b.created_at) - Date.parse(a.contacted_at ?? a.created_at));
-    }
     return sortScout(rows, sort);
   }, [kept, tab, sort]);
 
@@ -1155,48 +1149,12 @@ export function ScoutView({
     setQuery("");
   };
 
-  const head = (
-    <PageHead
-      title="Scout"
-      right={
-        <div className="flex w-full items-center gap-2 md:w-auto">
-          <Pill variant="quiet" size="sm" icon={linkCopied ? Check : Link2} onClick={copyJoin}>
-            {linkCopied ? "Copied" : "Join link"}
-          </Pill>
-          {data.run ? (
-            <form
-              className="flex min-w-0 flex-1 items-center gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (typed) void findMore();
-              }}
-            >
-              <label className="flex h-[38px] min-w-0 flex-1 items-center md:w-[260px] md:flex-none gap-2 rounded-pill border border-line bg-white px-3.5 shadow-card focus-within:border-blue-500">
-                <Search size={15} className="shrink-0 text-slate-400" />
-                <input
-                  value={query}
-                  onChange={(e) => {
-                    setQuery(e.target.value);
-                    setPage(0);
-                  }}
-                  placeholder="Search"
-                  className="min-w-0 flex-1 border-none bg-transparent text-[14px] font-semibold text-ink outline-none placeholder:text-slate-400"
-                />
-              </label>
-              {!showRail ? (
-                <>
-                  <Pill size="sm" icon={asks && data.request ? Check : Plus} disabled={!canOpenNew} onClick={() => setSearching(true)} style={{ backgroundColor: accent, boxShadow: "none" }}>
-                    <span className="whitespace-nowrap max-md:hidden">{newLabel}</span>
-                    <span className="md:hidden">{asks ? (data.request ? "Requested" : "Request") : "New"}</span>
-                  </Pill>
-                </>
-              ) : null}
-            </form>
-          ) : null}
-        </div>
-      }
-    />
+  const joinPill = (
+    <Pill variant="quiet" size="sm" icon={linkCopied ? Check : Link2} onClick={copyJoin}>
+      {linkCopied ? "Copied" : "Join link"}
+    </Pill>
   );
+  const head = <PageHead title="Scout" right={joinPill} />;
 
   /* Never searched: the search is the page. */
   if (!data.run && data.creators.length === 0) {
@@ -1214,26 +1172,12 @@ export function ScoutView({
   }
 
   return (
-    <div className="page-fit flex flex-col">
-      {head}
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-      {showRail ? (
-      <SearchRail
-        searches={data.searches}
-        selected={selSearch?.id ?? null}
-        onSelect={pick}
-        onNew={() => setSearching(true)}
-        newLabel={newLabel}
-        canSearch={canOpenNew}
-        matches={matchCounts}
-        accent={accent}
-      />
-      ) : null}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {selRunning && selRun ? <RunStrip run={selRun} accent={accent} /> : null}
-
+    <div className="page-fit scout-fit flex flex-col">
+      {/* One line on a laptop: title, tabs, search, sort, filters, pages,
+          join link, new search. A phone wraps it into three. */}
       <div className="mb-3 flex shrink-0 flex-wrap items-center gap-2">
-        <div className="-mx-1 flex w-full min-w-0 gap-2 overflow-x-auto px-1 [scrollbar-width:none] lg:w-auto lg:flex-1">
+        <h1 className="m-0 mr-1 text-[26px] font-bold tracking-[-0.5px] text-ink max-lg:order-1 max-lg:flex-1">Scout</h1>
+        <div className="flex gap-1.5 max-lg:order-4">
           {TABS.filter((t) => t.key !== "applied" || counts.applied > 0).map((t) => (
             <button
               key={t.key}
@@ -1242,7 +1186,7 @@ export function ScoutView({
                 setTab(t.key);
                 setPage(0);
               }}
-              className={`shrink-0 cursor-pointer whitespace-nowrap rounded-full border px-4 py-1.5 text-[13.5px] font-bold transition-colors ${
+              className={`shrink-0 cursor-pointer whitespace-nowrap rounded-full border px-3 py-1.5 text-[13px] font-bold transition-colors ${
                 tab === t.key ? "border-ink bg-ink text-white" : "border-line bg-white text-slate-500 hover:text-ink"
               }`}
             >
@@ -1251,7 +1195,21 @@ export function ScoutView({
             </button>
           ))}
         </div>
-        <div className="flex w-full items-center gap-2 lg:w-auto">
+        <label className="flex h-[36px] min-w-[110px] flex-1 items-center gap-2 rounded-pill border border-line bg-white px-3.5 shadow-card focus-within:border-blue-500 max-lg:order-6">
+          <Search size={15} className="shrink-0 text-slate-400" />
+          <input
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPage(0);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && typed) void findMore();
+            }}
+            placeholder="Search"
+            className="w-0 min-w-0 flex-1 border-none bg-transparent text-[14px] font-semibold text-ink outline-none placeholder:text-slate-400"
+          />
+        </label>
           {error ? <span className="text-[13px] font-semibold text-danger">{error}</span> : null}
           {outcome && !error ? (
             <span
@@ -1278,6 +1236,7 @@ export function ScoutView({
               </button>
             </span>
           ) : null}
+          <span className="max-lg:order-5">
           <SortDropdown
             options={SCOUT_SORTS}
             value={sort}
@@ -1288,10 +1247,11 @@ export function ScoutView({
               setPage(0);
             }}
           />
+          </span>
           <button
             type="button"
             onClick={() => setFiltering(true)}
-            className={`inline-flex cursor-pointer items-center gap-[7px] whitespace-nowrap rounded-pill border border-line px-3.5 py-2 text-[13px] font-bold shadow-card transition-transform active:scale-95 ${
+            className={`max-lg:order-7 inline-flex cursor-pointer items-center gap-[7px] whitespace-nowrap rounded-pill border border-line px-3.5 py-2 text-[13px] font-bold shadow-card transition-transform active:scale-95 ${
               nFilters ? "text-white" : "bg-white text-ink"
             }`}
             style={nFilters ? { backgroundColor: accent, borderColor: accent } : undefined}
@@ -1300,7 +1260,7 @@ export function ScoutView({
             Filters{nFilters ? ` ${nFilters}` : ""}
           </button>
           {pages > 1 ? (
-            <span className="ml-auto flex items-center gap-1.5 text-[13px] font-bold text-slate-500 lg:ml-1">
+            <span className="flex items-center gap-1 text-[13px] font-bold text-slate-500 max-lg:order-8">
               <button
                 type="button"
                 aria-label="Previous"
@@ -1324,13 +1284,35 @@ export function ScoutView({
               </button>
             </span>
           ) : null}
-        </div>
+        <span className="max-lg:order-2">{joinPill}</span>
+        {!showRail ? (
+          <span className="max-lg:order-3" title={newLabel}>
+            <Pill size="sm" icon={asks && data.request ? Check : Plus} disabled={!canOpenNew} onClick={() => setSearching(true)} style={{ backgroundColor: accent, boxShadow: "none" }}>
+              <span className="whitespace-nowrap">{asks ? (data.request ? "Requested" : "Request") : newLabel}</span>
+            </Pill>
+          </span>
+        ) : null}
       </div>
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+      {showRail ? (
+      <SearchRail
+        searches={data.searches}
+        selected={selSearch?.id ?? null}
+        onSelect={pick}
+        onNew={() => setSearching(true)}
+        newLabel={newLabel}
+        canSearch={canOpenNew}
+        matches={matchCounts}
+        accent={accent}
+      />
+      ) : null}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      {selRunning && selRun ? <RunStrip run={selRun} accent={accent} /> : null}
 
       <div ref={setBoardNode} className="min-h-0 flex-1">
         {shown.length ? (
           <div
-            className={`grid content-start gap-3 lg:h-full ${cols ? "" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"}`}
+            className={`grid h-full content-start gap-3 ${cols ? "" : "grid-cols-2 lg:grid-cols-4"}`}
             style={{
               ...(cols ? { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` } : null),
               ...(rows ? { gridTemplateRows: `repeat(${rows}, minmax(0, ${rowMax ?? 9999}px))` } : null),

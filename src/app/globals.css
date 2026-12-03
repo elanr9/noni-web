@@ -65,6 +65,19 @@ body {
   }
 }
 
+/* Scout fits below a laptop too: the phone's page padding is 20 + 40. */
+@media (max-width: 1023px) {
+  .scout-fit {
+    height: calc(100cqh - 102px);
+    min-height: 420px;
+  }
+}
+@media (max-width: 767px) {
+  .scout-fit {
+    height: calc(100cqh - 60px);
+  }
+}
+
 /* A list page fits at every width and runs closer to the bottom edge:
    24px under the card. */
 .page-fit-tall {
