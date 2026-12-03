@@ -190,7 +190,7 @@ export function AccountApprovalView({
     {
       key: "ig_clip",
       label: "Instagram feed",
-      meta: "Home, explore, reels",
+      meta: "Explore tab",
       kind: "clip",
       platform: "instagram",
     },
