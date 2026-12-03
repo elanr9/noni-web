@@ -12,6 +12,8 @@ export type OpsScoutRow = {
   contacted: number;
   joined: number;
   lastRun: { status: string; at: string } | null;
+  /** The company asked for a new search and is waiting on it. */
+  requested: boolean;
 };
 
 const RUNNING = new Set(["planning", "searching", "enriching", "vetting"]);
@@ -28,7 +30,7 @@ const col = "w-[88px] shrink-0 text-right";
    something for come first. */
 export function OpsScoutList({ rows }: { rows: OpsScoutRow[] }) {
   const found = (r: OpsScoutRow) => r.matches + r.contacted + r.joined;
-  const shown = [...rows].sort((a, b) => Number(found(b) > 0) - Number(found(a) > 0));
+  const shown = [...rows].sort((a, b) => Number(b.requested) - Number(a.requested) || Number(found(b) > 0) - Number(found(a) > 0));
   return (
     <ListPage>
       <PageHead title="Scout" />
@@ -55,6 +57,7 @@ export function OpsScoutList({ rows }: { rows: OpsScoutRow[] }) {
             <span className="flex min-w-0 flex-1 items-center gap-2.5">
               <span className="truncate text-[14.5px] font-bold text-ink">{r.name}</span>
               {r.lastRun && RUNNING.has(r.lastRun.status) ? <Chip tone="amber">Searching</Chip> : null}
+              {r.requested ? <Chip tone="blue">Search requested</Chip> : null}
             </span>
             {COLS.map(([label, key]) => (
               <span

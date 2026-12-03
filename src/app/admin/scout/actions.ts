@@ -36,6 +36,19 @@ export async function startScout(input: {
 }): Promise<{ ok: true; data: ScoutData } | { ok: false; error: string }> {
   const g = await gate(input.companyId);
   if (!g.ok) return g;
+  /* A company starts only its first search itself; after that it asks
+     (requestScout) and Noni runs the search from ops. */
+  const db = createServiceClient();
+  const { profile } = await getSessionProfile();
+  const asOps = Boolean(input.companyId) && isPlatformAdmin(profile);
+  if (!asOps) {
+    const { count } = await db
+      .from("scout_runs")
+      .select("id", { count: "exact", head: true })
+      .eq("company_id", g.companyId)
+      .neq("status", "failed");
+    if ((count ?? 0) > 0) return { ok: false, error: "Request a new search." };
+  }
   const r = await callEdgeFunction<{ run: unknown }>("scout", {
     action: "start",
     company_id: g.companyId,
@@ -49,6 +62,26 @@ export async function startScout(input: {
     search_id: input.searchId,
   });
   if (r.error !== null) return { ok: false, error: r.error };
+  /* The search the company asked for is now running. */
+  if (asOps && !input.searchId) {
+    await db.from("scout_requests").update({ handled_at: new Date().toISOString() }).eq("company_id", g.companyId).is("handled_at", null);
+  }
+  const data = await loadScout(g.companyId);
+  return data ? { ok: true, data } : { ok: false, error: "Company not found." };
+}
+
+/* A company asks for a new search: one open request at a time, emailed to
+   the founders, run by Noni from /ops/scout. */
+export async function requestScout(input: { brief: string }): Promise<{ ok: true; data: ScoutData } | { ok: false; error: string }> {
+  const g = await gate();
+  if (!g.ok) return g;
+  const brief = input.brief.trim().slice(0, 600);
+  if (brief.length < 3) return { ok: false, error: "Say who to look for." };
+  const { userId } = await getSessionProfile();
+  const db = createServiceClient();
+  const { error } = await db.from("scout_requests").insert({ company_id: g.companyId, requested_by: userId, brief });
+  /* 23505: a request is already open, which is all the company needs. */
+  if (error && error.code !== "23505") return { ok: false, error: "Could not send. Try again in a moment." };
   const data = await loadScout(g.companyId);
   return data ? { ok: true, data } : { ok: false, error: "Company not found." };
 }

@@ -116,6 +116,8 @@ export type ScoutData = {
   searches: ScoutSearch[];
   /** Searches left this calendar month. */
   left: number;
+  /** The company's open request for a new search, which Noni runs from ops. */
+  request: { id: string; brief: string; created_at: string } | null;
   creators: ScoutCreator[];
 };
 
@@ -205,7 +207,7 @@ export function searchesLeft(runs: ScoutRun[], now = new Date()): number {
 
 export async function loadScout(companyId: string): Promise<ScoutData | null> {
   const db = createServiceClient();
-  const [{ data: company }, { data: slug }, { data: runRows }] = await Promise.all([
+  const [{ data: company }, { data: slug }, { data: runRows }, { data: requestRow }] = await Promise.all([
     db.from("companies").select("id, name, settings").eq("id", companyId).maybeSingle(),
     db.rpc("scout_join_slug", { p_company_id: companyId }),
     db
@@ -214,6 +216,7 @@ export async function loadScout(companyId: string): Promise<ScoutData | null> {
       .eq("company_id", companyId)
       .order("created_at", { ascending: false })
       .limit(200),
+    db.from("scout_requests").select("id, brief, created_at").eq("company_id", companyId).is("handled_at", null).maybeSingle(),
   ]);
   if (!company) return null;
   const runs = (runRows ?? []) as ScoutRun[];
@@ -229,6 +232,7 @@ export async function loadScout(companyId: string): Promise<ScoutData | null> {
     run: runs[0] ?? null,
     searches,
     left: searchesLeft(runs),
+    request: (requestRow as ScoutData["request"]) ?? null,
     creators,
   };
 }

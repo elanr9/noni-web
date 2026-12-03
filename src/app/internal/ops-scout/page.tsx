@@ -13,6 +13,7 @@ const ROWS: OpsScoutRow[] = NAMES.map((name, i) => ({
   contacted: i % 4 === 1 ? 6 : 0,
   joined: i === 5 ? 2 : 0,
   lastRun: i === 9 ? { status: "searching", at: "2026-11-30T00:00:00Z" } : null,
+  requested: i === 3,
 }));
 
 export default function OpsScoutPreview() {

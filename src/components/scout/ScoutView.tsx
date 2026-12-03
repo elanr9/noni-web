@@ -11,6 +11,7 @@ import {
   Plus,
   RotateCw,
   Search,
+  Send,
   SlidersHorizontal,
   Undo2,
   X,
@@ -18,7 +19,7 @@ import {
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-import { refreshScout, startScout, updateScoutCreator, writeScoutMessage } from "@/app/admin/scout/actions";
+import { refreshScout, requestScout, startScout, updateScoutCreator, writeScoutMessage } from "@/app/admin/scout/actions";
 import { Burst } from "@/components/admin/brain/BrainConfirm";
 import { Card, Chip, Modal, PageHead, Pill, SortDropdown } from "@/components/kit";
 import {
@@ -68,20 +69,51 @@ type TabKey = (typeof TABS)[number]["key"];
    shows as many columns and full rows of cards as fit, whatever the window
    or the sidebar is doing. A phone gets one column and scrolls. */
 const CARD_W = 236;
-const CARD_MIN = 228;
 const GAP = 12;
+/* What a card needs under its videos (handle, numbers, three lines, button). */
+const CARD_TEXT = 184;
+const VIDEO_SHAPE = 9 / 16;
 
-type Board = { cols: number | null; rows: number | null; perPage: number };
+/* coverRows: a tall card shows six videos in two rows instead of stretching
+   three into slivers. coverMax caps a lone row's height at a video's shape. */
+type Board = { cols: number | null; rows: number | null; perPage: number; coverRows: 1 | 2; coverMax: number | null };
 
 function useBoard(node: HTMLDivElement | null): Board {
-  const [board, setBoard] = useState<Board>({ cols: null, rows: null, perPage: 8 });
+  const [board, setBoard] = useState<Board>({ cols: null, rows: null, perPage: 8, coverRows: 1, coverMax: null });
   useEffect(() => {
     if (!node) return;
     const measure = () => {
       const cols = Math.max(1, Math.min(6, Math.floor((node.clientWidth + GAP) / (CARD_W + GAP))));
-      const rows = window.innerWidth < 1024 ? null : Math.max(1, Math.min(4, Math.floor((node.clientHeight + GAP) / (CARD_MIN + GAP))));
+      let rows: number | null = null;
+      let coverRows: 1 | 2 = 1;
+      let coverMax: number | null = null;
+      if (window.innerWidth >= 1024) {
+        /* Every way to fill the room (1 to 4 rows of cards, one or two rows
+           of videos in a card): keep the one whose videos are closest to a
+           video's own shape, more cards winning a near tie. */
+        const coverW = ((node.clientWidth - (cols - 1) * GAP) / cols - 12 - 8) / 3;
+        let best = Infinity;
+        for (let r = 1; r <= 4; r++) {
+          const room = (node.clientHeight - (r - 1) * GAP) / r - CARD_TEXT;
+          if (r > 1 && room < 80) break;
+          for (const n of [1, 2] as const) {
+            const h = (room - (n - 1) * 4) / n;
+            const off = h > 0 ? Math.abs(Math.log(coverW / h / VIDEO_SHAPE)) - r * 0.05 : 99;
+            if (off < best) {
+              best = off;
+              rows = r;
+              coverRows = n;
+            }
+          }
+        }
+        coverMax = Math.round(coverW / 0.46);
+      }
       const perPage = rows === null ? (cols > 2 ? cols * 3 : 8) : cols * rows;
-      setBoard((b) => (b.cols === cols && b.rows === rows && b.perPage === perPage ? b : { cols, rows, perPage }));
+      setBoard((b) =>
+        b.cols === cols && b.rows === rows && b.perPage === perPage && b.coverRows === coverRows && b.coverMax === coverMax
+          ? b
+          : { cols, rows, perPage, coverRows, coverMax },
+      );
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -228,6 +260,8 @@ function CreatorCard({
   accent,
   link,
   lit,
+  coverRows,
+  coverMax,
   onOpen,
   onMove,
 }: {
@@ -235,11 +269,15 @@ function CreatorCard({
   accent: string;
   link: string;
   lit: "followers" | "posts" | "engagement" | null;
+  coverRows: 1 | 2;
+  coverMax: number | null;
   onOpen: () => void;
   onMove: (status: ScoutStatus) => void;
 }) {
   const [burst, setBurst] = useState(false);
-  const covers = c.videos.slice(0, 3);
+  /* Two rows only when there are videos for the second one. */
+  const two = coverRows === 2 && c.videos.length > 3;
+  const covers = c.videos.slice(0, two ? 6 : 3);
   const rank = rankOf(c);
   const why = c.why ?? (c.source === "link" ? "Applied with your join link" : "");
 
@@ -258,7 +296,10 @@ function CreatorCard({
 
   return (
     <Card pad={0} lift onClick={onOpen} className="relative flex h-full min-h-0 cursor-pointer flex-col overflow-hidden">
-      <div className="relative grid h-[170px] min-h-0 grid-cols-3 gap-1 p-1.5 pb-0 lg:h-auto lg:flex-1">
+      <div
+        className={`relative grid h-[170px] min-h-0 grid-cols-3 grid-rows-1 gap-1 p-1.5 pb-0 lg:h-auto lg:flex-1 lg:content-center ${two ? "lg:grid-rows-2" : ""}`}
+        style={!two && coverMax ? { gridTemplateRows: `minmax(0, ${coverMax}px)` } : undefined}
+      >
         {covers.length ? (
           covers.map((v) => <Cover key={v.url} url={v.url} cover={v.cover} views={v.views} className="h-full" />)
         ) : (
@@ -785,18 +826,48 @@ function day(iso: string): string {
   return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
 }
 
-function leftText(left: number): string {
-  return `${left} ${left === 1 ? "search" : "searches"} left this month`;
+/* A company asks for its next search; Noni runs it. One box, one button. */
+function RequestForm({ accent, onSent }: { accent: string; onSent: (d: ScoutData) => void }) {
+  const [brief, setBrief] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const go = async () => {
+    setBusy(true);
+    setError(null);
+    const r = await requestScout({ brief });
+    setBusy(false);
+    if (!r.ok) setError(r.error);
+    else onSent(r.data);
+  };
+  return (
+    <div className="flex flex-col gap-4">
+      <label className="flex flex-col gap-[7px]">
+        <span className="text-[12px] font-semibold text-slate-400">Who should post for you?</span>
+        <textarea
+          autoFocus
+          value={brief}
+          onChange={(e) => setBrief(e.target.value)}
+          rows={3}
+          placeholder="College athletes who film their training"
+          className="box-border w-full resize-none rounded-ops-sm border border-line bg-white px-3.5 py-3 text-[15px] font-semibold text-ink outline-none focus:border-blue-500"
+        />
+      </label>
+      {error ? <p className="m-0 text-[13px] font-semibold text-danger">{error}</p> : null}
+      <Pill icon={Send} loading={busy} disabled={brief.trim().length < 3} onClick={go} style={{ backgroundColor: accent, boxShadow: "none" }}>
+        Send request
+      </Pill>
+    </div>
+  );
 }
 
-/* Every search the company ran, kept like saved chats: New search on top,
-   newest first, one tap opens its people. A row across the top on a phone. */
+/* Every search the company ran, kept like saved chats: the next search on
+   top, newest first, one tap opens its people. A row across the top on a phone. */
 function SearchRail({
   searches,
   selected,
   onSelect,
   onNew,
-  left,
+  newLabel,
   canSearch,
   matches,
   accent,
@@ -805,7 +876,7 @@ function SearchRail({
   selected: string | null;
   onSelect: (id: string) => void;
   onNew: () => void;
-  left: number;
+  newLabel: string;
   canSearch: boolean;
   matches: Map<string, number>;
   accent: string;
@@ -820,11 +891,8 @@ function SearchRail({
         style={{ backgroundColor: accent }}
       >
         <Plus size={16} strokeWidth={2.6} />
-        <span className="whitespace-nowrap">New search</span>
+        <span className="whitespace-nowrap">{newLabel}</span>
       </button>
-      <span className="shrink-0 self-center whitespace-nowrap px-1 text-[12px] font-semibold text-slate-400 lg:mb-2 lg:self-start lg:px-2">
-        {leftText(left)}
-      </span>
       <div className="flex gap-1.5 lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-0.5 lg:overflow-y-auto">
         {searches.map((s) => {
           const on = s.id === selected;
@@ -885,7 +953,7 @@ export function ScoutView({
   const [data, setData] = useState(initial);
   const [tab, setTab] = useState<TabKey>("match");
   const [boardNode, setBoardNode] = useState<HTMLDivElement | null>(null);
-  const { perPage: PER_PAGE, rows, cols } = useBoard(boardNode);
+  const { perPage: PER_PAGE, rows, cols, coverRows, coverMax } = useBoard(boardNode);
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState<string | null>(initialOpen);
   const [searching, setSearching] = useState(false);
@@ -906,7 +974,13 @@ export function ScoutView({
      as one. A company gets three a month, and its saved searches list shows
      once it has run a second. */
   const ops = Boolean(companyId);
-  const canSearch = !running && (ops || data.left > 0);
+  /* A company starts its first search itself. After that it asks for the
+     next one (one open request at a time) and Noni runs it from ops. */
+  const fresh = data.creators.length === 0 && data.searches.every((s) => s.last.status === "failed");
+  const canSearch = !running && (ops || fresh);
+  const asks = !ops && !fresh;
+  const canOpenNew = asks ? !running && !data.request : canSearch;
+  const newLabel = asks ? (data.request ? "Search requested" : "Request new search") : ops && data.request ? "Run requested search" : "New search";
   const showRail = !ops && data.searches.length > 1;
 
   /* The saved search on screen, newest until another is picked. */
@@ -1128,10 +1202,9 @@ export function ScoutView({
               </label>
               {!showRail ? (
                 <>
-                  {ops ? null : <span className="whitespace-nowrap text-[12.5px] font-semibold text-slate-400 max-md:hidden">{leftText(data.left)}</span>}
-                  <Pill size="sm" icon={Plus} disabled={!canSearch} onClick={() => setSearching(true)} style={{ backgroundColor: accent, boxShadow: "none" }}>
-                    <span className="max-md:hidden">New search</span>
-                    <span className="md:hidden">New</span>
+                  <Pill size="sm" icon={asks && data.request ? Check : Plus} disabled={!canOpenNew} onClick={() => setSearching(true)} style={{ backgroundColor: accent, boxShadow: "none" }}>
+                    <span className="whitespace-nowrap max-md:hidden">{newLabel}</span>
+                    <span className="md:hidden">{asks ? (data.request ? "Requested" : "Request") : "New"}</span>
                   </Pill>
                 </>
               ) : null}
@@ -1167,8 +1240,8 @@ export function ScoutView({
         selected={selSearch?.id ?? null}
         onSelect={pick}
         onNew={() => setSearching(true)}
-        left={data.left}
-        canSearch={canSearch}
+        newLabel={newLabel}
+        canSearch={canOpenNew}
         matches={matchCounts}
         accent={accent}
       />
@@ -1287,6 +1360,8 @@ export function ScoutView({
                 accent={accent}
                 link={joinUrl(origin, data.joinSlug, c.code)}
                 lit={SORT_STAT[sort]}
+                coverRows={coverRows}
+                coverMax={coverMax}
                 onOpen={() => setOpen(c.id)}
                 onMove={(s) => void move(c.id, s)}
               />
@@ -1351,9 +1426,21 @@ export function ScoutView({
       ) : null}
 
       {searching ? (
-        <Modal title="New search" onClose={() => setSearching(false)} width={560}>
-          <SearchForm accent={accent} initialBrief="" onStarted={started} companyId={companyId} compactLayout />
-        </Modal>
+        asks ? (
+          <Modal title="Request new search" onClose={() => setSearching(false)} width={520}>
+            <RequestForm
+              accent={accent}
+              onSent={(d) => {
+                setData(d);
+                setSearching(false);
+              }}
+            />
+          </Modal>
+        ) : (
+          <Modal title="New search" onClose={() => setSearching(false)} width={560}>
+            <SearchForm accent={accent} initialBrief={ops ? (data.request?.brief ?? "") : ""} onStarted={started} companyId={companyId} compactLayout />
+          </Modal>
+        )
       ) : null}
     </div>
   );
