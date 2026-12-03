@@ -4,7 +4,6 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Link2,
   Mail,
   MessageCircle,
   Play,
@@ -941,7 +940,6 @@ export function ScoutView({
   const [sort, setSort] = useState<ScoutSort>("Best");
   const [filters, setFilters] = useState<ScoutFilters>(NO_FILTERS);
   const [filtering, setFiltering] = useState(false);
-  const [linkCopied, setLinkCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /* The last search's outcome, shown small until it is closed. */
   const closedRun = useSyncExternalStore(onClosedRun, readClosedRun, () => null);
@@ -1128,12 +1126,6 @@ export function ScoutView({
     await updateScoutCreator({ companyId, id, dm });
   };
 
-  const copyJoin = () => {
-    void navigator.clipboard?.writeText(joinUrl(origin, data.joinSlug)).catch(() => undefined);
-    setLinkCopied(true);
-    window.setTimeout(() => setLinkCopied(false), 1600);
-  };
-
   const started = (d: ScoutData) => {
     setData(d);
     setPicked(d.searches[0]?.id ?? null);
@@ -1149,12 +1141,7 @@ export function ScoutView({
     setQuery("");
   };
 
-  const joinPill = (
-    <Pill variant="quiet" size="sm" icon={linkCopied ? Check : Link2} onClick={copyJoin}>
-      {linkCopied ? "Copied" : "Join link"}
-    </Pill>
-  );
-  const head = <PageHead title="Scout" right={joinPill} />;
+  const head = <PageHead title="Scout" />;
 
   /* Never searched: the search is the page. */
   if (!data.run && data.creators.length === 0) {
@@ -1174,10 +1161,11 @@ export function ScoutView({
   return (
     <div className="page-fit scout-fit flex flex-col">
       {/* One line on a laptop: title, tabs, search, sort, filters, pages,
-          join link, new search. A phone wraps it into three. */}
-      <div className="mb-3 flex shrink-0 flex-wrap items-center gap-2">
-        <h1 className="m-0 mr-1 text-[26px] font-bold tracking-[-0.5px] text-ink max-lg:order-1 max-lg:flex-1">Scout</h1>
-        <div className="flex gap-1.5 max-lg:order-4">
+          new search. A phone gets three rows: title and new search, tabs
+          and pages, search with sort and filters. */}
+      <div className="mb-4 flex shrink-0 flex-wrap items-center gap-x-2 gap-y-3 lg:mb-5 lg:gap-x-3">
+        <h1 className="m-0 text-[26px] font-bold tracking-[-0.5px] text-ink max-lg:order-1 max-lg:flex-1 lg:mr-3">Scout</h1>
+        <div className="flex gap-2 max-lg:order-3">
           {TABS.filter((t) => t.key !== "applied" || counts.applied > 0).map((t) => (
             <button
               key={t.key}
@@ -1186,7 +1174,7 @@ export function ScoutView({
                 setTab(t.key);
                 setPage(0);
               }}
-              className={`shrink-0 cursor-pointer whitespace-nowrap rounded-full border px-3 py-1.5 text-[13px] font-bold transition-colors ${
+              className={`shrink-0 cursor-pointer whitespace-nowrap h-[38px] rounded-full border px-3 text-[13px] font-bold transition-colors lg:px-4 ${
                 tab === t.key ? "border-ink bg-ink text-white" : "border-line bg-white text-slate-500 hover:text-ink"
               }`}
             >
@@ -1195,7 +1183,7 @@ export function ScoutView({
             </button>
           ))}
         </div>
-        <label className="flex h-[36px] min-w-[110px] flex-1 items-center gap-2 rounded-pill border border-line bg-white px-3.5 shadow-card focus-within:border-blue-500 max-lg:order-6">
+        <label className="flex h-[38px] min-w-[150px] flex-1 items-center lg:min-w-[110px] gap-2 rounded-pill border border-line bg-white px-3.5 shadow-card focus-within:border-blue-500 max-lg:order-5">
           <Search size={15} className="shrink-0 text-slate-400" />
           <input
             value={query}
@@ -1236,7 +1224,7 @@ export function ScoutView({
               </button>
             </span>
           ) : null}
-          <span className="max-lg:order-5">
+          <span className="max-lg:order-6">
           <SortDropdown
             options={SCOUT_SORTS}
             value={sort}
@@ -1260,7 +1248,7 @@ export function ScoutView({
             Filters{nFilters ? ` ${nFilters}` : ""}
           </button>
           {pages > 1 ? (
-            <span className="flex items-center gap-1 text-[13px] font-bold text-slate-500 max-lg:order-8">
+            <span className="flex items-center gap-1.5 text-[13px] font-bold text-slate-500 max-lg:order-4 max-lg:ml-auto">
               <button
                 type="button"
                 aria-label="Previous"
@@ -1284,11 +1272,10 @@ export function ScoutView({
               </button>
             </span>
           ) : null}
-        <span className="max-lg:order-2">{joinPill}</span>
         {!showRail ? (
-          <span className="max-lg:order-3" title={newLabel}>
+          <span className="max-lg:order-2">
             <Pill size="sm" icon={asks && data.request ? Check : Plus} disabled={!canOpenNew} onClick={() => setSearching(true)} style={{ backgroundColor: accent, boxShadow: "none" }}>
-              <span className="whitespace-nowrap">{asks ? (data.request ? "Requested" : "Request") : newLabel}</span>
+              <span className="whitespace-nowrap">{newLabel}</span>
             </Pill>
           </span>
         ) : null}
