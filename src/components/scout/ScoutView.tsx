@@ -74,45 +74,37 @@ const GAP = 12;
 const CARD_TEXT = 184;
 const VIDEO_SHAPE = 9 / 16;
 
-/* coverRows: a tall card shows six videos in two rows instead of stretching
-   three into slivers. coverMax caps a lone row's height at a video's shape. */
-type Board = { cols: number | null; rows: number | null; perPage: number; coverRows: 1 | 2; coverMax: number | null };
+/* rowMax: the tallest a card gets, so its three videos keep a video's shape
+   instead of stretching into slivers when the room is taller than the cards. */
+type Board = { cols: number | null; rows: number | null; perPage: number; rowMax: number | null };
 
 function useBoard(node: HTMLDivElement | null): Board {
-  const [board, setBoard] = useState<Board>({ cols: null, rows: null, perPage: 8, coverRows: 1, coverMax: null });
+  const [board, setBoard] = useState<Board>({ cols: null, rows: null, perPage: 8, rowMax: null });
   useEffect(() => {
     if (!node) return;
     const measure = () => {
       const cols = Math.max(1, Math.min(6, Math.floor((node.clientWidth + GAP) / (CARD_W + GAP))));
       let rows: number | null = null;
-      let coverRows: 1 | 2 = 1;
-      let coverMax: number | null = null;
+      let rowMax: number | null = null;
       if (window.innerWidth >= 1024) {
-        /* Every way to fill the room (1 to 4 rows of cards, one or two rows
-           of videos in a card): keep the one whose videos are closest to a
-           video's own shape, more cards winning a near tie. */
+        /* 1 to 4 rows of cards: keep the count whose videos are closest to
+           a video's own shape, more cards winning a near tie. */
         const coverW = ((node.clientWidth - (cols - 1) * GAP) / cols - 12 - 8) / 3;
         let best = Infinity;
         for (let r = 1; r <= 4; r++) {
-          const room = (node.clientHeight - (r - 1) * GAP) / r - CARD_TEXT;
-          if (r > 1 && room < 80) break;
-          for (const n of [1, 2] as const) {
-            const h = (room - (n - 1) * 4) / n;
-            const off = h > 0 ? Math.abs(Math.log(coverW / h / VIDEO_SHAPE)) - r * 0.05 : 99;
-            if (off < best) {
-              best = off;
-              rows = r;
-              coverRows = n;
-            }
+          const h = (node.clientHeight - (r - 1) * GAP) / r - CARD_TEXT;
+          if (r > 1 && h < 80) break;
+          const off = h > 0 ? Math.abs(Math.log(coverW / h / VIDEO_SHAPE)) - r * 0.05 : 99;
+          if (off < best) {
+            best = off;
+            rows = r;
           }
         }
-        coverMax = Math.round(coverW / 0.46);
+        rowMax = Math.round(CARD_TEXT + coverW / 0.5);
       }
       const perPage = rows === null ? (cols > 2 ? cols * 3 : 8) : cols * rows;
       setBoard((b) =>
-        b.cols === cols && b.rows === rows && b.perPage === perPage && b.coverRows === coverRows && b.coverMax === coverMax
-          ? b
-          : { cols, rows, perPage, coverRows, coverMax },
+        b.cols === cols && b.rows === rows && b.perPage === perPage && b.rowMax === rowMax ? b : { cols, rows, perPage, rowMax },
       );
     };
     measure();
@@ -260,8 +252,6 @@ function CreatorCard({
   accent,
   link,
   lit,
-  coverRows,
-  coverMax,
   onOpen,
   onMove,
 }: {
@@ -269,15 +259,11 @@ function CreatorCard({
   accent: string;
   link: string;
   lit: "followers" | "posts" | "engagement" | null;
-  coverRows: 1 | 2;
-  coverMax: number | null;
   onOpen: () => void;
   onMove: (status: ScoutStatus) => void;
 }) {
   const [burst, setBurst] = useState(false);
-  /* Two rows only when there are videos for the second one. */
-  const two = coverRows === 2 && c.videos.length > 3;
-  const covers = c.videos.slice(0, two ? 6 : 3);
+  const covers = c.videos.slice(0, 3);
   const rank = rankOf(c);
   const why = c.why ?? (c.source === "link" ? "Applied with your join link" : "");
 
@@ -296,10 +282,7 @@ function CreatorCard({
 
   return (
     <Card pad={0} lift onClick={onOpen} className="relative flex h-full min-h-0 cursor-pointer flex-col overflow-hidden">
-      <div
-        className={`relative grid h-[170px] min-h-0 grid-cols-3 grid-rows-1 gap-1 p-1.5 pb-0 lg:h-auto lg:flex-1 lg:content-center ${two ? "lg:grid-rows-2" : ""}`}
-        style={!two && coverMax ? { gridTemplateRows: `minmax(0, ${coverMax}px)` } : undefined}
-      >
+      <div className="relative grid h-[170px] min-h-0 grid-cols-3 gap-1 p-1.5 pb-0 lg:h-auto lg:flex-1">
         {covers.length ? (
           covers.map((v) => <Cover key={v.url} url={v.url} cover={v.cover} views={v.views} className="h-full" />)
         ) : (
@@ -953,7 +936,7 @@ export function ScoutView({
   const [data, setData] = useState(initial);
   const [tab, setTab] = useState<TabKey>("match");
   const [boardNode, setBoardNode] = useState<HTMLDivElement | null>(null);
-  const { perPage: PER_PAGE, rows, cols, coverRows, coverMax } = useBoard(boardNode);
+  const { perPage: PER_PAGE, rows, cols, rowMax } = useBoard(boardNode);
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState<string | null>(initialOpen);
   const [searching, setSearching] = useState(false);
@@ -1347,10 +1330,10 @@ export function ScoutView({
       <div ref={setBoardNode} className="min-h-0 flex-1">
         {shown.length ? (
           <div
-            className={`grid gap-3 lg:h-full ${cols ? "" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"}`}
+            className={`grid content-start gap-3 lg:h-full ${cols ? "" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"}`}
             style={{
               ...(cols ? { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` } : null),
-              ...(rows ? { gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` } : null),
+              ...(rows ? { gridTemplateRows: `repeat(${rows}, minmax(0, ${rowMax ?? 9999}px))` } : null),
             }}
           >
             {shown.map((c) => (
@@ -1360,8 +1343,6 @@ export function ScoutView({
                 accent={accent}
                 link={joinUrl(origin, data.joinSlug, c.code)}
                 lit={SORT_STAT[sort]}
-                coverRows={coverRows}
-                coverMax={coverMax}
                 onOpen={() => setOpen(c.id)}
                 onMove={(s) => void move(c.id, s)}
               />
