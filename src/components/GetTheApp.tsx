@@ -255,6 +255,21 @@ function GuideSteps({
   /* The tap leaves for the App Store or TestFlight; the next step is waiting
      when the person comes back. */
   const after = (n: number) => window.setTimeout(() => go(n), 700);
+  /* Open Noni only works with the app on the phone. Without it Safari says
+     the address is not valid and the page stays put, so the guide goes back
+     to Get Noni. With it the page is hidden as the app opens and the step
+     stays. */
+  const backIfNotOpened = () => {
+    const stay = () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", stay);
+    };
+    const timer = window.setTimeout(() => {
+      stay();
+      if (document.visibilityState === "visible") go(1);
+    }, 2500);
+    document.addEventListener("visibilitychange", stay);
+  };
 
   const steps = [
     { title: "Get TestFlight", action: "Open App Store", href: TESTFLIGHT_APP_URL },
@@ -296,6 +311,7 @@ function GuideSteps({
             onDownload?.();
             after(2);
           }
+          if (step === 2) backIfNotOpened();
         }}
         className={PRIMARY[look]}
       >
