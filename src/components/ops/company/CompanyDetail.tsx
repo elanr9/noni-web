@@ -19,11 +19,12 @@ import type {
 import { CompanyAnalytics } from "./CompanyAnalytics";
 import { CompanyBilling } from "./CompanyBilling";
 import { CompanyBrain } from "./CompanyBrain";
+import { CompanyPay } from "./CompanyPay";
 import { CompanyPosts } from "./CompanyPosts";
 import { CompanyTeam } from "./CompanyTeam";
 import { CompanyTestMode } from "./CompanyTestMode";
 
-const TABS = ["Analytics", "Team", "Posts", "Company Brain", "Billing", "Test mode"] as const;
+const TABS = ["Analytics", "Team", "Posts", "Company Brain", "Creator pay", "Billing", "Test mode"] as const;
 type CompanyTab = (typeof TABS)[number];
 
 export interface CompanyDetailProps {
@@ -35,6 +36,8 @@ export interface CompanyDetailProps {
   billing: Billing | null;
   brainDocs: BrainDoc[];
   brainAccounts: InspirationAccount[];
+  /** Open on Creator pay (?tab=pay, where a pay request email lands). */
+  startOnPay?: boolean;
 }
 
 export function CompanyDetail({
@@ -46,9 +49,10 @@ export function CompanyDetail({
   billing,
   brainDocs,
   brainAccounts,
+  startOnPay = false,
 }: CompanyDetailProps) {
   const router = useRouter();
-  const [tab, setTab] = useState<CompanyTab>("Analytics");
+  const [tab, setTab] = useState<CompanyTab>(startOnPay ? "Creator pay" : "Analytics");
 
   return (
     <div>
@@ -79,6 +83,7 @@ export function CompanyDetail({
         {tab === "Company Brain" ? (
           <CompanyBrain docs={brainDocs} accounts={brainAccounts} />
         ) : null}
+        {tab === "Creator pay" ? <CompanyPay companyId={company.id} /> : null}
         {tab === "Billing" ? (
           <CompanyBilling company={company} billing={billing} />
         ) : null}

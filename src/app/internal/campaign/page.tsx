@@ -33,11 +33,14 @@ const LISTING: Listing = {
   opened_at: "2026-11-21",
 };
 
-export default function CampaignPreview() {
+export default async function CampaignPreview({ searchParams }: { searchParams: Promise<{ noni?: string }> }) {
+  /* ?noni=1: pay set by Noni, which the company reads and cannot edit. */
+  const { noni } = await searchParams;
+  const listing = noni ? ({ ...LISTING, video_post_cents: 0, static_post_cents: 0, cents_per_1k_views: 300, view_pay_cap_cents: 50000, terms_by_noni: true } as Listing) : LISTING;
   return (
     <AdminShell companyName="Inkbound AI" name="Preview" people={[]} setupRemaining={0} setupComplete>
       <CompanyTabs active="/admin/campaign" />
-      <CampaignPanel initial={{ companyName: "Inkbound AI", logoUrl: null, website: "https://www.inkbound.ai", listing: LISTING }} />
+      <CampaignPanel initial={{ companyName: "Inkbound AI", logoUrl: null, website: "https://www.inkbound.ai", listing }} />
     </AdminShell>
   );
 }

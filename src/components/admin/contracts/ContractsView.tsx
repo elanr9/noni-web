@@ -1,16 +1,33 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, ExternalLink, Search } from "lucide-react";
-import { useState } from "react";
+import { Bell, ChevronLeft, ChevronRight, ExternalLink, Search } from "lucide-react";
+import { useState, useSyncExternalStore } from "react";
 
-import { Avatar, Card, Chip, PageHead, type ChipTone } from "@/components/kit";
+import { remindUnsigned } from "@/app/manager/market/terms-actions";
+import { Avatar, Card, Chip, PageHead, Pill, type ChipTone } from "@/components/kit";
 import type { ContractRow, ContractState } from "@/lib/admin/contracts";
+import { shortDate, signedCount, type TermsProgress } from "@/lib/pay-changes";
 
 /* The company's creator agreements. Signed: creators on the team. Waiting:
    sent and not signed yet. Ended: signed by creators who have since left.
-   Each row opens the agreement itself. Nothing scrolls: rows page. */
+   Each row opens the agreement itself. Nothing scrolls: rows page. While a
+   change to the campaign's terms is being signed, it sits above the list:
+   the day it starts, how many have signed, and a nudge for the rest. */
 
-const PER_PAGE = 7;
+/* Rows a page: as many as the window holds under the title, the tabs and the
+   pager (and the change in progress, when there is one), 7 at most. */
+const ROW = 72;
+function usePerPage(above: number): number {
+  const height = useSyncExternalStore(
+    (notify) => {
+      window.addEventListener("resize", notify);
+      return () => window.removeEventListener("resize", notify);
+    },
+    () => window.innerHeight,
+    () => 900,
+  );
+  return Math.max(2, Math.min(7, Math.floor((height - above) / ROW)));
+}
 
 const TABS: [ContractState, string][] = [
   ["signed", "Signed"],
@@ -29,10 +46,20 @@ function day(iso: string | null): string {
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
-export function ContractsView({ rows }: { rows: ContractRow[] }) {
+export function ContractsView({ rows, progress = null }: { rows: ContractRow[]; progress?: TermsProgress | null }) {
+  const [reminding, setReminding] = useState(false);
+  const [reminded, setReminded] = useState<string | null>(null);
+  const remind = async () => {
+    if (!progress || reminding) return;
+    setReminding(true);
+    const r = await remindUnsigned(progress.change.id);
+    setReminding(false);
+    setReminded(r.ok ? (r.data > 0 ? "Reminded" : "Reminded today") : r.error);
+  };
   const [tab, setTab] = useState<ContractState>(() => TABS.map(([t]) => t).find((t) => rows.some((r) => r.state === t)) ?? "signed");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
+  const PER_PAGE = usePerPage(progress ? 440 : 330);
 
   const q = query.trim().toLowerCase();
   const shown = rows.filter((r) => r.state === tab && (!q || r.creator.toLowerCase().includes(q) || r.campaign.toLowerCase().includes(q)));
@@ -63,6 +90,23 @@ export function ContractsView({ rows }: { rows: ContractRow[] }) {
           </label>
         }
       />
+      {progress ? (
+        <div className="mb-4 flex flex-wrap items-center gap-2.5 rounded-[16px] border border-line bg-white px-4 py-3 shadow-card">
+          <span className="text-[15px] font-bold text-ink">New agreement</span>
+          <Chip tone="blue">Starts {shortDate(progress.change.starts_on)}</Chip>
+          <Chip tone="amber">
+            {signedCount(progress.creators)} of {progress.creators.length} signed
+          </Chip>
+          <span className="flex-1" />
+          {reminded ? (
+            <span className="text-[13px] font-bold text-slate-500">{reminded}</span>
+          ) : (
+            <Pill size="sm" variant="tint" icon={Bell} loading={reminding} onClick={() => void remind()}>
+              Remind
+            </Pill>
+          )}
+        </div>
+      ) : null}
       <div className="mb-4 flex flex-wrap gap-2">
         {TABS.map(([t, label]) => (
           <button
@@ -83,26 +127,26 @@ export function ContractsView({ rows }: { rows: ContractRow[] }) {
       <Card pad={0} className="overflow-hidden">
         {visible.length === 0 ? <p className="m-0 px-5 py-[22px] text-[13.5px] font-semibold text-slate-400">Nothing here.</p> : null}
         {visible.map((r) => {
-          const [label, tone] = CHIP[r.state];
+          const [label, tone] = r.update === "overdue" ? (["Overdue", "slate"] as [string, ChipTone]) : CHIP[r.state];
+          /* A new agreement waiting on someone already in the campaign has no copy to open until it is signed. */
+          const Row = r.update ? "div" : "a";
           return (
-            <a
+            <Row
               key={r.id}
-              href={`/agreements/${r.id}`}
-              target="_blank"
-              rel="noreferrer"
-              className="flex min-h-[72px] items-center gap-3.5 border-b border-line px-4 py-3 no-underline sm:px-5 transition-colors last:border-b-0 hover:bg-fill-quiet"
+              {...(r.update ? {} : { href: `/agreements/${r.id}`, target: "_blank", rel: "noreferrer" })}
+              className={`flex min-h-[72px] items-center gap-3.5 border-b border-line px-4 py-3 no-underline sm:px-5 transition-colors last:border-b-0 ${r.update ? "" : "hover:bg-fill-quiet"}`}
             >
               <Avatar name={r.creator} size={38} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15px] font-bold text-ink">{r.creator}</span>
-                <span className="mt-0.5 block truncate text-[13px] font-semibold text-slate-400">{r.campaign}<span className="sm:hidden"> · {day(r.at)}</span></span>
+                <span className="mt-0.5 block truncate text-[13px] font-semibold text-slate-400">{r.update ? `New terms, starts ${shortDate(r.startDate)}` : r.campaign}<span className="sm:hidden"> · {day(r.at)}</span></span>
               </span>
               <span className="hidden w-[130px] text-right text-[13.5px] sm:block font-semibold tabular-nums text-slate-500">{day(r.at)}</span>
               <span className="flex shrink-0 justify-end sm:w-[92px]">
                 <Chip tone={tone}>{label}</Chip>
               </span>
-              <ExternalLink size={16} className="shrink-0 text-slate-300 max-sm:hidden" />
-            </a>
+              <ExternalLink size={16} className={`shrink-0 text-slate-300 max-sm:hidden ${r.update ? "invisible" : ""}`} />
+            </Row>
           );
         })}
       </Card>

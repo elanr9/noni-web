@@ -4,6 +4,7 @@ import { Briefcase, FileText, Flag, Inbox, Radar,
   CircleUserRound,
   Gauge,
   LayoutGrid,
+  Menu,
   Receipt,
   Send,
   Users,
@@ -162,6 +163,7 @@ export function OpsShell({
   const router = useRouter();
   const [indexOverride, setIndexOverride] = useState<OpsSearchEntry[] | null>(null);
   const userHandlerRef = useRef<((person: Person) => void) | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const openUserProfile = useCallback(
     (person: Person) => {
@@ -193,10 +195,9 @@ export function OpsShell({
     [router, openUserProfile],
   );
 
-  return (
-    <OpsShellContext.Provider value={contextValue}>
-      <div className="flex h-screen overflow-hidden bg-ground text-ink font-ops">
-        <aside className="flex w-[236px] shrink-0 flex-col border-r border-line bg-white px-3.5 pb-3.5 pt-[22px]">
+  /* The side rail on a laptop; a drawer behind the menu button on a phone. */
+  const sidebar = (
+    <>
           <div className="flex items-center gap-[9px] px-[9px]">
             <Image src="/brand/noni-logo.svg" alt="" width={30} height={30} />
             <span className="text-[20px] font-bold tracking-[-0.6px] text-ink">
@@ -228,15 +229,53 @@ export function OpsShell({
               workspaces={workspaces}
             />
           </div>
+    </>
+  );
+
+  return (
+    <OpsShellContext.Provider value={contextValue}>
+      <div className="flex h-dvh overflow-hidden bg-ground text-ink font-ops">
+        <aside className="hidden w-[236px] shrink-0 flex-col border-r border-line bg-white px-3.5 pb-3.5 pt-[22px] md:flex">
+          {sidebar}
         </aside>
-        <main className="flex min-w-0 flex-1 flex-col">
-          <div className="flex shrink-0 justify-center px-11 pt-4">
-            <CommandSearch index={searchIndex} onSelect={onSearchSelect} />
+
+        {drawerOpen ? (
+          <div className="fixed inset-0 z-50 md:hidden">
+            <button
+              type="button"
+              aria-label="Close menu"
+              onClick={() => setDrawerOpen(false)}
+              className="absolute inset-0 cursor-pointer border-none bg-ink/30 animate-om-fade"
+            />
+            <aside
+              /* Following a link in the drawer closes it. */
+              onClick={(e) => {
+                if ((e.target as HTMLElement).closest("a")) setDrawerOpen(false);
+              }}
+              className="absolute bottom-0 left-0 top-0 flex w-[280px] max-w-[85vw] flex-col bg-white px-3.5 pb-3.5 pt-[22px] shadow-xl"
+            >
+              {sidebar}
+            </aside>
           </div>
-          <div className="page-scroll scrollbar-none flex-1 overflow-y-auto">
+        ) : null}
+        <main className="flex min-w-0 flex-1 flex-col">
+          <div className="flex shrink-0 items-center gap-2.5 px-4 pt-4 md:justify-center md:px-11">
+            <button
+              type="button"
+              aria-label="Open menu"
+              onClick={() => setDrawerOpen(true)}
+              className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center border border-line bg-white rounded-[13px] md:hidden"
+            >
+              <Menu size={18} className="text-slate-500" />
+            </button>
+            <div className="flex min-w-0 flex-1 justify-end md:flex-none md:justify-center">
+              <CommandSearch index={searchIndex} onSelect={onSearchSelect} />
+            </div>
+          </div>
+          <div className="page-scroll scrollbar-none flex-1 overflow-y-auto overflow-x-hidden">
             <div
               key={pathname}
-              className="mx-auto max-w-[1100px] px-11 pb-[72px] pt-[30px] animate-om-rise"
+              className="mx-auto w-full max-w-[1100px] px-4 pb-10 pt-5 animate-om-rise md:px-11 md:pb-[72px] md:pt-[30px]"
             >
               {children}
             </div>

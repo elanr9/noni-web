@@ -20,6 +20,7 @@ export default function AgreementPreview() {
         status: "accepted",
         acceptedAt: "2026-11-25T15:10:00Z",
         acceptedBy: "Elan Romo",
+        payFrom: "2026-12-01",
       }}
     />
   );

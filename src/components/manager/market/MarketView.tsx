@@ -26,6 +26,7 @@ import {
   rankWithAi,
   saveListing,
 } from "@/app/manager/market/actions";
+import { askNoni, loadTermsRequest, previewTerms } from "@/app/manager/market/terms-actions";
 import { Burst } from "@/components/admin/brain/BrainConfirm";
 import { Card, Chip, Field, Modal, PageHead, Pill, SortDropdown, TextArea } from "@/components/kit";
 import { NICHES } from "@/lib/creator-profile";
@@ -33,6 +34,8 @@ import { CampaignCard, CompanyLogo, type CardCampaign } from "@/components/campa
 import { LogoCropModal } from "@/components/company/LogoCropModal";
 import { COMPANY_LOGO_ACCEPT, companyLogoUrl, validateCompanyLogo } from "@/lib/company-logo";
 import { MessageThread } from "@/components/campaign/MessageThread";
+import { TermsReview } from "@/components/campaign/TermsReview";
+import type { TermsPreview, TermsRequest } from "@/lib/pay-changes";
 import { DEFAULT_TERMS, TERM_FLOORS, postsPerDayLabel, usd, withTerms } from "@/lib/campaign-terms";
 import {
   AGE_BANDS,
@@ -336,16 +339,52 @@ function ListingEditor({
   const [error, setError] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
 
-  const cents = (v: string, floor: number) => Math.max(floor, Math.round((Number(v) || 0) * 100));
+  /* Pay Noni set for this company (migration 226) is not the company's to move: it asks Noni. */
+  const byNoni = (listing as { terms_by_noni?: boolean } | null)?.terms_by_noni === true;
+  /* Saving terms creators already signed: the lines that move and the day they start, confirmed first. */
+  const [review, setReview] = useState<TermsPreview | null>(null);
+  const [start, setStart] = useState("");
+  const [request, setRequest] = useState<TermsRequest | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [ask, setAsk] = useState("");
+  const [askBusy, setAskBusy] = useState(false);
+  useEffect(() => {
+    if (!listing) return;
+    let live = true;
+    void loadTermsRequest().then((r) => {
+      if (live) setRequest(r);
+    });
+    return () => {
+      live = false;
+    };
+  }, [listing]);
+
+  const sendAsk = async () => {
+    if (askBusy || ask.trim().length < 2) return;
+    setAskBusy(true);
+    setError(null);
+    const r = await askNoni(ask.trim());
+    setAskBusy(false);
+    if (!r.ok) {
+      setError(r.error);
+      return;
+    }
+    setRequest(r.data);
+    setAsking(false);
+    setAsk("");
+  };
+
+  /* A number already under the floor stays where it is. */
+  const cents = (v: string, floor: number, now = floor) => Math.max(Math.min(floor, now), Math.round((Number(v) || 0) * 100));
   const lo = Math.min(7, Math.max(1, Math.round(Number(dayMin) || 1)));
   const terms = {
     posts_per_day_min: lo,
     posts_per_day_max: Math.min(7, Math.max(lo, Math.round(Number(dayMax) || lo))),
-    video_post_cents: cents(video, TERM_FLOORS.video_post_cents),
-    static_post_cents: cents(slide, TERM_FLOORS.static_post_cents),
-    cents_per_1k_views: cents(per1k, TERM_FLOORS.cents_per_1k_views),
-    view_pay_cap_cents: cents(cap, 0),
-    min_views: Math.max(0, Math.round(Number(minViews) || 0)),
+    video_post_cents: byNoni ? t0.video_post_cents : cents(video, TERM_FLOORS.video_post_cents, t0.video_post_cents),
+    static_post_cents: byNoni ? t0.static_post_cents : cents(slide, TERM_FLOORS.static_post_cents, t0.static_post_cents),
+    cents_per_1k_views: byNoni ? t0.cents_per_1k_views : cents(per1k, TERM_FLOORS.cents_per_1k_views, t0.cents_per_1k_views),
+    view_pay_cap_cents: byNoni ? t0.view_pay_cap_cents : cents(cap, 0),
+    min_views: byNoni ? t0.min_views : Math.max(0, Math.round(Number(minViews) || 0)),
   };
   const title = listing?.title?.trim() || companyName;
   const card: CardCampaign = { ...terms, brand_color: t0.brand_color, company_name: companyName, title, tagline: tagline.trim() || null, logo_url: logoUrl, website };
@@ -357,11 +396,11 @@ function ListingEditor({
     if (!invalid) setLogoFile(f);
   };
 
-  const save = async () => {
+  const save = async (startOn?: string) => {
     if (busy) return;
     setBusy(true);
     setError(null);
-    const patch: ListingPatch = {
+    const patch: ListingPatch & { terms_start?: string } = {
       title,
       tagline: tagline.trim(),
       requirements: requirements.trim(),
@@ -373,11 +412,22 @@ function ListingEditor({
       ...(listing ? { extra_terms: extra.trim() } : {}),
       status: listing ? (open ? "open" : listing.status === "open" ? "paused" : listing.status) : "draft",
     };
+    if (listing && !startOn) {
+      /* Terms that creators already signed: show what moves and pick the day before anything is saved. */
+      const p = await previewTerms(listing.id, patch);
+      if (p.ok && p.data.lines.length > 0 && p.data.creators > 0) {
+        setBusy(false);
+        setStart(p.data.starts_on);
+        setReview(p.data);
+        return;
+      }
+    }
+    if (startOn) patch.terms_start = startOn;
     const r = await saveListing(listing?.id ?? null, patch);
     setBusy(false);
     if (!r.ok) {
       setError(r.error);
-      if (/agreement/i.test(r.error)) setTab("Agreement");
+      if (!review && /agreement/i.test(r.error)) setTab("Agreement");
       return;
     }
     onSaved(r.data);
@@ -392,6 +442,66 @@ function ListingEditor({
   };
 
   const tabs = listing ? EDIT_TABS : EDIT_TABS.filter((t) => t !== "Agreement");
+
+  if (review) {
+    return (
+      <Modal title="New agreement" onClose={onClose} width={520}>
+        <TermsReview
+          preview={review}
+          start={start}
+          onStart={setStart}
+          busy={busy}
+          error={error}
+          onBack={() => {
+            setReview(null);
+            setError(null);
+          }}
+          onConfirm={() => void save(start)}
+        />
+      </Modal>
+    );
+  }
+
+  const payLines: [string, string][] = [
+    ["Per video", usd(t0.video_post_cents)],
+    ["Per slideshow", usd(t0.static_post_cents)],
+    ["Per 1,000 views", usd(t0.cents_per_1k_views)],
+    ["View pay cap", usd(t0.view_pay_cap_cents)],
+    ["Min. views to get paid", t0.min_views.toLocaleString("en-US")],
+  ];
+  const askRow = !listing ? null : asking ? (
+    <div className="col-span-2 flex items-center gap-2">
+      <input
+        value={ask}
+        autoFocus
+        maxLength={2000}
+        placeholder="What should change"
+        aria-label="What should change"
+        onChange={(e) => setAsk(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") void sendAsk();
+        }}
+        className="h-11 min-w-0 flex-1 rounded-[12px] border border-line bg-white px-3 text-[15px] font-semibold text-ink outline-none focus:border-blue-600"
+      />
+      <Pill size="sm" icon={Send} loading={askBusy} disabled={ask.trim().length < 2} onClick={() => void sendAsk()}>
+        Send
+      </Pill>
+    </div>
+  ) : request?.status === "open" ? (
+    <div className="col-span-2 flex min-h-11 items-center gap-2.5">
+      <Chip tone="amber">Sent to Noni</Chip>
+      <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-slate-500">{request.body}</span>
+    </div>
+  ) : (
+    <div className="col-span-2 flex min-h-11 items-center gap-2.5">
+      <Pill variant="quiet" size="sm" icon={MessageCircle} onClick={() => setAsking(true)}>
+        Ask Noni
+      </Pill>
+      {request?.status === "declined" && request.reply ? (
+        <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-slate-500">{request.reply}</span>
+      ) : null}
+    </div>
+  );
 
   return (
     <Modal title="Your campaign" onClose={onClose} width={820}>
@@ -461,6 +571,16 @@ function ListingEditor({
                 <NumberBox label="Creators wanted" value={spots} onChange={setSpots} placeholder="No limit" />
                 <NumberBox label="Minimum age" value={minAge} onChange={(v) => setMinAge(v.slice(0, 2))} />
               </div>
+            ) : tab === "Pay" && byNoni ? (
+              <div className="grid grid-cols-2 gap-3">
+                {payLines.map(([k, v]) => (
+                  <div key={k}>
+                    <SmallLabel>{k}</SmallLabel>
+                    <div className="flex h-11 items-center rounded-[12px] bg-fill-quiet px-3 text-[15px] font-semibold tabular-nums text-ink">{v}</div>
+                  </div>
+                ))}
+                {askRow}
+              </div>
             ) : tab === "Pay" ? (
               <div className="grid grid-cols-2 gap-3">
                 <NumberBox label="Per video, $" value={video} onChange={(v) => setVideo(v.slice(0, 4))} />
@@ -468,6 +588,7 @@ function ListingEditor({
                 <NumberBox label="Per 1,000 views, $" value={per1k} onChange={(v) => setPer1k(v.slice(0, 3))} />
                 <NumberBox label="View pay cap, $" value={cap} onChange={(v) => setCap(v.slice(0, 5))} />
                 <NumberBox label="Min. views to get paid" value={minViews} onChange={(v) => setMinViews(v.slice(0, 6))} />
+                {askRow}
               </div>
             ) : (
               <>

@@ -17,6 +17,9 @@ export function AgreementDoc({ a }: { a: SignedAgreement }) {
   const record: [string, string][] = [
     ["Creator", a.signedName],
     ["Signed", a.signedAt ? stamp(a.signedAt) : "Not signed yet"],
+    ...(a.payFrom
+      ? ([["Pay starts", new Date(`${a.payFrom}T00:00:00Z`).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" })]] as [string, string][])
+      : []),
     ...(a.signedIp ? ([["IP address", a.signedIp]] as [string, string][]) : []),
     ...(a.signedAgent ? ([["Device", a.signedAgent]] as [string, string][]) : []),
     ["Company", a.companyName],

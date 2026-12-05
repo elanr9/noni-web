@@ -26,6 +26,8 @@ export interface SignedAgreement {
   acceptedBy: string | null;
   /** Set once the creator left, was removed, or signed a newer agreement. */
   endedAt?: string | null;
+  /** The day this agreement's pay starts, when that is not the day it was signed (migration 226). */
+  payFrom?: string | null;
 }
 
 type ArchiveRow = {
@@ -43,10 +45,11 @@ type ArchiveRow = {
   company_signed_name: string | null;
   company_signed_at: string | null;
   ended_at: string | null;
+  pay_from: string | null;
 };
 
 const ARCHIVE_COLUMNS =
-  "id, company_name, contract_title, contract_body, contract_version, contract_sha256, signed_name, signed_at, signature_svg, signed_ip, signed_user_agent, company_signed_name, company_signed_at, ended_at";
+  "id, company_name, contract_title, contract_body, contract_version, contract_sha256, signed_name, signed_at, signature_svg, signed_ip, signed_user_agent, company_signed_name, company_signed_at, ended_at, pay_from";
 
 function fromArchive(r: ArchiveRow): SignedAgreement {
   return {
@@ -65,6 +68,7 @@ function fromArchive(r: ArchiveRow): SignedAgreement {
     acceptedAt: r.company_signed_at,
     acceptedBy: r.company_signed_name,
     endedAt: r.ended_at,
+    payFrom: r.pay_from,
   };
 }
 
