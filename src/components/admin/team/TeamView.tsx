@@ -149,19 +149,19 @@ function TeamSection({
           >
             <Avatar name={p.name} size={34} />
             <span className="min-w-0 flex-1">
-              <span className="block text-[14px] font-bold text-ink">{p.name}</span>
-              <span className="block text-[12.5px] font-semibold text-slate-400">
+              <span className="block truncate text-[14px] font-bold text-ink">{p.name}</span>
+              <span className="block truncate text-[12.5px] font-semibold text-slate-400">
                 {p.email}
               </span>
             </span>
             {warming[p.id] ? (
-              <Chip tone="amber">
+              <Chip tone="amber" className="shrink-0">
                 <Flame size={12} /> {`Warming up · ${warmingLeft(warming[p.id])}`}
               </Chip>
             ) : p.status === "Active" ? (
-              <Chip tone="green">Active</Chip>
+              <Chip tone="green" className="shrink-0">Active</Chip>
             ) : (
-              <Chip tone="amber">
+              <Chip tone="amber" className="shrink-0">
                 <Clock size={12} /> Invite sent
               </Chip>
             )}
