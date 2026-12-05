@@ -2,7 +2,7 @@
    sends the admin to connect.stripe.com with scope read_write and an HMAC
    signed state carrying the company id; Stripe returns here with a code to
    exchange for the connected account id. Stripe grants read and write, but
-   Noni only reads: the account only powers the sales and sign-up numbers in
+   Noni only reads: the account only powers the sales numbers in
    Analytics. */
 
 import { revalidatePath } from "next/cache";
@@ -56,7 +56,7 @@ export async function GET(request: NextRequest): Promise<Response> {
   });
   if (error) redirect("/admin/billing?connect=error");
 
-  /* Pull the first 90 days of sales and sign-ups now, so Analytics has
+  /* Pull the first 90 days of sales now, so Analytics has
      numbers when the admin lands back on the page; the daily sync keeps them
      fresh after that. Best effort: a slow or failed pull never blocks the
      connect, the nightly run picks it up. */

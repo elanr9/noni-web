@@ -330,7 +330,7 @@ export default function KitDemoPage() {
           <div className="mb-3 flex items-baseline gap-2.5">
             <Label className="flex-1">Daily activity · August 2026</Label>
             <span className="text-[12px] font-semibold text-slate-400">
-              sign-ups · sales · click a day
+              sales · click a day
             </span>
           </div>
           <MonthCal days={COMPANY_DAYS.c1} onPick={setCalDay} />
@@ -388,7 +388,7 @@ export default function KitDemoPage() {
             {(
               [
                 ["Sales", money(dayData.sales)],
-                ["Sign-ups", String(dayData.signups)],
+                ["Views", fmtK(dayData.views)],
                 ["Downloads", String(dayData.downloads)],
               ] as const
             ).map(([l, v]) => (

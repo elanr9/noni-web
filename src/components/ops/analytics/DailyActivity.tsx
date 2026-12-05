@@ -1,7 +1,7 @@
 "use client";
 
 /* Daily-activity month calendar plus the day-detail modal, consumed by the
-   Company detail Analytics tab. Each day badge shows sign-ups and sales;
+   Company detail Analytics tab. Each day badge shows sales;
    clicking a day with data opens the modal. */
 import { useState } from "react";
 
@@ -34,7 +34,7 @@ export function DailyActivity({
         <div className="mb-3 flex items-baseline gap-2.5">
           <Label className="flex-1">Daily activity · August 2026</Label>
           <span className="text-[12px] font-semibold text-slate-400">
-            sign-ups · sales · click a day
+            sales · click a day
           </span>
         </div>
         <MonthCal days={companyDays} onPick={setDay} />

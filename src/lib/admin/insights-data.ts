@@ -4,14 +4,14 @@
 
    - Views: post_metrics snapshots are cumulative per platform row, so the
      views a post gained on a day is the rise of its running high that day.
-   - Sign-ups, trials and sales: conversion_daily. The row with no creator
-     is everything the company had that day; a creator's row is what came
-     in on their code. Both only count from the day the first post went
-     live, so history from before Noni never shows.
-   - Per-post sign-ups and sales: only what came in on the creator's code,
-     split across that creator's posts by the views each gained that day
-     and the six before it (the same rule the mobile app uses). Sales with
-     no code are never pinned on a post.
+   - Trials and sales: conversion_daily. The row with no creator is
+     everything the company had that day; a creator's row is what came in
+     on their code. Both only count from the day the first post went live,
+     so history from before Noni never shows.
+   - Per-post sales: only what came in on the creator's code, split across
+     that creator's posts by the views each gained that day and the six
+     before it (the same rule the mobile app uses). Sales with no code are
+     never pinned on a post.
    - Cost: what creators were credited (wallet_ledger).
    Days are UTC throughout, matching conversion_daily. */
 
@@ -62,7 +62,6 @@ export interface RawPost {
 export interface RawConversion {
   creator_id: string | null;
   day: string;
-  new_accounts: number;
   free_trials: number;
   sales_count: number;
   sales_cents: number;
@@ -82,7 +81,6 @@ export interface RawInputs {
   ledger: RawLedger[];
   names: Map<string, string>;
   firstCampaignDay: string | null;
-  signupsOn: boolean;
   salesOn: boolean;
   now: Date;
 }
@@ -91,7 +89,7 @@ export interface RawInputs {
     full window, and never further than MAX_DAYS. */
 const MIN_DAYS = 90;
 const MAX_DAYS = 730;
-/** A code's sign-up is shared out by views over this many days. */
+/** A code's sale is shared out by views over this many days. */
 const CREDIT_WINDOW_DAYS = 7;
 
 function toFormat(raw: string | null | undefined): PostFormat {
@@ -102,7 +100,6 @@ interface Working {
   post: InsightPost;
   rowIds: string[];
   views: Map<string, number>;
-  signups: Map<string, number>;
   sales: Map<string, number>;
   cost: Map<string, number>;
 }
@@ -147,7 +144,6 @@ export function buildInsights(input: RawInputs): InsightsData {
         },
         rowIds: [],
         views: new Map(),
-        signups: new Map(),
         sales: new Map(),
         cost: new Map(),
       };
@@ -191,7 +187,7 @@ export function buildInsights(input: RawInputs): InsightsData {
     (r) => firstDay !== null && r.day >= firstDay && r.day <= today,
   );
 
-  /* Credit each creator's coded sign-ups and sales to their posts. */
+  /* Credit each creator's coded sales to their posts. */
   const byCreator = new Map<string, Working[]>();
   for (const g of all) {
     if (!g.post.creatorId) continue;
@@ -199,11 +195,9 @@ export function buildInsights(input: RawInputs): InsightsData {
     list.push(g);
     byCreator.set(g.post.creatorId, list);
   }
-  const codedByDay = new Map<string, number>();
   for (const row of counted) {
     if (row.creator_id === null) continue;
-    bump(codedByDay, row.day, row.new_accounts);
-    if (row.new_accounts <= 0 && row.sales_cents <= 0) continue;
+    if (row.sales_cents <= 0) continue;
     const live = (byCreator.get(row.creator_id) ?? []).filter((g) => g.post.day <= row.day);
     if (live.length === 0) continue;
     const window = Array.from({ length: CREDIT_WINDOW_DAYS }, (_, i) => addDays(row.day, -i));
@@ -217,7 +211,6 @@ export function buildInsights(input: RawInputs): InsightsData {
     }
     live.forEach((g, i) => {
       if (weights[i] <= 0) return;
-      bump(g.signups, row.day, (row.new_accounts * weights[i]) / total);
       bump(g.sales, row.day, (row.sales_cents * weights[i]) / total);
     });
   }
@@ -256,29 +249,26 @@ export function buildInsights(input: RawInputs): InsightsData {
     days.push({
       day,
       views: viewsByDay.get(day) ?? 0,
-      signups: c?.new_accounts ?? 0,
       trials: c?.free_trials ?? 0,
       sales: c?.sales_count ?? 0,
       salesCents: c?.sales_cents ?? 0,
-      codedSignups: codedByDay.get(day) ?? 0,
       spendCents: spendByDay.get(day) ?? 0,
       posts: postsByDay.get(day) ?? 0,
     });
   }
 
   const posts = all.map((g) => {
-    const keys = new Set([...g.views.keys(), ...g.signups.keys(), ...g.sales.keys(), ...g.cost.keys()]);
+    const keys = new Set([...g.views.keys(), ...g.sales.keys(), ...g.cost.keys()]);
     const daily: PostDay[] = [...keys].sort().map((day) => [
       day,
       g.views.get(day) ?? 0,
-      Math.round((g.signups.get(day) ?? 0) * 100) / 100,
       Math.round(g.sales.get(day) ?? 0),
       g.cost.get(day) ?? 0,
     ]);
     return { ...g.post, daily };
   });
 
-  return { today, days, posts, signupsOn: input.signupsOn, salesOn: input.salesOn };
+  return { today, days, posts, salesOn: input.salesOn };
 }
 
 /* ── Queries ── */
@@ -323,14 +313,13 @@ async function fetchInsights(companyId: string): Promise<InsightsData> {
       ledger: [],
       names: new Map(),
       firstCampaignDay: null,
-      signupsOn: false,
       salesOn: false,
       now,
     });
   }
   const supabase = createServiceClient();
 
-  const [byAssignment, byTask, conversions, ledger, rosterRes, campaignsRes, billingRes, sourceRes] =
+  const [byAssignment, byTask, conversions, ledger, rosterRes, campaignsRes, billingRes] =
     await Promise.all([
       /* posts has no company column: scope through the assignment, then
          pick up legacy posts that only hang off a task. */
@@ -356,7 +345,7 @@ async function fetchInsights(companyId: string): Promise<InsightsData> {
       allRows<RawConversion>((from, to) =>
         supabase
           .from("conversion_daily")
-          .select("creator_id, day, new_accounts, free_trials, sales_count, sales_cents")
+          .select("creator_id, day, free_trials, sales_count, sales_cents")
           .eq("company_id", companyId)
           .order("day")
           .order("id")
@@ -379,11 +368,6 @@ async function fetchInsights(companyId: string): Promise<InsightsData> {
         .select("stripe_account_id, stripe_connected")
         .eq("company_id", companyId)
         .maybeSingle(),
-      supabase
-        .from("company_signup_sources")
-        .select("connected_at")
-        .eq("company_id", companyId)
-        .maybeSingle(),
     ]);
 
   const names = new Map<string, string>();
@@ -398,7 +382,6 @@ async function fetchInsights(companyId: string): Promise<InsightsData> {
   }
 
   const billing = billingRes.data as { stripe_account_id: string | null; stripe_connected: boolean | null } | null;
-  const source = sourceRes.data as { connected_at: string | null } | null;
   const salesOn = Boolean(billing?.stripe_account_id || billing?.stripe_connected);
 
   return buildInsights({
@@ -408,7 +391,6 @@ async function fetchInsights(companyId: string): Promise<InsightsData> {
     ledger,
     names,
     firstCampaignDay,
-    signupsOn: salesOn || Boolean(source?.connected_at),
     salesOn,
     now,
   });

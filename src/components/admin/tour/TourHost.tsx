@@ -45,7 +45,7 @@ const TOUR: TourStep[] = [
     target: "nav-analytics",
     href: null,
     title: "Analytics",
-    body: "Views, sign-ups and sales from every post your creators make.",
+    body: "Views and sales from every post your creators make.",
   },
   {
     target: "nav-team",

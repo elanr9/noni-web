@@ -107,17 +107,16 @@ export async function loadMarket(): Promise<Result<MarketData>> {
       const made = await supabase.rpc("ensure_marketplace_listing" as never);
       if (!made.error && made.data) listing = made.data as unknown as Listing;
     }
-    if (listing && (!listing.tagline?.trim() || !listing.requirements?.trim())) {
-      /* Noni already knows what the company is and who it sells to: the
-         card's one line and who it wants come from the brain, never a form. */
+    if (listing && !listing.tagline?.trim()) {
+      /* Noni already knows what the company is: the card's one line comes
+         from the brain. Who the company sells to is not who it wants as a
+         creator, so the requirements are only ever what the company writes. */
       const { data: survey } = await createServiceClient().from("brain_survey").select("snapshot").eq("company_id", g.companyId).maybeSingle();
       const snap = ((survey as { snapshot?: CompanySnapshot | null } | null)?.snapshot ?? null) || null;
       const live = (item: SnapshotItem | null | undefined) => (item && item.status !== "dismissed" ? item : null);
       const sells = live(snap?.sells);
-      const audience = live(snap?.audience);
       const fill: ListingPatch = {};
       if (!listing.tagline?.trim() && sells) fill.tagline = bulletOf(sells, "sells").slice(0, 140);
-      if (!listing.requirements?.trim() && audience) fill.requirements = bulletOf(audience, "audience").slice(0, 1000);
       if (Object.keys(fill).length) {
         const saved = await supabase.rpc("save_marketplace_listing" as never, { p_id: listing.id, p_patch: fill } as never);
         if (!saved.error && saved.data) listing = saved.data as unknown as Listing;

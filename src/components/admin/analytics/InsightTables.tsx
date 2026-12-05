@@ -1,11 +1,9 @@
 "use client";
 
 /* The ranked tables behind "which posts work": one row per post with its
-   views, the sign-ups and revenue that came in on the creator's code (the
-   only ones that can be tied to a post, hence "Code sign-ups"), what
-   it cost and a plain verdict, and the same numbers rolled up by creator
-   or by format. Click a column to rank by it. Long lists page, they never
-   scroll. */
+   views, the revenue credited to it, what it cost and a plain verdict,
+   and the same numbers rolled up by creator or by format. Click a column
+   to rank by it. Long lists page, they never scroll. */
 import { ArrowDown, ChevronLeft, ChevronRight, ExternalLink, Images, Play } from "lucide-react";
 import { useState } from "react";
 
@@ -14,8 +12,6 @@ import {
   fmtCount,
   fmtMoney,
   fmtMultiple,
-  fmtRate,
-  fmtSignups,
   shortDay,
   sortRows,
   type GroupRow,
@@ -130,11 +126,9 @@ function ViewsBar({ value, max }: { value: number; max: number }) {
 
 export function PostsTable({
   rows,
-  showSignups,
   showRevenue,
 }: {
   rows: PostRow[];
-  showSignups: boolean;
   showRevenue: boolean;
 }) {
   const [sort, setSort] = useState<PostSort>("views");
@@ -142,9 +136,7 @@ export function PostsTable({
 
   const columns: Column[] = [
     { key: "views", label: "Views", show: true },
-    { key: "signups", label: "Code sign-ups", show: showSignups },
-    { key: "signupsPer1k", label: "Per 1k views", show: showSignups },
-    { key: "salesCents", label: "Code revenue", show: showRevenue },
+    { key: "salesCents", label: "Revenue", show: showRevenue },
     { key: "costCents", label: "Cost", show: true },
   ];
   const sorted = sortRows(rows, sort);
@@ -218,16 +210,6 @@ export function PostsTable({
                 <td className="px-2 text-right text-[13.5px] font-bold text-ink">
                   <ViewsBar value={r.views} max={maxViews} />
                 </td>
-                {showSignups ? (
-                  <>
-                    <td className="px-2 text-right text-[13.5px] font-bold text-ink">
-                      {fmtSignups(r.signups)}
-                    </td>
-                    <td className="px-2 text-right text-[13.5px] font-bold text-ink">
-                      {fmtRate(r.signupsPer1k)}
-                    </td>
-                  </>
-                ) : null}
                 {showRevenue ? (
                   <td className="px-2 text-right text-[13.5px] font-bold text-ink">
                     {fmtMoney(r.salesCents)}
@@ -263,19 +245,17 @@ export function PostsTable({
   );
 }
 
-type GroupSort = "posts" | "views" | "viewsPerPost" | "signups" | "signupsPer1k" | "salesCents" | "costCents";
+type GroupSort = "posts" | "views" | "viewsPerPost" | "salesCents" | "costCents";
 
 export function GroupTable({
   rows,
   noun,
-  showSignups,
   showRevenue,
   onOpen,
 }: {
   rows: GroupRow[];
   /** "Creator" or "Format": the first column's name. */
   noun: string;
-  showSignups: boolean;
   showRevenue: boolean;
   /** Makes rows clickable, e.g. through to the creator's profile. */
   onOpen?: (row: GroupRow) => void;
@@ -287,9 +267,7 @@ export function GroupTable({
     { key: "posts", label: "Posts", show: true },
     { key: "views", label: "Views", show: true },
     { key: "viewsPerPost", label: "Views per post", show: true },
-    { key: "signups", label: "Code sign-ups", show: showSignups },
-    { key: "signupsPer1k", label: "Per 1k views", show: showSignups },
-    { key: "salesCents", label: "Code revenue", show: showRevenue },
+    { key: "salesCents", label: "Revenue", show: showRevenue },
     { key: "costCents", label: "Cost", show: true },
   ];
   const sorted = [...rows].sort((a, b) => (b[sort] ?? -1) - (a[sort] ?? -1));
@@ -309,8 +287,6 @@ export function GroupTable({
     if (key === "views") return <ViewsBar value={g.views} max={maxViews} />;
     if (key === "posts") return String(g.posts);
     if (key === "viewsPerPost") return fmtCount(g.viewsPerPost);
-    if (key === "signups") return fmtSignups(g.signups);
-    if (key === "signupsPer1k") return fmtRate(g.signupsPer1k);
     if (key === "salesCents") return fmtMoney(g.salesCents);
     return fmtMoney(g.costCents);
   };

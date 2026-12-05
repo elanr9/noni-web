@@ -150,7 +150,6 @@ interface CreditLedgerRow {
 interface ConversionRow {
   company_id: string;
   day: string;
-  new_accounts: number;
   free_trials: number;
   sales_cents: number;
 }
@@ -322,7 +321,6 @@ function groupPosts(
           tt: { views: 0, saves: 0, likes: 0 },
           ig: { views: 0, saves: 0, likes: 0 },
           sales: 0,
-          signups: 0,
         },
         creatorId,
         rowIds: [],
@@ -454,7 +452,7 @@ async function fetchOpsData(): Promise<OpsDataset> {
       .order("created_at", { ascending: false }),
     supabase
       .from("conversion_daily")
-      .select("company_id, day, new_accounts, free_trials, sales_cents")
+      .select("company_id, day, free_trials, sales_cents")
       .is("creator_id", null)
       .gte("day", monthStartDay),
     supabase
@@ -768,11 +766,10 @@ async function fetchOpsData(): Promise<OpsDataset> {
   const dayOf = (isoDay: string) => Number(isoDay.slice(8, 10));
   const ensureDay = (companyId: string, day: number): DayActivity => {
     const forCompany = (companyDays[companyId] ??= {});
-    return (forCompany[day] ??= { signups: 0, sales: 0, downloads: 0, views: 0 });
+    return (forCompany[day] ??= { sales: 0, downloads: 0, views: 0 });
   };
   for (const row of conversionRows) {
     const entry = ensureDay(row.company_id, dayOf(row.day));
-    entry.signups += row.new_accounts;
     entry.sales += Math.round(row.sales_cents / 100);
     entry.downloads += row.free_trials;
   }

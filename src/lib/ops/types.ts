@@ -97,11 +97,9 @@ export interface Post {
   tt: PlatformStats;
   ig: PlatformStats;
   sales: number;
-  signups: number;
 }
 
 export interface DayActivity {
-  signups: number;
   sales: number;
   downloads: number;
   views: number;

@@ -1,7 +1,7 @@
 "use client";
 
 /* Day-detail modal for the daily-activity calendar (DayModal in the
-   prototype): sales / sign-ups / downloads plus that day's posts. */
+   prototype): sales / views / downloads plus that day's posts. */
 import { Images, Play } from "lucide-react";
 
 import { Label, Modal } from "@/components/kit";
@@ -32,7 +32,7 @@ export function DayModal({
     <Modal title={title} onClose={onClose}>
       <div className="flex gap-3.5 border-b border-line pb-4">
         <Cell label="Sales" value={money(data.sales)} />
-        <Cell label="Sign-ups" value={String(data.signups)} />
+        <Cell label="Views" value={fmtK(data.views)} />
         <Cell label="Downloads" value={String(data.downloads)} />
       </div>
       <Label className="mb-2.5 mt-4 block">Posted that day</Label>

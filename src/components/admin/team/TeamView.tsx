@@ -245,12 +245,6 @@ export function TeamView({
             onToggle={() => toggle("viewFinancials")}
           />
           <AccessToggle
-            label="Sign ups"
-            hint="Attributed sign up counts"
-            on={access.viewSignups}
-            onToggle={() => toggle("viewSignups")}
-          />
-          <AccessToggle
             label="Creator invites"
             hint="Send creator invites from the app"
             on={access.inviteCreators}

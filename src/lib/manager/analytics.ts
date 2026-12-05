@@ -60,7 +60,6 @@ interface PostRow {
 
 interface ConversionRow {
   day: string;
-  new_accounts: number;
   sales_cents: number;
 }
 
@@ -115,7 +114,7 @@ export const listApprovedCreators = cache(
 );
 
 /** The day the company started its first campaign on Noni (YYYY-MM-DD).
-    Sign-ups and sales only count from that day, so Stripe history predating
+    Sales only count from that day, so Stripe history predating
     Noni never shows in Analytics. */
 function firstCampaignDayOf(rows: CampaignDateRow[]): string | null {
   let first: string | null = null;
@@ -146,7 +145,7 @@ async function fetchAnalytics(companyId: string): Promise<ManagerAnalytics> {
         .neq("status", "failed"),
       supabase
         .from("conversion_daily")
-        .select("day, new_accounts, sales_cents")
+        .select("day, sales_cents")
         .eq("company_id", companyId)
         .is("creator_id", null),
       supabase
@@ -299,7 +298,6 @@ async function fetchAnalytics(companyId: string): Promise<ManagerAnalytics> {
     days.push({
       day: key,
       views,
-      signups: conversion?.new_accounts ?? 0,
       salesCents: conversion?.sales_cents ?? 0,
       postIds: postIdsByDay.get(key) ?? [],
     });
@@ -316,14 +314,9 @@ async function fetchAnalytics(companyId: string): Promise<ManagerAnalytics> {
   const totals: ManagerAnalyticsTotals = {
     views: posts.reduce((n, p) => n + p.views, 0),
     posts: posts.length,
-    signups: conversions.reduce((n, c) => n + c.new_accounts, 0),
     viewsDeltaPct: pctDelta(
       sum(last30, (d) => d.views),
       sum(prev30, (d) => d.views),
-    ),
-    signupsDeltaPct: pctDelta(
-      sum(last30, (d) => d.signups),
-      sum(prev30, (d) => d.signups),
     ),
     postsThisWeek: posts.filter((p) => p.day >= weekAgo).length,
   };

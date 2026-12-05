@@ -693,8 +693,8 @@ function storedStatus(status: string): SubscriptionStatus | null {
 }
 
 /* ── Connect OAuth: where the provider sends the admin back ──
-   Stripe and Supabase only accept the redirect addresses registered with
-   them, and those are the live site's. A local dev server therefore runs
+   Stripe only accepts the redirect addresses registered with it, and
+   those are the live site's. A local dev server therefore runs
    the round trip through the live site: same database, so the connection
    shows on localhost after a refresh. */
 

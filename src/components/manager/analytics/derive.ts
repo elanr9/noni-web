@@ -1,6 +1,6 @@
 /* Pure derivation helpers for the /manager analytics surface, ported from
    the mobile app's lib/analytics-api.ts so web and iOS agree on every
-   number: engagement from post_metrics snapshots, sign-ups and sales from
+   number: engagement from post_metrics snapshots, sales from
    conversion_daily, per-post earnings from wallet_ledger bounty credits,
    paid-out totals from payouts, money gated on the Stripe connect day.
    No React, no Supabase; safe to import from server and client code. */
@@ -36,7 +36,6 @@ export interface ManagerAnalyticsDay {
   /** Local calendar day, YYYY-MM-DD. */
   day: string;
   views: number;
-  signups: number;
   salesCents: number;
   postIds: string[];
 }
@@ -44,10 +43,8 @@ export interface ManagerAnalyticsDay {
 export interface ManagerAnalyticsTotals {
   views: number;
   posts: number;
-  signups: number;
   /** Last 30 days vs the 30 before; null until there is a base to compare. */
   viewsDeltaPct: number | null;
-  signupsDeltaPct: number | null;
   postsThisWeek: number;
 }
 

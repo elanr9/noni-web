@@ -1,26 +1,14 @@
 "use client";
 
-/* Views over time above the measure they are compared with (sign-ups, the
-   sign-up rate, revenue). Two panels on one shared time axis rather than
+/* Views over time above the measure they are compared with (revenue or
+   revenue per 1k views). Two panels on one shared time axis rather than
    two scales on one plot, so neither measure distorts the other. Hovering
    a column reads out every number for that day, week or month. */
 import { useEffect, useRef, useState } from "react";
 
-import {
-  fmtCount,
-  fmtMoney,
-  fmtRate,
-  fmtSignups,
-  per1k,
-  type Bucket,
-} from "@/lib/admin/insights";
+import { fmtCount, fmtMoney, per1k, type Bucket } from "@/lib/admin/insights";
 
-export const COMPARE = [
-  "Sign-ups",
-  "Sign-ups per 1k views",
-  "Revenue",
-  "Revenue per 1k views",
-] as const;
+export const COMPARE = ["Revenue", "Revenue per 1k views"] as const;
 export type Compare = (typeof COMPARE)[number];
 
 /* Validated as a pair for colour-blind separation and contrast on white. */
@@ -41,16 +29,8 @@ function niceMax(v: number): number {
 }
 
 function compareValue(b: Bucket, compare: Compare): number | null {
-  if (compare === "Sign-ups") return b.signups;
-  if (compare === "Sign-ups per 1k views") return per1k(b.signups, b.views);
   if (compare === "Revenue") return b.salesCents;
   return per1k(b.salesCents, b.views);
-}
-
-function fmtCompare(v: number | null, compare: Compare): string {
-  if (compare === "Sign-ups") return v === null ? "–" : fmtSignups(v);
-  if (compare === "Sign-ups per 1k views") return fmtRate(v);
-  return fmtMoney(v);
 }
 
 function Panel({
@@ -101,15 +81,14 @@ function bar(x: number, w: number, top: number, bottom: number): string {
 export function TrendChart({
   buckets,
   compare,
-  showCompare,
   showRevenue,
 }: {
   buckets: Bucket[];
   compare: Compare;
-  /** False until a sign-up source is connected: only views are drawn. */
-  showCompare: boolean;
+  /** False until Stripe is connected: only views are drawn. */
   showRevenue: boolean;
 }) {
+  const showCompare = showRevenue;
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(640);
   const [hover, setHover] = useState<number | null>(null);
@@ -177,7 +156,7 @@ export function TrendChart({
       onMouseMove={onMove}
       onMouseLeave={() => setHover(null)}
     >
-      <svg width={width} height={height} className="block" role="img" aria-label="Views and sign-ups over time">
+      <svg width={width} height={height} className="block" role="img" aria-label={showCompare ? "Views and revenue over time" : "Views over time"}>
         {hover !== null ? (
           <rect
             x={PAD.l + band * hover}
@@ -228,7 +207,7 @@ export function TrendChart({
               height={COMPARE_H}
               width={width}
               max={compareMax}
-              fmt={(v) => fmtCompare(v, compare)}
+              fmt={fmtMoney}
             />
             {isRate ? (
               <>
@@ -294,21 +273,15 @@ export function TrendChart({
           {showCompare ? (
             <>
               <TipRow
-                color={compare.startsWith("Sign-ups") ? COMPARE_COLOR : undefined}
-                label="Sign-ups"
-                value={fmtSignups(h.signups)}
-              />
-              <TipRow label="Sign-ups per 1k views" value={fmtRate(per1k(h.signups, h.views))} />
-            </>
-          ) : null}
-          {showCompare && showRevenue ? (
-            <>
-              <TipRow
-                color={compare.startsWith("Revenue") ? COMPARE_COLOR : undefined}
+                color={compare === "Revenue" ? COMPARE_COLOR : undefined}
                 label="Revenue"
                 value={fmtMoney(h.salesCents)}
               />
-              <TipRow label="Revenue per 1k views" value={fmtMoney(per1k(h.salesCents, h.views))} />
+              <TipRow
+                color={compare === "Revenue per 1k views" ? COMPARE_COLOR : undefined}
+                label="Revenue per 1k views"
+                value={fmtMoney(per1k(h.salesCents, h.views))}
+              />
             </>
           ) : null}
           <TipRow label="Posted" value={String(h.posts)} />

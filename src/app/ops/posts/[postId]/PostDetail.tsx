@@ -95,7 +95,6 @@ export function PostDetail({ post }: { post: Post }) {
                 ["Views", fmtK(post.viewsN)],
                 ["Earned", money(post.earned)],
                 ["Sales that day", money(post.sales)],
-                ["Sign-ups that day", String(post.signups)],
               ] as const
             ).map(([l, v]) => (
               <span key={l} className="flex-1">

@@ -356,9 +356,9 @@ function PaidScreen() {
           </svg>
         </Pop>
         <Pop d={0.5} className="mt-[3cqw] flex items-center justify-between rounded-[4cqw] bg-white p-[3.6cqw] shadow-[0_1px_2px_rgba(15,23,32,0.06)]">
-          <span className="text-[4.9cqw] font-bold">Sign ups</span>
+          <span className="text-[4.9cqw] font-bold">Posts</span>
           <span className="text-[5.7cqw] font-extrabold">
-            <CountUp to={4} d={0.6} format={(n) => `${Math.round(n)}`} />
+            <CountUp to={12} d={0.6} format={(n) => `${Math.round(n)}`} />
           </span>
         </Pop>
         <div className="mt-auto pb-[9cqw]">

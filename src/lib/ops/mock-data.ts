@@ -97,29 +97,29 @@ export const SEED_PEOPLE: Person[] = [
 ];
 
 export const SEED_POSTS: Post[] = [
-  { id: "q1", company: "c1", title: "POV: your film session runs itself", creator: "Maya Reyes", format: "Video", viewsN: 122000, earned: 340, date: "Aug 9", day: 9, link: "https://tiktok.com", tt: { views: 84000, saves: 3100, likes: 9200 }, ig: { views: 38000, saves: 1400, likes: 4100 }, sales: 1240, signups: 46 },
-  { id: "q2", company: "c1", title: "3 drills college scouts actually watch", creator: "Jordan Tate", format: "Carousel", viewsN: 98000, earned: 275, date: "Aug 10", day: 10, link: "https://instagram.com", tt: { views: 61000, saves: 2400, likes: 6800 }, ig: { views: 37000, saves: 1900, likes: 3900 }, sales: 980, signups: 31 },
-  { id: "q3", company: "c1", title: "How we cut film review to 10 minutes", creator: "Maya Reyes", format: "Video", viewsN: 87000, earned: 240, date: "Aug 6", day: 6, link: "https://tiktok.com", tt: { views: 52000, saves: 1800, likes: 5100 }, ig: { views: 35000, saves: 1200, likes: 3300 }, sales: 760, signups: 24 },
-  { id: "q4", company: "c1", title: "Sideline setup in 60 seconds", creator: "Devon Kim", format: "Video", viewsN: 64000, earned: 180, date: "Aug 2", day: 2, link: "https://tiktok.com", tt: { views: 41000, saves: 1300, likes: 3600 }, ig: { views: 23000, saves: 800, likes: 2100 }, sales: 510, signups: 15 },
-  { id: "q5", company: "c2", title: "Rating my teammates' custom cleats", creator: "Lena Ortiz", format: "Video", viewsN: 141000, earned: 395, date: "Aug 9", day: 9, link: "https://tiktok.com", tt: { views: 96000, saves: 3800, likes: 11400 }, ig: { views: 45000, saves: 1700, likes: 5200 }, sales: 1080, signups: 38 },
-  { id: "q6", company: "c2", title: "Design your dream cleat in 3 taps", creator: "Sam Whitaker", format: "Carousel", viewsN: 89000, earned: 250, date: "Aug 11", day: 11, link: "https://instagram.com", tt: { views: 51000, saves: 2100, likes: 5900 }, ig: { views: 38000, saves: 2300, likes: 4400 }, sales: 640, signups: 22 },
-  { id: "q7", company: "c2", title: "Unboxing the new colorway", creator: "Priya Nair", format: "Video", viewsN: 76000, earned: 215, date: "Aug 3", day: 3, link: "https://tiktok.com", tt: { views: 49000, saves: 1500, likes: 4300 }, ig: { views: 27000, saves: 900, likes: 2500 }, sales: 540, signups: 18 },
-  { id: "q8", company: "c2", title: "From sketch to cleat in 6 days", creator: "Lena Ortiz", format: "Carousel", viewsN: 58000, earned: 160, date: "Aug 1", day: 1, link: "https://instagram.com", tt: { views: 33000, saves: 1100, likes: 2900 }, ig: { views: 25000, saves: 1300, likes: 2400 }, sales: 280, signups: 9 },
+  { id: "q1", company: "c1", title: "POV: your film session runs itself", creator: "Maya Reyes", format: "Video", viewsN: 122000, earned: 340, date: "Aug 9", day: 9, link: "https://tiktok.com", tt: { views: 84000, saves: 3100, likes: 9200 }, ig: { views: 38000, saves: 1400, likes: 4100 }, sales: 1240 },
+  { id: "q2", company: "c1", title: "3 drills college scouts actually watch", creator: "Jordan Tate", format: "Carousel", viewsN: 98000, earned: 275, date: "Aug 10", day: 10, link: "https://instagram.com", tt: { views: 61000, saves: 2400, likes: 6800 }, ig: { views: 37000, saves: 1900, likes: 3900 }, sales: 980 },
+  { id: "q3", company: "c1", title: "How we cut film review to 10 minutes", creator: "Maya Reyes", format: "Video", viewsN: 87000, earned: 240, date: "Aug 6", day: 6, link: "https://tiktok.com", tt: { views: 52000, saves: 1800, likes: 5100 }, ig: { views: 35000, saves: 1200, likes: 3300 }, sales: 760 },
+  { id: "q4", company: "c1", title: "Sideline setup in 60 seconds", creator: "Devon Kim", format: "Video", viewsN: 64000, earned: 180, date: "Aug 2", day: 2, link: "https://tiktok.com", tt: { views: 41000, saves: 1300, likes: 3600 }, ig: { views: 23000, saves: 800, likes: 2100 }, sales: 510 },
+  { id: "q5", company: "c2", title: "Rating my teammates' custom cleats", creator: "Lena Ortiz", format: "Video", viewsN: 141000, earned: 395, date: "Aug 9", day: 9, link: "https://tiktok.com", tt: { views: 96000, saves: 3800, likes: 11400 }, ig: { views: 45000, saves: 1700, likes: 5200 }, sales: 1080 },
+  { id: "q6", company: "c2", title: "Design your dream cleat in 3 taps", creator: "Sam Whitaker", format: "Carousel", viewsN: 89000, earned: 250, date: "Aug 11", day: 11, link: "https://instagram.com", tt: { views: 51000, saves: 2100, likes: 5900 }, ig: { views: 38000, saves: 2300, likes: 4400 }, sales: 640 },
+  { id: "q7", company: "c2", title: "Unboxing the new colorway", creator: "Priya Nair", format: "Video", viewsN: 76000, earned: 215, date: "Aug 3", day: 3, link: "https://tiktok.com", tt: { views: 49000, saves: 1500, likes: 4300 }, ig: { views: 27000, saves: 900, likes: 2500 }, sales: 540 },
+  { id: "q8", company: "c2", title: "From sketch to cleat in 6 days", creator: "Lena Ortiz", format: "Carousel", viewsN: 58000, earned: 160, date: "Aug 1", day: 1, link: "https://instagram.com", tt: { views: 33000, saves: 1100, likes: 2900 }, ig: { views: 25000, saves: 1300, likes: 2400 }, sales: 280 },
 ];
 
 export const COMPANY_DAYS: CompanyDays = {
   c1: {
-    2: { signups: 15, sales: 510, downloads: 88, views: 64000 },
-    6: { signups: 24, sales: 760, downloads: 132, views: 87000 },
-    9: { signups: 46, sales: 1240, downloads: 210, views: 122000 },
-    10: { signups: 31, sales: 980, downloads: 164, views: 98000 },
-    11: { signups: 12, sales: 310, downloads: 70, views: 31000 },
+    2: { sales: 510, downloads: 88, views: 64000 },
+    6: { sales: 760, downloads: 132, views: 87000 },
+    9: { sales: 1240, downloads: 210, views: 122000 },
+    10: { sales: 980, downloads: 164, views: 98000 },
+    11: { sales: 310, downloads: 70, views: 31000 },
   },
   c2: {
-    1: { signups: 9, sales: 280, downloads: 54, views: 58000 },
-    3: { signups: 18, sales: 540, downloads: 96, views: 76000 },
-    9: { signups: 38, sales: 1080, downloads: 190, views: 141000 },
-    11: { signups: 22, sales: 640, downloads: 120, views: 89000 },
+    1: { sales: 280, downloads: 54, views: 58000 },
+    3: { sales: 540, downloads: 96, views: 76000 },
+    9: { sales: 1080, downloads: 190, views: 141000 },
+    11: { sales: 640, downloads: 120, views: 89000 },
   },
 };
 

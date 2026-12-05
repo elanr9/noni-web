@@ -20,7 +20,7 @@ export const HERO_NOTES: string[] = [
   "Jake sent a new video for review",
   "New brief ready to film",
   "Your post just hit 10k views",
-  "3 new sign ups from Trav's post",
+  "3 new sales from Trav's post",
   "You got paid $45 for 2 posts",
   "Noni wrote 4 new briefs from your brand",
   "Hoku started filming your brief",

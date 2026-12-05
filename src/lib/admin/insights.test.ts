@@ -25,19 +25,17 @@ function day(d: string, over: Partial<InsightDay> = {}): InsightDay {
   return {
     day: d,
     views: 0,
-    signups: 0,
     trials: 0,
     sales: 0,
     salesCents: 0,
-    codedSignups: 0,
     spendCents: 0,
     posts: 0,
     ...over,
   };
 }
 
-function feed(end: string, n: number, views = 100, signups = 1): InsightDay[] {
-  return Array.from({ length: n }, (_, i) => day(addDays(end, -(n - 1 - i)), { views, signups }));
+function feed(end: string, n: number, views = 100): InsightDay[] {
+  return Array.from({ length: n }, (_, i) => day(addDays(end, -(n - 1 - i)), { views }));
 }
 
 function post(id: string, posted: string, daily: InsightPost["daily"], over: Partial<InsightPost> = {}): InsightPost {
@@ -79,7 +77,7 @@ describe("windowFor", () => {
     expect(windowFor(feed("2026-11-21", 40), "Last 30 days").previous).toHaveLength(0);
     expect(windowFor(feed("2026-11-21", 90), "All time").previous).toHaveLength(0);
     expect(windowFor(feed("2026-11-21", 90), "All time").current).toHaveLength(90);
-    const quiet = [...feed("2026-11-01", 10, 0, 0), ...feed("2026-11-21", 20)];
+    const quiet = [...feed("2026-11-01", 10, 0), ...feed("2026-11-21", 20)];
     expect(windowFor(quiet, "All time").current).toHaveLength(20);
   });
 });
@@ -121,13 +119,13 @@ describe("bucketize", () => {
 describe("rankPosts", () => {
   const to = "2026-11-21";
   const posts = [
-    post("hit", "2026-11-01", [["2026-11-02", 10000, 12, 5800, 2000]]),
-    post("ok-a", "2026-11-03", [["2026-11-04", 1200, 1, 0, 1000]]),
-    post("ok-b", "2026-11-05", [["2026-11-06", 1000, 0, 0, 1000]]),
-    post("ok-c", "2026-11-07", [["2026-11-08", 900, 0, 0, 1000]]),
-    post("flop", "2026-11-09", [["2026-11-10", 200, 0, 0, 1000]], { format: "Carousel" }),
-    post("fresh", "2026-11-20", [["2026-11-20", 150, 0, 0, 0]]),
-    post("old", "2026-09-01", [["2026-09-02", 5000, 0, 0, 0]]),
+    post("hit", "2026-11-01", [["2026-11-02", 10000, 5800, 2000]]),
+    post("ok-a", "2026-11-03", [["2026-11-04", 1200, 0, 1000]]),
+    post("ok-b", "2026-11-05", [["2026-11-06", 1000, 0, 1000]]),
+    post("ok-c", "2026-11-07", [["2026-11-08", 900, 0, 1000]]),
+    post("flop", "2026-11-09", [["2026-11-10", 200, 0, 1000]], { format: "Carousel" }),
+    post("fresh", "2026-11-20", [["2026-11-20", 150, 0, 0]]),
+    post("old", "2026-09-01", [["2026-09-02", 5000, 0, 0]]),
   ];
 
   it("ranks by views inside the window and drops posts with nothing in it", () => {
@@ -149,7 +147,7 @@ describe("rankPosts", () => {
       fresh: "New",
     });
     expect(rows[0].multiple).toBeCloseTo(10000 / 1100);
-    expect(rows[0].signupsPer1k).toBeCloseTo(1.2);
+    expect(rows[0].salesCents).toBe(5800);
   });
 
   it("gives no verdict without enough posts to know what usual is", () => {
@@ -159,7 +157,7 @@ describe("rankPosts", () => {
 
   it("judges an old post on its lifetime, not a quiet window", () => {
     const rows = rankPosts(
-      [...posts, post("evergreen", "2026-08-01", [["2026-08-02", 40000, 0, 0, 0], ["2026-11-15", 3, 0, 0, 0]])],
+      [...posts, post("evergreen", "2026-08-01", [["2026-08-02", 40000, 0, 0], ["2026-11-15", 3, 0, 0]])],
       "2026-10-23",
       to,
     );
@@ -232,15 +230,14 @@ describe("buildInsights", () => {
       { ...raw("x", "ax", "zed", "2026-11-10", [["2026-11-11", 9999]]), assignments: { company_id: "other", creator_id: "zed", briefs: null } },
     ],
     conversions: [
-      { creator_id: null, day: "2026-11-13", new_accounts: 10, free_trials: 2, sales_count: 1, sales_cents: 2900 },
-      { creator_id: "maya", day: "2026-11-13", new_accounts: 5, free_trials: 0, sales_count: 1, sales_cents: 2900 },
+      { creator_id: null, day: "2026-11-13", free_trials: 2, sales_count: 1, sales_cents: 2900 },
+      { creator_id: "maya", day: "2026-11-13", free_trials: 0, sales_count: 1, sales_cents: 2900 },
       /* Before the first post: never counted. */
-      { creator_id: null, day: "2026-11-01", new_accounts: 99, free_trials: 0, sales_count: 0, sales_cents: 0 },
+      { creator_id: null, day: "2026-11-01", free_trials: 0, sales_count: 3, sales_cents: 9900 },
     ],
     ledger: [{ post_id: "p1", assignment_id: null, amount_cents: 1000, created_at: "2026-11-11T09:00:00Z" }],
     names: new Map([["maya", "Maya Torres"]]),
     firstCampaignDay: null,
-    signupsOn: true,
     salesOn: true,
     now,
   });
@@ -259,19 +256,18 @@ describe("buildInsights", () => {
   });
 
   it("only counts conversions from the first post on", () => {
-    expect(totalsOf(data.days).signups).toBe(10);
-    expect(at("2026-11-13").codedSignups).toBe(5);
+    expect(totalsOf(data.days).sales).toBe(1);
+    expect(totalsOf(data.days).salesCents).toBe(2900);
   });
 
-  it("splits a creator's coded sign-ups across their posts by recent views", () => {
+  it("splits a creator's coded sales across their posts by recent views", () => {
     const rows = rankPosts(data.posts, "2026-11-01", data.today);
     const a1 = rows.find((r) => r.post.id === "a1")!;
     const a2 = rows.find((r) => r.post.id === "a2")!;
-    /* a1 gained 2000 that week, a2 500: 4 and 1 of the 5. */
-    expect(a1.signups).toBeCloseTo(4);
-    expect(a2.signups).toBeCloseTo(1);
+    /* a1 gained 2000 that week, a2 500: four fifths and one fifth. */
+    expect(a1.salesCents).toBe(2320);
+    expect(a2.salesCents).toBe(580);
     expect(a1.costCents).toBe(1000);
-    expect(a1.salesCents + a2.salesCents).toBe(2900);
   });
 
   it("ends today and reaches back at least 90 days", () => {

@@ -65,7 +65,7 @@ const FAQ = [
   },
   {
     q: "How are sales tracked?",
-    a: "Connect Stripe and Noni tracks sign ups and sales next to every post's views.",
+    a: "Connect Stripe and Noni tracks sales next to every post's views.",
   },
   {
     q: "How do creators get paid?",

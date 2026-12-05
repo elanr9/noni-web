@@ -38,6 +38,23 @@ const GAP = 8;
 
 function MetricTab({ m, on, value, change, onPress }: { m: Metric; on: boolean; value: string; change: number | null; onPress: () => void }) {
   const up = change != null && change > 0;
+  const mark = (
+    <span
+      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition-[background-color,box-shadow] duration-200"
+      style={on ? { background: m.color } : { background: C.card, boxShadow: SHADOW_RAISED }}
+    >
+      {on ? <Check size={13} strokeWidth={3.4} color="#fff" /> : <Plus size={13} strokeWidth={3.4} color={m.color} />}
+    </span>
+  );
+  const delta =
+    change != null ? (
+      <>
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden style={{ transform: up ? undefined : "rotate(180deg)" }}>
+          <path d="M5 1.5 L8.5 6 H6 V8.5 H4 V6 H1.5 Z" fill="currentColor" />
+        </svg>
+        {Math.abs(change) > 999 ? "999+" : Math.abs(change)}%
+      </>
+    ) : null;
   return (
     <button
       type="button"
@@ -45,32 +62,33 @@ function MetricTab({ m, on, value, change, onPress }: { m: Metric; on: boolean; 
       aria-checked={on}
       aria-label={m.label}
       onClick={onPress}
-      className="min-w-0 flex-1 cursor-pointer rounded-xl py-2 pl-3 pr-2 text-left transition-[background-color] duration-200 md:py-2.5 md:pl-4 md:pr-3"
+      className="min-w-0 flex-1 cursor-pointer rounded-xl py-2 pl-3 pr-2 text-left transition-[background-color] duration-200 min-[1150px]:flex min-[1150px]:h-11 min-[1150px]:items-center min-[1150px]:gap-2.5 min-[1150px]:py-0 min-[1150px]:pl-3 min-[1150px]:pr-3.5"
       style={{ background: on ? m.tint : C.grey1, transitionTimingFunction: EASE }}
     >
-      <span className="flex items-center gap-1">
-        <span className="min-w-0 flex-1 truncate text-[12px] font-semibold md:text-[13px]" style={{ color: on ? C.ink : C.grey4 }}>
-          {m.label}
-        </span>
-        <span
-          className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition-[background-color,box-shadow] duration-200"
-          style={on ? { background: m.color } : { background: C.card, boxShadow: SHADOW_RAISED }}
-        >
-          {on ? <Check size={13} strokeWidth={3.4} color="#fff" /> : <Plus size={13} strokeWidth={3.4} color={m.color} />}
-        </span>
+      {/* A laptop has the width for one line, so the height goes to the chart. */}
+      <span className="hidden min-[1150px]:flex">{mark}</span>
+      <span className="hidden min-w-0 flex-1 truncate text-[14px] font-semibold min-[1150px]:block" style={{ color: on ? C.ink : C.grey4 }}>
+        {m.label}
       </span>
-      <span className="mt-0.5 block truncate text-[22px] font-extrabold leading-[26px] tabular-nums md:text-[28px] md:leading-[34px]" style={{ letterSpacing: -0.6, color: C.ink }}>
+      <span className="hidden shrink-0 items-center gap-px text-[12px] font-bold tabular-nums min-[1380px]:flex" style={{ color: up ? C.green : C.grey4 }}>
+        {delta}
+      </span>
+      <span className="hidden shrink-0 text-[20px] font-extrabold tabular-nums min-[1150px]:block" style={{ letterSpacing: -0.4, color: C.ink }}>
         {value}
       </span>
-      <span className="flex h-3.5 items-center gap-px text-[11px] font-bold leading-[14px] tabular-nums md:h-4 md:text-[12px]" style={{ color: up ? C.green : C.grey4 }}>
-        {change != null ? (
-          <>
-            <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden style={{ transform: up ? undefined : "rotate(180deg)" }}>
-              <path d="M5 1.5 L8.5 6 H6 V8.5 H4 V6 H1.5 Z" fill="currentColor" />
-            </svg>
-            {Math.abs(change) > 999 ? "999+" : Math.abs(change)}%
-          </>
-        ) : null}
+
+      {/* A phone stacks them. */}
+      <span className="flex items-center gap-1 min-[1150px]:hidden">
+        <span className="min-w-0 flex-1 truncate text-[12px] font-semibold" style={{ color: on ? C.ink : C.grey4 }}>
+          {m.label}
+        </span>
+        {mark}
+      </span>
+      <span className="mt-0.5 block truncate text-[22px] font-extrabold leading-[26px] tabular-nums min-[1150px]:hidden" style={{ letterSpacing: -0.6, color: C.ink }}>
+        {value}
+      </span>
+      <span className="flex h-3.5 items-center gap-px text-[11px] font-bold leading-[14px] tabular-nums min-[1150px]:hidden" style={{ color: up ? C.green : C.grey4 }}>
+        {delta}
       </span>
     </button>
   );
@@ -132,21 +150,25 @@ export function AnalyticsPane({ today, days, posts, view }: { today: string; day
   const safePage = Math.min(page, pages - 1);
   const slice = top.slice(safePage * perPage, safePage * perPage + perPage);
 
+  const spans = (
+    <PillTabs
+      items={SPANS}
+      value={span}
+      onChange={(s) => {
+        setSpan(s);
+        setSel(null);
+        setHover(null);
+      }}
+    />
+  );
+
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <PillTabs
-        items={SPANS}
-        value={span}
-        onChange={(s) => {
-          setSpan(s);
-          setSel(null);
-          setHover(null);
-        }}
-        className="mb-2.5 shrink-0"
-      />
+      {/* A phone has the range on its own row; a laptop puts it beside the numbers so the chart gets the height. */}
+      <div className="mb-2.5 shrink-0 min-[1150px]:hidden">{spans}</div>
 
       <Card className="flex min-h-0 flex-[1_1_0] flex-col p-2 md:p-2.5">
-        <div className="flex shrink-0 gap-1.5 md:gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 md:gap-2">
           {metrics.map((m) => (
             <MetricTab
               key={m.key}
@@ -157,6 +179,7 @@ export function AnalyticsPane({ today, days, posts, view }: { today: string; day
               onPress={() => toggle(m.key)}
             />
           ))}
+          <div className="hidden shrink-0 pl-1 min-[1150px]:block">{spans}</div>
         </div>
         <div className="min-h-[140px] flex-1 px-1.5 pt-1 md:px-3">
           <MetricChart
@@ -183,7 +206,7 @@ export function AnalyticsPane({ today, days, posts, view }: { today: string; day
         </div>
       </Card>
 
-      <Card className="mt-2.5 flex shrink-0 flex-col overflow-hidden px-3.5 pb-3 md:px-4" style={{ height: "clamp(176px, 27%, 236px)" }}>
+      <Card className="mt-2.5 flex shrink-0 flex-col overflow-hidden px-3.5 pb-3 md:px-4" style={{ height: "clamp(150px, 24%, 220px)" }}>
         <div className="flex h-10 shrink-0 items-center justify-between">
           <div className="flex min-w-0 items-center gap-2">
             <span className="text-[17px] font-extrabold" style={{ letterSpacing: -0.2, color: C.ink }}>

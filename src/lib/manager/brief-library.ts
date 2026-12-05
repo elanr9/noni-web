@@ -161,7 +161,8 @@ export type PlannedPost = {
   index: number;
   title: string;
   type: BriefType;
-  origin: "document" | "new";
+  /** "document": the brief holds this post. "pattern": new, on a shape the brief gave. "new": new, to its rules. */
+  origin: "document" | "pattern" | "new";
   angle: string;
   hook: string;
   /** What the document calls this post, so the writer finds it again. */
@@ -169,7 +170,15 @@ export type PlannedPost = {
   direction?: string;
   /** The example video the brief points to for this post. */
   link?: string;
+  /** Who is on camera, where, the kind of opening and the situation it is about. Sent back as they came. */
+  creator?: string;
+  scene?: string;
+  hookStyle?: string;
+  situation?: string;
 };
+
+/** What is still wrong with a written post after its rewrites: a rule of the brief it breaks, or something it states that the brief does not give. */
+export type PostFlag = { kind: "rule" | "fact"; rule?: string; message: string };
 
 /** A company library file the writer placed on a clip. */
 export type FillMedia = { src: string; poster: string | null; kind: "image" | "video"; label: string; dur: number };
@@ -187,6 +196,8 @@ export type FillResponse = {
   outline_note?: string;
   hooks?: BriefAi["hooks"];
   warnings?: string[];
+  /** Upload brief: what the rule check did to this post. */
+  check?: { rounds?: number; fixed?: number; flags?: PostFlag[] };
   questions?: string[];
   reference_note?: string;
   kill_reason?: string;

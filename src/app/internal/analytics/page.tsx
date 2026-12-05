@@ -6,7 +6,7 @@ import { MOCK_DATASET } from "@/lib/admin/mock-data";
 
 /* Dev preview of Analytics on sample numbers. 404 in production through
    the /internal layout. ?empty=1 shows a company with nothing live and
-   nothing connected; ?signups=0 hides sign-ups and revenue;
+   nothing connected; ?sales=0 hides revenue;
    ?tab= and ?range= pick where it opens. */
 export default async function AnalyticsPreviewPage({
   searchParams,
@@ -15,10 +15,7 @@ export default async function AnalyticsPreviewPage({
 }) {
   const params = await searchParams;
   const insights = params.empty ? emptyInsights() : mockInsights();
-  if (params.signups === "0") {
-    insights.signupsOn = false;
-    insights.salesOn = false;
-  }
+  if (params.sales === "0") insights.salesOn = false;
   return (
     <AdminShell
       companyName={MOCK_DATASET.company.name}

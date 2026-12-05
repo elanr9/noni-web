@@ -296,7 +296,7 @@ function NumberBox({ label, value, onChange, placeholder }: { label: string; val
   );
 }
 
-const EDIT_TABS = ["Card", "Job", "Pay", "Agreement"] as const;
+const EDIT_TABS = ["Card", "Links", "Job", "Pay", "Agreement"] as const;
 type EditTab = (typeof EDIT_TABS)[number];
 
 /* The campaign as creators see it. Tabs inside the modal so it never scrolls. */
@@ -320,6 +320,10 @@ function ListingEditor({
   const [tab, setTab] = useState<EditTab>("Card");
   const [tagline, setTagline] = useState(listing?.tagline ?? "");
   const [requirements, setRequirements] = useState(listing?.requirements ?? "");
+  /* The campaign's links, shown to creators on the campaign page. A new campaign starts with the company's website. */
+  const [site, setSite] = useState(listing ? (listing.website ?? "") : (website ?? ""));
+  const [tiktok, setTiktok] = useState(listing?.tiktok ?? "");
+  const [instagram, setInstagram] = useState(listing?.instagram ?? "");
   const t0 = listing ? withTerms(listing) : DEFAULT_TERMS;
   const [dayMin, setDayMin] = useState(String(t0.posts_per_day_min));
   const [dayMax, setDayMax] = useState(String(t0.posts_per_day_max));
@@ -404,6 +408,10 @@ function ListingEditor({
       title,
       tagline: tagline.trim(),
       requirements: requirements.trim(),
+      /* The server keeps a bare address and bare handles; a pasted profile link is fine. */
+      website: site.trim(),
+      tiktok: tiktok.trim(),
+      instagram: instagram.trim(),
       ...terms,
       spots: spots ? Math.max(1, Number(spots)) : null,
       min_age: Math.max(18, Number(minAge) || 18),
@@ -563,6 +571,12 @@ function ListingEditor({
                 </div>
                 <Field label="One line" value={tagline} onChange={(e) => setTagline(e.target.value.slice(0, 140))} />
                 <TextArea label="Who you want" value={requirements} onChange={(e) => setRequirements(e.target.value.slice(0, 1000))} rows={3} />
+              </>
+            ) : tab === "Links" ? (
+              <>
+                <Field label="Website" value={site} placeholder="yourcompany.com" onChange={(e) => setSite(e.target.value.slice(0, 200))} />
+                <Field label="TikTok" value={tiktok} placeholder="@yourcompany" onChange={(e) => setTiktok(e.target.value.replace(/\s/g, "").slice(0, 120))} />
+                <Field label="Instagram" value={instagram} placeholder="@yourcompany" onChange={(e) => setInstagram(e.target.value.replace(/\s/g, "").slice(0, 120))} />
               </>
             ) : tab === "Job" ? (
               <div className="grid grid-cols-2 gap-3">

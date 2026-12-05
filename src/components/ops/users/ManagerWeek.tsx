@@ -6,7 +6,7 @@ import { AreaChart, Card, Label, SortDropdown } from "@/components/kit";
 import { fmtK, moneyK } from "@/lib/ops/mock-data";
 import type { DayActivity } from "@/lib/ops/types";
 
-const METRICS = ["Views", "Revenue", "Sign-ups"] as const;
+const METRICS = ["Views", "Revenue"] as const;
 type Metric = (typeof METRICS)[number];
 
 /** Sun–Sat days of the current week, clamped to the current month. */
@@ -29,7 +29,7 @@ export function ManagerWeek({ days }: { days: Record<number, DayActivity> }) {
   const pickV = (day: number): number => {
     const x = days[day];
     if (!x) return 0;
-    return metric === "Views" ? x.views : metric === "Revenue" ? x.sales : x.signups;
+    return metric === "Views" ? x.views : x.sales;
   };
   const series = weekDays.map(pickV);
   const labels = weekDays
@@ -38,9 +38,7 @@ export function ManagerWeek({ days }: { days: Record<number, DayActivity> }) {
   const yFmt =
     metric === "Views"
       ? (v: number) => fmtK(v)
-      : metric === "Revenue"
-        ? (v: number) => moneyK(Math.round(v))
-        : (v: number) => String(Math.round(v));
+      : (v: number) => moneyK(Math.round(v));
   return (
     <Card pad={22}>
       <div className="mb-3 flex items-center gap-2.5">

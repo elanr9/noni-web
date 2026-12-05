@@ -1,6 +1,6 @@
 /* Pure analytics maths for /admin/analytics: range slicing, day / week /
-   month buckets, the ratios founders steer by (sign-ups per 1k views,
-   revenue per 1k views, cost per sign-up), per-post and per-creator
+   month buckets, the ratios founders steer by (revenue per 1k views,
+   cost per 1k views), per-post and per-creator
    rankings with a plain verdict, and the "what is working" callouts.
 
    Everything here is derived from real rows shaped by insights-data.ts.
@@ -18,23 +18,19 @@ export interface InsightDay {
   day: string;
   /** Views gained that day across every post. */
   views: number;
-  /** Every sign-up the company had that day. */
-  signups: number;
   trials: number;
   /** Number of sales and their value. */
   sales: number;
   salesCents: number;
-  /** Sign-ups that came in on a creator's code. */
-  codedSignups: number;
   /** Paid to creators that day. */
   spendCents: number;
   /** Posts that went live that day. */
   posts: number;
 }
 
-/** One day of one post: [day, views gained, sign-ups credited, sales cents
-    credited, cents paid for it]. Only days with something on them. */
-export type PostDay = [day: string, views: number, signups: number, salesCents: number, costCents: number];
+/** One day of one post: [day, views gained, sales cents credited, cents
+    paid for it]. Only days with something on them. */
+export type PostDay = [day: string, views: number, salesCents: number, costCents: number];
 
 export interface InsightPost {
   id: string;
@@ -59,8 +55,6 @@ export interface InsightsData {
   /** Continuous, ascending, ending today. */
   days: InsightDay[];
   posts: InsightPost[];
-  /** A sign-up source is connected (the company's database or Stripe). */
-  signupsOn: boolean;
   /** Stripe is connected, so sales exist. */
   salesOn: boolean;
 }
@@ -125,7 +119,7 @@ export function windowFor(days: InsightDay[], range: Range): RangeWindow {
   if (length === null) {
     /* All time starts on the first day anything happened. */
     const first = days.findIndex(
-      (d) => d.views > 0 || d.posts > 0 || d.signups > 0 || d.salesCents > 0 || d.spendCents > 0,
+      (d) => d.views > 0 || d.posts > 0 || d.salesCents > 0 || d.spendCents > 0,
     );
     return { current: first > 0 ? days.slice(first) : days, previous: [], versus: "" };
   }
@@ -139,11 +133,9 @@ export function windowFor(days: InsightDay[], range: Range): RangeWindow {
 
 export interface Totals {
   views: number;
-  signups: number;
   trials: number;
   sales: number;
   salesCents: number;
-  codedSignups: number;
   spendCents: number;
   posts: number;
 }
@@ -151,21 +143,17 @@ export interface Totals {
 export function totalsOf(days: InsightDay[]): Totals {
   const t: Totals = {
     views: 0,
-    signups: 0,
     trials: 0,
     sales: 0,
     salesCents: 0,
-    codedSignups: 0,
     spendCents: 0,
     posts: 0,
   };
   for (const d of days) {
     t.views += d.views;
-    t.signups += d.signups;
     t.trials += d.trials;
     t.sales += d.sales;
     t.salesCents += d.salesCents;
-    t.codedSignups += d.codedSignups;
     t.spendCents += d.spendCents;
     t.posts += d.posts;
   }
@@ -240,11 +228,9 @@ export function bucketize(days: InsightDay[], grain: Grain): Bucket[] {
       out.push(open);
     }
     open.views += d.views;
-    open.signups += d.signups;
     open.trials += d.trials;
     open.sales += d.sales;
     open.salesCents += d.salesCents;
-    open.codedSignups += d.codedSignups;
     open.spendCents += d.spendCents;
     open.posts += d.posts;
   }
@@ -259,10 +245,8 @@ export interface PostRow {
   post: InsightPost;
   /** Inside the window. */
   views: number;
-  signups: number;
   salesCents: number;
   costCents: number;
-  signupsPer1k: number | null;
   /** Every view the post has had up to the end of the window. */
   lifetimeViews: number;
   /** Lifetime views as a multiple of the company's usual post, null
@@ -317,25 +301,21 @@ export function rankPosts(
     if (filter.format && post.format !== filter.format) continue;
     if (filter.creatorId && post.creatorId !== filter.creatorId) continue;
     let views = 0;
-    let signups = 0;
     let salesCents = 0;
     let costCents = 0;
-    for (const [day, v, s, sales, cost] of post.daily) {
+    for (const [day, v, sales, cost] of post.daily) {
       if (day < from || day > to) continue;
       views += v;
-      signups += s;
       salesCents += sales;
       costCents += cost;
     }
-    const active = views > 0 || signups > 0 || salesCents > 0 || costCents > 0;
+    const active = views > 0 || salesCents > 0 || costCents > 0;
     if (!active && post.day < from) continue;
     rows.push({
       post,
       views,
-      signups,
       salesCents,
       costCents,
-      signupsPer1k: per1k(signups, views),
       lifetimeViews: lifetime.get(post.id) ?? 0,
       multiple: null,
       verdict: null,
@@ -354,7 +334,7 @@ export function rankPosts(
   return rows.sort((a, b) => b.views - a.views);
 }
 
-export const POST_SORTS = ["views", "signups", "signupsPer1k", "salesCents", "costCents"] as const;
+export const POST_SORTS = ["views", "salesCents", "costCents"] as const;
 export type PostSort = (typeof POST_SORTS)[number];
 
 export function sortRows<T extends Record<PostSort, number | null>>(rows: T[], by: PostSort): T[] {
@@ -369,8 +349,6 @@ export interface GroupRow {
   posts: number;
   views: number;
   viewsPerPost: number;
-  signups: number;
-  signupsPer1k: number | null;
   salesCents: number;
   costCents: number;
   winners: number;
@@ -392,8 +370,6 @@ export function groupRows(
         posts: 0,
         views: 0,
         viewsPerPost: 0,
-        signups: 0,
-        signupsPer1k: null,
         salesCents: 0,
         costCents: 0,
         winners: 0,
@@ -402,14 +378,12 @@ export function groupRows(
     }
     g.posts += 1;
     g.views += r.views;
-    g.signups += r.signups;
     g.salesCents += r.salesCents;
     g.costCents += r.costCents;
     if (r.verdict === "Winner") g.winners += 1;
   }
   for (const g of groups.values()) {
     g.viewsPerPost = g.posts > 0 ? g.views / g.posts : 0;
-    g.signupsPer1k = per1k(g.signups, g.views);
   }
   return [...groups.values()].sort((a, b) => b.views - a.views);
 }
@@ -422,13 +396,9 @@ export interface Highlight {
   body: string;
 }
 
-/** Creator-code sign-ups need this much behind them before a rate is
-    worth repeating. */
-const MIN_SIGNUPS_FOR_RATE = 3;
-
 /** Up to three plain sentences about what is and is not working in the
     window, strongest first. Empty when there is nothing solid to say. */
-export function highlights(rows: PostRow[], withSignups = true): Highlight[] {
+export function highlights(rows: PostRow[]): Highlight[] {
   const out: Highlight[] = [];
   if (rows.length === 0) return out;
 
@@ -440,24 +410,6 @@ export function highlights(rows: PostRow[], withSignups = true): Highlight[] {
       body:
         `“${top.post.title}” by ${firstName(top.post.creator)}: ${fmtCount(top.views)} views` +
         (top.multiple !== null && top.multiple >= 1.5 ? `, ${fmtMultiple(top.multiple)} your usual post.` : "."),
-    });
-  }
-
-  const converters = withSignups
-    ? rows.filter((r) => r.signups >= MIN_SIGNUPS_FOR_RATE && r.signupsPer1k !== null)
-    : [];
-  if (converters.length > 0) {
-    const best = converters.reduce((a, b) => ((b.signupsPer1k ?? 0) > (a.signupsPer1k ?? 0) ? b : a));
-    const allViews = rows.reduce((n, r) => n + r.views, 0);
-    const allSignups = rows.reduce((n, r) => n + r.signups, 0);
-    const overall = per1k(allSignups, allViews);
-    const lift = overall && best.signupsPer1k ? best.signupsPer1k / overall : null;
-    out.push({
-      tone: "good",
-      title: "Best converter",
-      body:
-        `“${best.post.title}”: ${fmtRate(best.signupsPer1k)} sign-ups per 1k views` +
-        (lift !== null && lift >= 1.3 && best !== top ? `, ${fmtMultiple(lift)} your average.` : "."),
     });
   }
 
@@ -514,12 +466,6 @@ export function fmtRate(n: number | null): string {
   return Math.round(n).toLocaleString("en-US");
 }
 
-/** Sign-ups can be fractional once split across posts. */
-export function fmtSignups(n: number): string {
-  if (n > 0 && n < 10 && Math.abs(n - Math.round(n)) > 0.05) return n.toFixed(1);
-  return Math.round(n).toLocaleString("en-US");
-}
-
 /** Cents as dollars: whole dollars from $10, cents below. Null → "–". */
 export function fmtMoney(cents: number | null): string {
   if (cents === null) return "–";
@@ -532,10 +478,4 @@ export function fmtMoney(cents: number | null): string {
 /** 2.37 → "2.4x". */
 export function fmtMultiple(n: number): string {
   return (n >= 10 ? String(Math.round(n)) : trim(n.toFixed(1))) + "x";
-}
-
-/** "1 per 240 views", or "" when there is nothing to say. */
-export function onePer(views: number, signups: number): string {
-  const each = ratio(views, signups);
-  return each === null ? "" : `1 per ${fmtCount(each)} views`;
 }

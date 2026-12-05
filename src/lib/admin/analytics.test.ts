@@ -126,7 +126,7 @@ describe("postsOnDay", () => {
   });
 
   it("drops ids that match no post", () => {
-    const activity = { views: 0, signups: 0, sales: 0, postIds: ["missing", "q2"] };
+    const activity = { views: 0, sales: 0, postIds: ["missing", "q2"] };
     expect(postsOnDay(MOCK_POSTS, activity).map((q) => q.id)).toEqual(["q2"]);
   });
 });

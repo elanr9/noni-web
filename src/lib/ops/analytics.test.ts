@@ -54,8 +54,8 @@ describe("rangeData", () => {
     expect(rangeData("Last month", C1_SERIES).data).toEqual([118, 140, 156, 170, 188]);
   });
 
-  it("floors synthetic buckets at 0.1 for an empty weekly series", () => {
-    expect(rangeData("Last 7 days", []).data).toEqual([0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1]);
+  it("draws an empty weekly series as zeros", () => {
+    expect(rangeData("Last 7 days", []).data).toEqual([0, 0, 0, 0, 0, 0, 0]);
   });
 });
 

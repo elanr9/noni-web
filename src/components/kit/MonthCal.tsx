@@ -12,9 +12,9 @@ export interface MonthCalProps {
   daysInMonth?: number;
   /** Highlighted day, default 12 (prototype "today"). */
   today?: number;
-  /** "ops" (default) keeps the centered cells with the green sign-ups pill.
+  /** "ops" (default) keeps the centered cells with the day's sales.
       "admin" matches the admin prototype: bordered left-aligned cells, a
-      blue "+sign-ups · $sales" badge, post dots and dimmed future days. */
+      blue "$sales" badge, post dots and dimmed future days. */
   variant?: "ops" | "admin";
   /** Days with posts published, drawn as a blue dot next to the day number.
       Admin variant only. */
@@ -70,11 +70,9 @@ export function MonthCal({
                     <span className="h-1.5 w-1.5 bg-blue-500 rounded-pill" />
                   ) : null}
                 </span>
-                {data ? (
-                  <span className="flex flex-col text-[10.5px] font-bold leading-[1.25] text-blue-700 md:block md:whitespace-nowrap md:text-[11px]">
-                    <span>+{data.signups}</span>
-                    <span className="max-md:hidden"> · </span>
-                    <span>${data.sales.toLocaleString("en-US")}</span>
+                {data && data.sales > 0 ? (
+                  <span className="whitespace-nowrap text-[10.5px] font-bold leading-[1.25] text-blue-700 md:text-[11px]">
+                    ${data.sales.toLocaleString("en-US")}
                   </span>
                 ) : null}
               </button>
@@ -96,13 +94,8 @@ export function MonthCal({
                 {d}
               </span>
               {data ? (
-                <span className="flex items-center gap-1">
-                  <span className="bg-green-soft px-[7px] py-px text-[10.5px] font-bold text-green rounded-pill">
-                    {data.signups}
-                  </span>
-                  <span className="text-[10.5px] font-bold text-slate-400">
-                    {moneyK(data.sales)}
-                  </span>
+                <span className="bg-green-soft px-[7px] py-px text-[10.5px] font-bold text-green rounded-pill">
+                  {moneyK(data.sales)}
                 </span>
               ) : null}
             </button>

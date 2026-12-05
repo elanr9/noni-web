@@ -28,7 +28,7 @@ import {
 } from "@/app/manager/briefs/library-actions";
 import { markLibraryItemUsed } from "@/app/manager/library/actions";
 import { Burst } from "@/components/admin/brain/BrainConfirm";
-import { Card, Field, Modal, PageHead, Pill, SortDropdown, TextArea } from "@/components/kit";
+import { Card, Field, Modal, PageHead, Pill, SortDropdown, Tabs, TextArea } from "@/components/kit";
 import {
   BRIEF_TYPES,
   LONG_TEXT_NOTES,
@@ -51,9 +51,11 @@ import {
   type GuidedState,
   type LongTextState,
   type PlannedPost,
+  type PostFlag,
   type SaveBriefInput,
 } from "@/lib/manager/brief-library";
-import { MAX_FILE_BYTES, MAX_SOURCES, UPLOAD_API, WARM_MS, WRITE_PARALLEL, type UploadApi } from "@/lib/manager/brief-import-client";
+import { MAX_FILE_BYTES, MAX_SOURCES, postsToMake, UPLOAD_API, WARM_MS, WRITE_PARALLEL, type BriefRule, type Understanding, type UploadApi } from "@/lib/manager/brief-import-client";
+import { LINK_API, compactCount, socialLink, type LinkApi, type ReadPhase, type ReferenceRead } from "@/lib/manager/reference-brief-client";
 
 /* Briefs: the library of templates and outlines creators work from, the
    same as the app's Briefs tab. One screen, no scroll: cards page like
@@ -606,10 +608,12 @@ function BriefEditor({
 
 /* ------------------------------------------------------------ upload */
 
-/* Upload brief: add a document, watch its posts get listed and written,
-   open any of them to read and change it, then save the ones you keep.
-   Three views in one modal: pick, posts, review. The document decides how
-   many posts there are. */
+/* Upload brief: add a document, see what Noni took from it (its rules word
+   for word, the posts it holds, what it says about the product, what is
+   missing) and correct that, then watch the posts get pitched and written,
+   open any of them to read and change it, and save the ones you keep.
+   Five views in one modal: pick, reading, understood, posts, review. The
+   brief decides how many posts there are; More posts adds another batch. */
 
 type ImportRow = {
   post: PlannedPost;
@@ -619,7 +623,189 @@ type ImportRow = {
   /** The one line the Outline twin carries. */
   outline: string;
   picked: boolean;
+  /** What the rule check could not put right: a rule still broken, or something the brief does not say. */
+  flags: PostFlag[];
 };
+
+const RULE_LABEL: Record<BriefRule["kind"], string> = {
+  say: "Must say",
+  show: "Must show",
+  never_say: "Never say",
+  never_show: "Never show",
+  tag: "Tags",
+  disclosure: "Disclosure",
+  cta: "Call to action",
+  claim: "Claims",
+  format: "Format",
+  tone: "Tone",
+  other: "Rule",
+};
+const RULES_PER_PAGE = 5;
+const HELD_PER_PAGE = 5;
+const EXAMPLE_LABEL = { script: "Script", template: "Template", idea: "Idea", reference: "Reference" } as const;
+
+/** A rule after the manager changed its words: what code looked for is kept only where the new words still say it. */
+function reworded(rule: BriefRule, text: string): BriefRule {
+  const exact = rule.exact.filter((e) => text.toLowerCase().includes(e.toLowerCase()));
+  return { ...rule, text, byManager: true, exact, need: exact.length ? rule.need : "judge" };
+}
+
+function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (p: number) => void }) {
+  if (pages <= 1) return null;
+  const arrow = "flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-fill-quiet text-slate-500 disabled:cursor-default disabled:opacity-35";
+  return (
+    <>
+      <button type="button" aria-label="Previous" disabled={page === 0} onClick={() => onPage(page - 1)} className={arrow}>
+        <ChevronLeft size={16} />
+      </button>
+      <span className="text-[13px] font-bold tabular-nums text-slate-400">
+        {page + 1} of {pages}
+      </span>
+      <button type="button" aria-label="Next" disabled={page >= pages - 1} onClick={() => onPage(page + 1)} className={arrow}>
+        <ChevronRight size={16} />
+      </button>
+    </>
+  );
+}
+
+/* What Noni took from the brief, for the manager to correct before a post is
+   made. Tabs instead of a long page: the rules, the posts it will make, the
+   product, and what is missing when something is. */
+function Understood({ u, setU, onBack, onMake, onClose }: { u: Understanding; setU: (u: Understanding) => void; onBack: () => void; onMake: () => void; onClose: () => void }) {
+  const count = postsToMake(u);
+  const held = u.examples.filter((e) => e.kind !== "reference");
+  const tabs = [`Rules ${u.rules.length}`, count ? `Posts ${count}` : "Posts", "Product", ...(u.gaps.length ? [`Missing ${u.gaps.length}`] : [])];
+  const [tab, setTab] = useState(0);
+  const [page, setPage] = useState(0);
+  const [editing, setEditing] = useState<string | null>(null);
+  const at = Math.min(tab, tabs.length - 1);
+  const name = tabs[at].split(" ")[0];
+
+  const rulePages = Math.max(1, Math.ceil(u.rules.length / RULES_PER_PAGE));
+  const rulePage = Math.min(page, rulePages - 1);
+  const setRule = (id: string, text: string) => setU({ ...u, rules: u.rules.map((r) => (r.id === id ? reworded(r, text) : r)) });
+  const addRule = () => {
+    const id = `m${uid()}`;
+    setU({ ...u, rules: [...u.rules, { id, kind: "other", text: "", applies: "", need: "judge", where: "anywhere", exact: [], byManager: true }] });
+    setPage(Math.ceil((u.rules.length + 1) / RULES_PER_PAGE) - 1);
+    setEditing(id);
+  };
+  /* A rule left empty is not a rule. */
+  const stopEditing = () => {
+    setEditing(null);
+    if (u.rules.some((r) => !r.text.trim())) setU({ ...u, rules: u.rules.filter((r) => r.text.trim()) });
+  };
+
+  /* The posts tab lists what the batch is built from: the posts the brief holds, or what it wants posts about. */
+  const sources = held.length ? held.map((e) => ({ key: e.name, type: e.type as BriefType | null, title: e.name, meta: EXAMPLE_LABEL[e.kind] })) : u.angles.map((a) => ({ key: a, type: null, title: a, meta: "" }));
+  const heldPages = Math.max(1, Math.ceil(sources.length / HELD_PER_PAGE));
+  const heldPage = Math.min(page, heldPages - 1);
+
+  return (
+    <Modal title="Noni read your brief" onClose={onClose} width={600}>
+      <Tabs
+        tabs={tabs}
+        active={tabs[at]}
+        onSelect={(t) => {
+          stopEditing();
+          setTab(tabs.indexOf(t));
+          setPage(0);
+        }}
+      />
+      <div key={name} className="animate-om-fade" style={{ minHeight: 340 }}>
+        {name === "Rules" ? (
+          <div className="flex flex-col gap-1.5">
+            {u.rules.slice(rulePage * RULES_PER_PAGE, rulePage * RULES_PER_PAGE + RULES_PER_PAGE).map((r) => (
+              <div key={r.id} className="flex items-start gap-3 rounded-[12px] border border-line bg-white py-2.5 pl-3.5 pr-2">
+                <span className={`w-[92px] shrink-0 pt-[1px] text-[11.5px] font-extrabold uppercase tracking-wide ${r.kind === "never_say" || r.kind === "never_show" ? "text-danger" : "text-blue-700"}`}>{RULE_LABEL[r.kind]}</span>
+                {editing === r.id ? (
+                  <textarea
+                    autoFocus
+                    value={r.text}
+                    rows={2}
+                    onChange={(e) => setRule(r.id, e.target.value.slice(0, 600))}
+                    onBlur={stopEditing}
+                    className="min-w-0 flex-1 resize-none rounded-[8px] border border-blue-300 bg-white px-2 py-1 text-[13.5px] font-semibold leading-snug text-ink outline-none"
+                  />
+                ) : (
+                  <button type="button" onClick={() => setEditing(r.id)} title={r.text} className="line-clamp-2 min-w-0 flex-1 cursor-text text-left text-[13.5px] font-semibold leading-snug text-ink">
+                    {r.text}
+                    {r.applies ? <span className="text-slate-400"> ({r.applies})</span> : null}
+                  </button>
+                )}
+                <button type="button" aria-label="Remove rule" onClick={() => setU({ ...u, rules: u.rules.filter((x) => x.id !== r.id) })} className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-slate-400 hover:bg-fill-quiet hover:text-ink">
+                  <X size={14} />
+                </button>
+              </div>
+            ))}
+            {!u.rules.length ? <div className="rounded-[12px] bg-fill-quiet px-4 py-6 text-center text-[13.5px] font-bold text-slate-400">No rules in this brief</div> : null}
+          </div>
+        ) : null}
+
+        {name === "Posts" ? (
+          <div className="flex flex-col gap-1.5">
+            <div className="mb-1 flex items-baseline gap-2">
+              <span className="text-[30px] font-extrabold leading-none tabular-nums text-ink">{count ?? "One per idea"}</span>
+              {count ? <span className="text-[13.5px] font-bold text-slate-400">{u.asked > 0 ? "asked for" : "in the brief"}</span> : null}
+            </div>
+            {sources.slice(heldPage * HELD_PER_PAGE, heldPage * HELD_PER_PAGE + HELD_PER_PAGE).map((x) => (
+              <div key={x.key} className="flex items-center gap-3 rounded-[12px] border border-line bg-white py-2 pl-3 pr-3">
+                {x.type ? <TypeTile type={x.type} size={32} /> : null}
+                <span className="min-w-0 flex-1 truncate text-[13.5px] font-bold text-ink">{x.title}</span>
+                {x.meta ? <span className="shrink-0 text-[12px] font-bold text-slate-400">{x.meta}</span> : null}
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        {name === "Product" ? (
+          <div className="flex flex-col gap-3">
+            <Field label="Name" value={u.productName} onChange={(e) => setU({ ...u, productName: e.target.value.slice(0, 80) })} />
+            <TextArea label="What it is" value={u.product} onChange={(e) => setU({ ...u, product: e.target.value.slice(0, 2400) })} rows={3} />
+            <div className="grid grid-cols-2 gap-3">
+              <TextArea label="Who it is for" value={u.audience} onChange={(e) => setU({ ...u, audience: e.target.value.slice(0, 1200) })} rows={3} />
+              <TextArea label="How to sound" value={u.tone} onChange={(e) => setU({ ...u, tone: e.target.value.slice(0, 1200) })} rows={3} />
+            </div>
+          </div>
+        ) : null}
+
+        {name === "Missing" ? (
+          <div className="flex flex-col gap-3">
+            {u.gaps.map((g, i) => (
+              <Field key={g.question} label={g.question} value={g.answer ?? ""} onChange={(e) => setU({ ...u, gaps: u.gaps.map((x, j) => (j === i ? { ...x, answer: e.target.value.slice(0, 600) } : x)) })} />
+            ))}
+          </div>
+        ) : null}
+      </div>
+      <div className="mt-4 flex items-center gap-2">
+        {name === "Rules" ? (
+          <>
+            <Pager page={rulePage} pages={rulePages} onPage={setPage} />
+            <Pill variant="quiet" size="sm" icon={Plus} onClick={addRule}>
+              Add rule
+            </Pill>
+          </>
+        ) : name === "Posts" ? (
+          <Pager page={heldPage} pages={heldPages} onPage={setPage} />
+        ) : (
+          <Pill variant="ghost" size="sm" icon={ChevronLeft} onClick={onBack}>
+            Back
+          </Pill>
+        )}
+        <span className="flex-1" />
+        <Pill
+          icon={Sparkles}
+          onClick={() => {
+            stopEditing();
+            onMake();
+          }}
+        >
+          {count ? `Make ${postsLabel(count)}` : "Make posts"}
+        </Pill>
+      </div>
+    </Modal>
+  );
+}
 
 const ACCEPT = ".pdf,.docx,.pptx,.xlsx,.rtf,.txt,.md,.csv,image/jpeg,image/png,image/webp";
 const ROWS_PER_PAGE = 6;
@@ -645,7 +831,11 @@ function UploadBrief({
 }) {
   const [files, setFiles] = useState<{ id: string; file: File }[]>([]);
   const [link, setLink] = useState("");
-  const [stage, setStage] = useState<"pick" | "posts">("pick");
+  const [stage, setStage] = useState<"pick" | "reading" | "understood" | "posts">("pick");
+  const [understanding, setUnderstanding] = useState<Understanding | null>(null);
+  const [parts, setParts] = useState<{ done: number; of: number } | null>(null);
+  /** Another batch was asked for and the brief had nothing new to give. */
+  const [dry, setDry] = useState(false);
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [planning, setPlanning] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -695,10 +885,10 @@ function UploadBrief({
         const res = await api.write(to, post);
         if (run.current !== id) return;
         if (post.type === "Long Text") {
-          patch(post.index, { status: "done", picked: true, lt: { title: (res.title || post.title).trim(), onScreen: (res.clips?.[0]?.onScreen ?? "").trim(), notes: LONG_TEXT_NOTES, doc: null } });
+          patch(post.index, { status: "done", picked: true, flags: res.check?.flags ?? [], lt: { title: (res.title || post.title).trim(), onScreen: (res.clips?.[0]?.onScreen ?? "").trim(), notes: LONG_TEXT_NOTES, doc: null } });
         } else {
           const g = guidedFromFill(res, { ...emptyGuided(), title: post.title, link: post.link ?? "" }, post.type);
-          patch(post.index, { status: "done", picked: true, g, outline: (res.outline_note ?? "").trim() });
+          patch(post.index, { status: "done", picked: true, flags: res.check?.flags ?? [], g, outline: (res.outline_note ?? "").trim() });
         }
         return;
       } catch {
@@ -733,6 +923,7 @@ function UploadBrief({
     while (active.current < WRITE_PARALLEL && queue.current.length) begin(queue.current.shift()!);
   };
 
+  /* Reads the brief and stops: nothing is made until the manager has seen what was understood. */
   const read = async () => {
     const url = link.trim();
     if (!files.length && !url) {
@@ -751,33 +942,58 @@ function UploadBrief({
     setRows([]);
     setPage(0);
     setReview(null);
+    setParts(null);
+    setDry(false);
+    setUnderstanding(null);
+    setStage("reading");
+    try {
+      const got = await api.read(companyId, files.map((f) => f.file), url, {
+        signal: stop.current.signal,
+        onSkipped: (reasons) => run.current === id && setNotes(reasons),
+        onPart: (done, of) => run.current === id && setParts({ done, of }),
+      });
+      if (run.current !== id) return;
+      importId.current = got.importId;
+      setUnderstanding(got.understanding);
+      setStage("understood");
+    } catch (e) {
+      if (run.current !== id) return;
+      run.current += 1;
+      setError(e instanceof Error && e.message ? e.message : "That did not work. Try again.");
+      setStage("pick");
+    }
+  };
+
+  /* Pitches the posts from what the manager confirmed, or another batch from the same brief. Each is written as it is found. */
+  const pitch = async (more: boolean) => {
+    const to = importId.current;
+    if (!to || planning) return;
+    const id = run.current;
+    stop.current = new AbortController();
+    setError(null);
+    setDry(false);
     setPlanning(true);
     setStage("posts");
     let seen = 0;
     try {
-      await api.plan(companyId, files.map((f) => f.file), url, {
+      await api.pitch(to, more ? null : understanding, more, {
         signal: stop.current.signal,
-        onSkipped: (reasons) => run.current === id && setNotes(reasons),
         onPost: (post) => {
           if (run.current !== id) return;
           seen += 1;
-          setRows((list) => (list.some((r) => r.post.index === post.index) ? list : [...list, { post, status: "queued", g: null, lt: null, outline: "", picked: true }]));
+          setRows((list) => (list.some((r) => r.post.index === post.index) ? list : [...list, { post, status: "queued", g: null, lt: null, outline: "", picked: true, flags: [] }]));
+          if (more) setPage(Math.floor(post.index / ROWS_PER_PAGE));
           queue.current.push(post);
           pump(id);
         },
-        onReady: (to) => {
-          if (run.current !== id) return;
-          importId.current = to;
-          pump(id);
-        },
       });
+      if (run.current === id && more && !seen) setDry(true);
     } catch (e) {
       if (run.current !== id) return;
-      /* Posts already found and writable are kept; with none, back to the start with the reason. */
-      if (!seen || !importId.current) {
-        run.current += 1;
+      /* Posts already found are kept; with none, back to what was understood with the reason. */
+      if (!seen) {
         setError(e instanceof Error && e.message ? e.message : "That did not work. Try again.");
-        setStage("pick");
+        if (!more) setStage("understood");
       }
     } finally {
       if (run.current === id) setPlanning(false);
@@ -844,6 +1060,16 @@ function UploadBrief({
               <Field label="Title" value={title} onChange={(e) => setTitle(e.target.value.slice(0, 140))} />
             </div>
           </div>
+          {r.flags.length ? (
+            <div className="mb-3 flex flex-col gap-1 rounded-[12px] bg-danger/8 px-3.5 py-2.5">
+              {r.flags.slice(0, 3).map((f, i) => (
+                <div key={i} className="text-[12.5px] font-semibold leading-snug text-danger">
+                  {f.kind === "rule" && f.rule ? <span className="font-extrabold">{f.rule} </span> : null}
+                  {f.message}
+                </div>
+              ))}
+            </div>
+          ) : null}
           {r.lt ? (
             <TextArea label="On screen" value={r.lt.onScreen} onChange={(e) => patch(r.post.index, { lt: { ...r.lt!, onScreen: e.target.value } })} rows={8} />
           ) : (
@@ -872,12 +1098,57 @@ function UploadBrief({
   }
 
   /* ---- posts: listed the moment they are found, written at the same time ---- */
+  if (stage === "understood" && understanding) {
+    return (
+      <>
+        <Understood
+          u={understanding}
+          setU={setUnderstanding}
+          onClose={onClose}
+          onBack={() => {
+            run.current += 1;
+            setStage("pick");
+          }}
+          onMake={() => void pitch(false)}
+        />
+      </>
+    );
+  }
+
+  /* ---- reading: a long brief is read in parts ---- */
+  if (stage === "reading") {
+    const progress = parts?.of ? 0.1 + 0.85 * (parts.done / parts.of) : 0.1;
+    return (
+      <Modal title="Reading brief" onClose={onClose} width={560}>
+        <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-fill-quiet">
+          <div className="h-full rounded-full bg-blue-500 transition-[width] duration-700" style={{ width: `${Math.round(progress * 100)}%` }} />
+        </div>
+        {notes.map((n) => (
+          <div key={n} className="mb-2 text-[13px] font-semibold text-danger">
+            {n}
+          </div>
+        ))}
+        <div className="flex flex-col gap-1.5" style={{ minHeight: ROWS_PER_PAGE * 62 }}>
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-[54px] animate-pulse rounded-[12px] bg-fill-quiet" />
+          ))}
+        </div>
+        <div className="mt-4 flex items-center gap-2">
+          <span className="flex-1" />
+          <Pill loading disabled>
+            {parts && parts.of > 1 ? `Part ${Math.min(parts.of, parts.done + 1)} of ${parts.of}` : "Reading"}
+          </Pill>
+        </div>
+      </Modal>
+    );
+  }
+
   if (stage === "posts") {
     const reading = !rows.length;
     const pages = Math.max(1, Math.ceil(rows.length / ROWS_PER_PAGE));
     const safePage = Math.min(page, pages - 1);
     const shown = rows.slice(safePage * ROWS_PER_PAGE, safePage * ROWS_PER_PAGE + ROWS_PER_PAGE);
-    const heading = reading ? "Reading brief" : working ? `Writing ${postsLabel(rows.length)}` : `${postsLabel(done.length)} ready`;
+    const heading = reading ? "Finding posts" : working ? `Writing ${postsLabel(rows.length)}` : `${postsLabel(done.length)} ready`;
     const progress = !working ? 1 : reading ? 0.08 : 0.12 + (planning ? 0.7 : 0.84) * (settled / rows.length);
     return (
       <Modal title={heading} onClose={onClose} width={560}>
@@ -899,7 +1170,9 @@ function UploadBrief({
                   <TypeTile type={r.post.type} size={36} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[14px] font-extrabold text-ink">{title}</span>
-                    <span className={`block truncate text-[12px] font-semibold ${r.status === "failed" ? "text-danger" : "text-slate-400"}`}>{r.status === "failed" ? "Not written" : ready ? rowMeta(r) : r.post.type}</span>
+                    <span className={`block truncate text-[12px] font-semibold ${r.status === "failed" || (ready && r.flags.length) ? "text-danger" : "text-slate-400"}`}>
+                      {r.status === "failed" ? "Not written" : ready ? (r.flags.length ? `${rowMeta(r)}, ${r.flags.length} to check` : rowMeta(r)) : r.post.type}
+                    </span>
                   </span>
                 </button>
                 {r.status === "failed" ? (
@@ -928,22 +1201,16 @@ function UploadBrief({
         </div>
         {error ? <div className="mt-3 text-[13px] font-semibold text-danger">{error}</div> : null}
         <div className="mt-4 flex items-center gap-2">
-          {pages > 1 ? (
-            <>
-              <button type="button" aria-label="Previous" disabled={safePage === 0} onClick={() => setPage(safePage - 1)} className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-fill-quiet text-slate-500 disabled:cursor-default disabled:opacity-35">
-                <ChevronLeft size={16} />
-              </button>
-              <span className="text-[13px] font-bold tabular-nums text-slate-400">
-                {safePage + 1} of {pages}
-              </span>
-              <button type="button" aria-label="Next" disabled={safePage >= pages - 1} onClick={() => setPage(safePage + 1)} className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-fill-quiet text-slate-500 disabled:cursor-default disabled:opacity-35">
-                <ChevronRight size={16} />
-              </button>
-            </>
+          <Pager page={safePage} pages={pages} onPage={setPage} />
+          {!working && rows.length && !dry ? (
+            <Pill variant="quiet" size="sm" icon={Plus} onClick={() => void pitch(true)}>
+              More posts
+            </Pill>
           ) : null}
+          {dry ? <span className="text-[13px] font-bold text-slate-400">No new ideas left</span> : null}
           <span className="flex-1" />
           <Pill icon={Check} loading={saving} disabled={working || !chosen.length} onClick={() => void saveAll()}>
-            {working ? (reading ? "Reading" : `${settled} of ${rows.length} written`) : chosen.length ? `Save ${postsLabel(chosen.length)}` : "Pick a post"}
+            {working ? (reading ? "Finding posts" : `${settled} of ${rows.length} written`) : chosen.length ? `Save ${postsLabel(chosen.length)}` : "Pick a post"}
           </Pill>
         </div>
       </Modal>
@@ -996,7 +1263,230 @@ function UploadBrief({
             Cancel
           </Pill>
           <Pill icon={Sparkles} disabled={!files.length && !link.trim()} onClick={() => void read()}>
-            Write posts
+            Read brief
+          </Pill>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/* ------------------------------------------------------------ add link */
+
+/* Add link: paste a TikTok or Instagram post, say what to change if anything,
+   and get that post rebuilt for this company. Three views in one modal: the
+   link, the reading and writing, then the post to read, change and save.
+   Nobody picks a post type: the post decides it. */
+
+const READING: Record<ReadPhase, string> = {
+  reading: "Opening the post",
+  transcribing: "Listening to it",
+  sampling_frames: "Watching it",
+  reading_slides: "Reading the slides",
+  analyzing: "Breaking it down",
+};
+const READ_AT: Record<ReadPhase, number> = { reading: 0.12, transcribing: 0.3, sampling_frames: 0.45, reading_slides: 0.4, analyzing: 0.62 };
+
+function readMeta(read: ReferenceRead): string {
+  return [
+    read.author ? `@${read.author}` : null,
+    read.media === "slideshow" ? (read.slides ? `${read.slides} slides` : null) : read.seconds ? `${read.seconds} seconds` : null,
+    read.views ? `${compactCount(read.views)} views` : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+type LinkDraft = { type: BriefType; g: GuidedState | null; lt: LongTextState | null; outline: string };
+
+function AddLink({ api = LINK_API, onClose, onSaved }: { api?: LinkApi; onClose: () => void; onSaved: (list: Brief[], ids: string[]) => void }) {
+  const [link, setLink] = useState("");
+  const [note, setNote] = useState("");
+  const [stage, setStage] = useState<"pick" | "making" | "review">("pick");
+  const [phase, setPhase] = useState<ReadPhase>("reading");
+  const [read, setRead] = useState<ReferenceRead | null>(null);
+  const [draft, setDraft] = useState<LinkDraft | null>(null);
+  const [rewriting, setRewriting] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  /* One run at a time: a run that was left must not land on a newer one. */
+  const run = useRef(0);
+  const stop = useRef<AbortController | null>(null);
+  useEffect(
+    () => () => {
+      run.current += 1;
+      stop.current?.abort();
+    },
+    [],
+  );
+
+  const url = socialLink(link);
+
+  const write = async (to: string, changes: string): Promise<LinkDraft> => {
+    const res = await api.write(to, changes);
+    if (res.type === "Long Text") {
+      return { type: res.type, g: null, outline: "", lt: { title: (res.title ?? "").trim(), onScreen: (res.clips?.[0]?.onScreen ?? "").trim(), notes: LONG_TEXT_NOTES, doc: null } };
+    }
+    return { type: res.type, lt: null, outline: (res.outline_note ?? "").trim(), g: guidedFromFill(res, { ...emptyGuided(), link: to, linkNotes: changes }, res.type) };
+  };
+
+  const start = async () => {
+    if (!url) {
+      setError("Paste a TikTok or Instagram link.");
+      return;
+    }
+    run.current += 1;
+    const id = run.current;
+    stop.current?.abort();
+    stop.current = new AbortController();
+    setError(null);
+    setPhase("reading");
+    setRead(null);
+    setDraft(null);
+    setStage("making");
+    try {
+      const seen = await api.read(url, { signal: stop.current.signal, onPhase: (p) => run.current === id && setPhase(p) });
+      if (run.current !== id) return;
+      setRead(seen);
+      let made: LinkDraft | null = null;
+      /* A write that drops is tried once more before the manager is asked to. */
+      for (let attempt = 0; attempt < 2 && !made; attempt += 1) {
+        try {
+          made = await write(url, note.trim());
+        } catch (e) {
+          if (run.current !== id) return;
+          if (attempt === 1) throw e;
+        }
+      }
+      if (run.current !== id || !made) return;
+      setDraft(made);
+      setStage("review");
+    } catch (e) {
+      if (run.current !== id) return;
+      run.current += 1;
+      setError(e instanceof Error && e.message && e.message !== "stopped" ? e.message : "That did not work. Try again.");
+      setStage("pick");
+    }
+  };
+
+  /* Another take on the same post: the reading is kept, only the writing runs again. */
+  const rewrite = async () => {
+    if (!url || rewriting) return;
+    run.current += 1;
+    const id = run.current;
+    setRewriting(true);
+    setError(null);
+    try {
+      const made = await write(url, note.trim());
+      if (run.current === id) setDraft(made);
+    } catch {
+      if (run.current === id) setError("That did not write. Try again.");
+    } finally {
+      if (run.current === id) setRewriting(false);
+    }
+  };
+
+  const save = async () => {
+    if (saving || !draft) return;
+    setSaving(true);
+    setError(null);
+    const input: SaveBriefInput = draft.lt ? longTextSaveInput(uid(), draft.lt) : { ...guidedSaveInput(uid(), draft.type, draft.g!), outlineNotes: draft.outline || undefined };
+    const res = await saveBriefs([input]);
+    if (!res.ok) {
+      setError(res.error);
+      setSaving(false);
+      return;
+    }
+    run.current += 1;
+    onSaved(res.data, [input.id]);
+  };
+
+  if (stage === "review" && draft) {
+    const title = draft.lt ? draft.lt.title : draft.g!.title;
+    const setTitle = (t: string) => setDraft((d) => (d ? (d.lt ? { ...d, lt: { ...d.lt, title: t } } : { ...d, g: { ...d.g!, title: t } }) : d));
+    return (
+      <Modal title={draft.type} onClose={onClose} width={760}>
+        <div className={`animate-om-fade ${rewriting ? "pointer-events-none opacity-50" : ""}`}>
+          <div className="mb-3 flex items-end gap-3">
+            <TypeTile type={draft.type} size={40} />
+            <div className="flex-1">
+              <Field label="Title" value={title} onChange={(e) => setTitle(e.target.value.slice(0, 140))} />
+            </div>
+          </div>
+          {draft.lt ? (
+            <TextArea label="On screen" value={draft.lt.onScreen} onChange={(e) => setDraft((d) => (d?.lt ? { ...d, lt: { ...d.lt, onScreen: e.target.value } } : d))} rows={8} />
+          ) : (
+            <GuidedEditor type={draft.type} g={draft.g!} setG={(g) => setDraft((d) => (d ? { ...d, g } : d))} />
+          )}
+        </div>
+        {error ? <div className="mt-3 text-[13px] font-semibold text-danger">{error}</div> : null}
+        <div className="mt-5 flex items-center gap-2">
+          <Pill variant="quiet" icon={Sparkles} loading={rewriting} disabled={saving} onClick={() => void rewrite()}>
+            Rewrite
+          </Pill>
+          <span className="flex-1" />
+          <Pill icon={Check} loading={saving} disabled={rewriting} onClick={() => void save()}>
+            Save
+          </Pill>
+        </div>
+      </Modal>
+    );
+  }
+
+  if (stage === "making") {
+    const progress = read ? 0.82 : READ_AT[phase];
+    return (
+      <Modal title={read ? "Writing your post" : READING[phase]} onClose={onClose} width={520}>
+        <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-fill-quiet">
+          <div className="h-full rounded-full bg-blue-500 transition-[width] ease-out" style={{ width: `${Math.round(progress * 100)}%`, transitionDuration: read ? "40s" : "9s" }} />
+        </div>
+        <div className="flex flex-col gap-1.5" style={{ minHeight: 124 }}>
+          <div className="flex items-center gap-3 rounded-[12px] border border-line bg-white py-2 pl-3 pr-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-fill-quiet text-slate-500">
+              <Link2 size={16} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[14px] font-extrabold text-ink">{(url ?? "").replace(/^https?:\/\/(www\.)?/, "").split("?")[0]}</span>
+              {read ? <span className="block truncate text-[12px] font-semibold text-slate-400">{readMeta(read)}</span> : <span className="mt-1 block h-3 w-28 animate-pulse rounded-full bg-fill-quiet" />}
+            </span>
+            {read ? <Check size={18} strokeWidth={3} className="shrink-0 text-green" /> : <span className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-blue-200 border-t-blue-600" />}
+          </div>
+          {read ? (
+            <div className="flex animate-om-fade items-center gap-3 rounded-[12px] border border-line bg-white py-2 pl-3 pr-3">
+              <TypeTile type={read.type} size={36} />
+              <span className="min-w-0 flex-1 truncate text-[14px] font-extrabold text-ink">{read.type}</span>
+              <span className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-blue-200 border-t-blue-600" />
+            </div>
+          ) : null}
+        </div>
+      </Modal>
+    );
+  }
+
+  return (
+    <Modal title="Add link" onClose={onClose} width={520}>
+      <div className="flex flex-col gap-3">
+        <Field
+          label="TikTok or Instagram link"
+          value={link}
+          autoFocus
+          onChange={(e) => {
+            setError(null);
+            /* A share message lands as text around the address: keep the address. */
+            const t = e.target.value;
+            setLink(t.length - link.length > 12 ? (socialLink(t) ?? t) : t);
+          }}
+          type="url"
+        />
+        <TextArea label="What to change" optional value={note} onChange={(e) => setNote(e.target.value.slice(0, 600))} rows={3} />
+        {error ? <div className="text-[13px] font-semibold text-danger">{error}</div> : null}
+        <div className="mt-2 flex justify-end gap-2">
+          <Pill variant="quiet" onClick={onClose}>
+            Cancel
+          </Pill>
+          <Pill icon={Sparkles} disabled={!link.trim()} onClick={() => void start()}>
+            Make post
           </Pill>
         </div>
       </div>
@@ -1012,6 +1502,7 @@ export function BriefsLibraryView({
   initialOpen = null,
   seed = null,
   uploadApi,
+  linkApi,
 }: {
   initial: Brief[];
   companyId: string;
@@ -1019,6 +1510,8 @@ export function BriefsLibraryView({
   seed?: BriefSeed | null;
   /** Dev preview only: the Upload brief calls, replaced with canned ones. */
   uploadApi?: UploadApi;
+  /** Dev preview only: the Add link calls, replaced with canned ones. */
+  linkApi?: LinkApi;
 }) {
   const [briefs, setBriefs] = useState(initial);
   const [lane, setLane] = useState<Lane>("Guided");
@@ -1036,6 +1529,7 @@ export function BriefsLibraryView({
     if (seed) window.history.replaceState(null, "", "/manager/briefs");
   }, [seed]);
   const [uploading, setUploading] = useState(false);
+  const [linking, setLinking] = useState(false);
   const [fresh, setFresh] = useState<string[]>([]);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -1082,6 +1576,9 @@ export function BriefsLibraryView({
         title="Briefs"
         right={
           <div className="flex items-center gap-2">
+            <Pill variant="quiet" size="sm" icon={Link2} onClick={() => setLinking(true)}>
+              Add link
+            </Pill>
             <Pill variant="quiet" size="sm" icon={Upload} onClick={() => setUploading(true)}>
               Upload brief
             </Pill>
@@ -1099,6 +1596,9 @@ export function BriefsLibraryView({
           </span>
           <span className="text-[17px] font-extrabold text-ink">No briefs yet</span>
           <div className="flex gap-2">
+            <Pill variant="quiet" icon={Link2} onClick={() => setLinking(true)}>
+              Add link
+            </Pill>
             <Pill variant="quiet" icon={Upload} onClick={() => setUploading(true)}>
               Upload brief
             </Pill>
@@ -1245,6 +1745,17 @@ export function BriefsLibraryView({
             setSeeded(null);
             setOpen(null);
             saved(next, [id], editing.brief ? "Saved" : "Brief saved");
+          }}
+        />
+      ) : null}
+
+      {linking ? (
+        <AddLink
+          api={linkApi}
+          onClose={() => setLinking(false)}
+          onSaved={(next, ids) => {
+            setLinking(false);
+            saved(next, ids, "Brief saved");
           }}
         />
       ) : null}

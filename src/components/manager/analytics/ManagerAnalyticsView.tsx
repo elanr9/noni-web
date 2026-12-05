@@ -3,8 +3,8 @@
 /* The /manager Analytics tab: stat strip, then the Graph | Calendar
    segmented toggle switching between the explorer and the daily-activity
    calendar, never both at once, following the admin AnalyticsView. Cards
-   the company admin has not unlocked are omitted entirely: sign-ups need
-   viewSignups, anything in dollars needs viewFinancials, and dollars also
+   the company admin has not unlocked are omitted entirely: anything in
+   dollars needs viewFinancials, and dollars also
    start on the Stripe connect day (mobile analytics.tsx semantics). */
 import { CalendarDays, ChartColumn, ChevronRight } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -101,10 +101,9 @@ export function ManagerAnalyticsView({
 }) {
   const [mode, setMode] = useState<ViewMode>("Graph");
   const { posts, days, totals, payouts, gate } = data;
-  const showSignups = access.viewSignups;
   const showFinancials = access.viewFinancials;
 
-  const empty = posts.length === 0 && (!showSignups || totals.signups === 0);
+  const empty = posts.length === 0;
 
   const paidOutCents =
     gate.connectedDay !== null
@@ -123,15 +122,6 @@ export function ManagerAnalyticsView({
       value: String(totals.posts),
       delta: totals.postsThisWeek > 0 ? `+${totals.postsThisWeek} this week` : "",
     },
-    ...(showSignups
-      ? [
-          {
-            label: "Sign-ups",
-            value: totals.signups.toLocaleString("en-US"),
-            delta: pct(totals.signupsDeltaPct),
-          },
-        ]
-      : []),
     ...(showFinancials
       ? [
           {
@@ -185,7 +175,6 @@ export function ManagerAnalyticsView({
               days={days}
               posts={posts}
               gate={gate}
-              showSignups={showSignups}
               showFinancials={showFinancials}
             />
           )}

@@ -278,11 +278,9 @@ export async function updateMemberPermissions(input: {
   return { ok: true };
 }
 
-const ACCESS_KEYS = [
-  "viewFinancials",
-  "viewSignups",
-  "inviteCreators",
-] as const satisfies ReadonlyArray<keyof ManagerAccess>;
+/* The flags the web can set. view_signups stays stored for the app but is
+   no longer settable here. */
+const ACCESS_KEYS: ReadonlyArray<keyof ManagerAccess> = ["viewFinancials", "inviteCreators"];
 
 /* Company-wide campaign manager access in the app. Stored on
    companies.settings.manager_access so the iOS app can read the same flags. */

@@ -191,29 +191,28 @@ export const MOCK_POSTS: AdminPost[] = [
 /** Prototype ADM_WEEKLY: 12-point weekly views series in thousands. */
 export const MOCK_WEEKLY_VIEWS = [4, 5, 7, 8, 10, 11, 13, 15, 17, 19, 22, 26];
 
-/* Prototype ADM_DAILY: day → [views, signups, sales]; postIds join posts
+/* Prototype ADM_DAILY: day → [views, sales]; postIds join posts
    published that day (the prototype's dayPosts helper). */
-const DAILY: Record<number, [number, number, number]> = {
-  1: [9000, 14, 120],
-  2: [11200, 18, 150],
-  3: [8400, 12, 95],
-  4: [13100, 22, 180],
-  5: [12500, 19, 160],
-  6: [15600, 24, 210],
-  7: [10200, 15, 130],
-  8: [22400, 31, 260],
-  9: [25600, 28, 240],
-  10: [19800, 26, 220],
-  11: [30400, 38, 320],
-  12: [8100, 9, 70],
+const DAILY: Record<number, [number, number]> = {
+  1: [9000, 120],
+  2: [11200, 150],
+  3: [8400, 95],
+  4: [13100, 180],
+  5: [12500, 160],
+  6: [15600, 210],
+  7: [10200, 130],
+  8: [22400, 260],
+  9: [25600, 240],
+  10: [19800, 220],
+  11: [30400, 320],
+  12: [8100, 70],
 };
 
 export const MOCK_DAY_ACTIVITY: DayActivityMap = Object.fromEntries(
-  Object.entries(DAILY).map(([day, [views, signups, sales]]) => [
+  Object.entries(DAILY).map(([day, [views, sales]]) => [
     day,
     {
       views,
-      signups,
       sales,
       postIds: MOCK_POSTS.filter((p) => p.day === Number(day)).map((p) => p.id),
     },
@@ -230,7 +229,6 @@ export const MOCK_BILLING: AdminBilling = {
   creditBalance: 0,
   autoTopUp: false,
   stripeConnected: false,
-  supabaseConnected: false,
   stripeAccountId: null,
   topUpHistory: [],
 };
@@ -293,11 +291,6 @@ export const MOCK_BRIEFS: AdminBrief[] = [
 export const MOCK_STAT_STRIP: StatStrip = {
   views: { label: "Views this month", value: "214k", delta: "+18% vs July" },
   posts: { label: "Posts", value: "46", delta: "+9 this week" },
-  signups: {
-    label: "Sign-ups attributed",
-    value: "380",
-    delta: "+22% vs July",
-  },
   paidToCreators: {
     label: "Paid to creators",
     value: "$2,140",

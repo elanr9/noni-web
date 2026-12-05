@@ -34,6 +34,10 @@ export type Listing = CampaignTerms & {
   extra_terms?: string | null;
   contract_version: number;
   opened_at: string | null;
+  /** The company's links, shown on the campaign page (migration 190). */
+  website?: string | null;
+  tiktok?: string | null;
+  instagram?: string | null;
 };
 
 export type ListingPatch = Partial<Omit<Listing, "id" | "company_id" | "contract_body" | "contract_version" | "opened_at">>;

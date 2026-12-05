@@ -47,7 +47,7 @@ export function mockInsights(now: Date = new Date()): InsightsData {
   const row = (map: Map<string, RawConversion>, key: string, creator: string | null, day: string) => {
     let r = map.get(key);
     if (!r) {
-      r = { creator_id: creator, day, new_accounts: 0, free_trials: 0, sales_count: 0, sales_cents: 0 };
+      r = { creator_id: creator, day, free_trials: 0, sales_count: 0, sales_cents: 0 };
       map.set(key, r);
     }
     return r;
@@ -79,16 +79,14 @@ export function mockInsights(now: Date = new Date()): InsightsData {
       });
       const gained = age === 0 ? views : views - Math.round(ceiling * (1 - Math.exp(-(age - 0.6) / 2.2)));
       const day = addDays(posted, age);
-      const signups = Math.floor((gained / 1000) * 3.2 * creator.convert * (0.6 + rand() * 0.8));
-      if (signups > 0) {
+      const trials = Math.floor((gained / 1000) * 3.2 * creator.convert * (0.6 + rand() * 0.8));
+      if (trials > 0) {
         const c = row(coded, creator.id + day, creator.id, day);
-        c.new_accounts += signups;
-        const sales = Math.floor(signups * (0.12 + rand() * 0.1));
+        const sales = Math.floor(trials * (0.12 + rand() * 0.1));
         c.sales_count += sales;
         c.sales_cents += sales * 2900;
         const t = row(totals, day, null, day);
-        t.new_accounts += signups;
-        t.free_trials += Math.round(signups * 0.4);
+        t.free_trials += Math.round(trials * 0.4);
         t.sales_count += sales;
         t.sales_cents += sales * 2900;
       }
@@ -117,12 +115,11 @@ export function mockInsights(now: Date = new Date()): InsightsData {
     n += 1;
   }
 
-  /* Sign-ups that used no code: a steady trickle on top. */
+  /* Sales that used no code: a steady trickle on top. */
   for (let back = 74; back >= 0; back--) {
     const day = addDays(today, -back);
     const t = row(totals, day, null, day);
     const organic = 2 + Math.floor(rand() * 5);
-    t.new_accounts += organic;
     t.free_trials += Math.round(organic * 0.4);
     if (rand() > 0.6) {
       t.sales_count += 1;
@@ -137,7 +134,6 @@ export function mockInsights(now: Date = new Date()): InsightsData {
     ledger,
     names: new Map(CREATORS.map((c) => [c.id, c.name])),
     firstCampaignDay: addDays(today, -80),
-    signupsOn: true,
     salesOn: true,
     now,
   });
@@ -152,7 +148,6 @@ export function emptyInsights(now: Date = new Date()): InsightsData {
     ledger: [],
     names: new Map(),
     firstCampaignDay: null,
-    signupsOn: false,
     salesOn: false,
     now,
   });

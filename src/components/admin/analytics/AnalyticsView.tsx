@@ -3,8 +3,8 @@
 /* The Analytics tab. One screen, no scrolling:
    - the six numbers a founder steers by for the chosen period, each
      against the period before it;
-   - Trend: views against sign-ups (or the rate, or revenue) by day, week
-     or month, beside what is and is not working;
+   - Trend: views against revenue (or its rate) by day, week or month,
+     beside what is and is not working;
    - Posts, Creators, Formats: ranked tables with a verdict per post;
    - Calendar: the month view with a card per day. */
 import { ArrowRight, Sparkles, TrendingDown, TrendingUp } from "lucide-react";
@@ -20,17 +20,13 @@ import {
   defaultGrain,
   fmtCount,
   fmtMoney,
-  fmtRate,
-  fmtSignups,
   GRAINS,
   groupRows,
   highlights,
-  onePer,
   pctChange,
   per1k,
   RANGES,
   rankPosts,
-  ratio,
   totalsOf,
   windowFor,
   type AnalyticsTab,
@@ -139,11 +135,11 @@ export function AnalyticsView({
   const [tab, setTab] = useState<Tab>(initialTab);
   const [range, setRange] = useState<Range>(initialRange);
   const [grain, setGrain] = useState<Grain>(defaultGrain(initialRange));
-  const [compare, setCompare] = useState<Compare>("Sign-ups");
+  const [compare, setCompare] = useState<Compare>("Revenue");
   const [formatF, setFormatF] = useState(ALL_FORMATS);
   const [creatorF, setCreatorF] = useState(ALL_CREATORS);
 
-  const { signupsOn, salesOn } = insights;
+  const { salesOn } = insights;
 
   const view = useMemo(() => {
     const win = windowFor(insights.days, range);
@@ -174,47 +170,39 @@ export function AnalyticsView({
     [view.rows, insights, from, formatF, creatorF, creators],
   );
 
-  const notes = useMemo(() => highlights(view.rows, signupsOn), [view.rows, signupsOn]);
+  const notes = useMemo(() => highlights(view.rows), [view.rows]);
 
   const change = (pick: (t: typeof cur) => number | null) =>
     prev ? pctChange(pick(cur), pick(prev)) : null;
-  const dash = "–";
+  /* Revenue tiles only exist once Stripe is connected: no empty slots. */
   const kpis: Kpi[] = [
     { label: "Views", value: fmtCount(cur.views), change: change((t) => t.views) },
+    { label: "Posts", value: String(cur.posts), change: change((t) => t.posts) },
+    ...(salesOn
+      ? [
+          {
+            label: "Revenue",
+            value: fmtMoney(cur.salesCents),
+            change: change((t) => t.salesCents),
+            sub: cur.sales > 0 ? `${cur.sales} ${cur.sales === 1 ? "sale" : "sales"}` : undefined,
+          },
+          {
+            label: "Revenue per 1k views",
+            value: fmtMoney(per1k(cur.salesCents, cur.views)),
+            change: change((t) => per1k(t.salesCents, t.views)),
+          },
+        ]
+      : []),
+    { label: "Paid to creators", value: fmtMoney(cur.spendCents), change: change((t) => t.spendCents) },
     {
-      label: "Sign-ups",
-      value: signupsOn ? fmtSignups(cur.signups) : dash,
-      change: signupsOn ? change((t) => t.signups) : null,
-      sub: signupsOn && cur.codedSignups > 0 ? `${fmtSignups(cur.codedSignups)} on a code` : undefined,
-    },
-    {
-      label: "Sign-ups per 1k views",
-      value: signupsOn ? fmtRate(per1k(cur.signups, cur.views)) : dash,
-      change: signupsOn ? change((t) => per1k(t.signups, t.views)) : null,
-      sub: signupsOn ? onePer(cur.views, cur.signups) : undefined,
-    },
-    {
-      label: "Revenue",
-      value: salesOn ? fmtMoney(cur.salesCents) : dash,
-      change: salesOn ? change((t) => t.salesCents) : null,
-      sub: salesOn && cur.sales > 0 ? `${cur.sales} ${cur.sales === 1 ? "sale" : "sales"}` : undefined,
-    },
-    {
-      label: "Revenue per 1k views",
-      value: salesOn ? fmtMoney(per1k(cur.salesCents, cur.views)) : dash,
-      change: salesOn ? change((t) => per1k(t.salesCents, t.views)) : null,
-    },
-    {
-      label: "Cost per sign-up",
-      value: signupsOn ? fmtMoney(ratio(cur.spendCents, cur.signups)) : dash,
-      change: signupsOn ? change((t) => ratio(t.spendCents, t.signups)) : null,
+      label: "Cost per 1k views",
+      value: fmtMoney(per1k(cur.spendCents, cur.views)),
+      change: change((t) => per1k(t.spendCents, t.views)),
       lowerIsBetter: true,
-      sub: cur.spendCents > 0 ? `${fmtMoney(cur.spendCents)} to creators` : undefined,
     },
   ];
 
   const hasData = insights.posts.length > 0;
-  const compareOptions = salesOn ? COMPARE : COMPARE.slice(0, 2);
   const showFilters = tab === "Posts" || tab === "Creators" || tab === "Formats";
 
   return (
@@ -279,22 +267,13 @@ export function AnalyticsView({
             ) : tab === "Trend" ? (
               <div className="flex flex-col gap-7 lg:flex-row">
                 <div className="min-w-0 flex-1">
-                  {signupsOn ? (
+                  {salesOn ? (
                     <div className="mb-3 flex min-w-0 items-center gap-2.5">
-                      <Segmented
-                        options={compareOptions}
-                        value={compareOptions.includes(compare) ? compare : "Sign-ups"}
-                        onSelect={setCompare}
-                      />
+                      <Segmented options={COMPARE} value={compare} onSelect={setCompare} />
                     </div>
                   ) : null}
-                  <TrendChart
-                    buckets={buckets}
-                    compare={compareOptions.includes(compare) ? compare : "Sign-ups"}
-                    showCompare={signupsOn}
-                    showRevenue={salesOn}
-                  />
-                  {signupsOn ? null : (
+                  <TrendChart buckets={buckets} compare={compare} showRevenue={salesOn} />
+                  {salesOn ? null : (
                     <Link
                       href="/admin/billing"
                       className="mt-3 flex items-center gap-2 border border-line px-4 py-3 text-[13px] font-bold text-ink no-underline rounded-[14px] hover:bg-fill-quiet"
@@ -349,7 +328,6 @@ export function AnalyticsView({
               <PostsTable
                 key={formatF + creatorF}
                 rows={filtered}
-                showSignups={signupsOn}
                 showRevenue={salesOn}
               />
             ) : (
@@ -357,7 +335,6 @@ export function AnalyticsView({
                 key={tab + formatF + creatorF}
                 rows={groupRows(filtered, tab === "Creators" ? "creator" : "format")}
                 noun={tab === "Creators" ? "Creator" : "Format"}
-                showSignups={signupsOn}
                 showRevenue={salesOn}
                 onOpen={
                   tab === "Creators"

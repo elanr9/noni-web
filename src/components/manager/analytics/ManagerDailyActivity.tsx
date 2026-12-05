@@ -4,9 +4,8 @@
    admin DailyActivity surface (bordered cells, blue badge, post dots,
    dimmed future days, inline day card with post drill-in) but drawn from
    the mobile app's day list (YYYY-MM-DD keys over the last 84 days) so a
-   manager-specific calendar can gate each badge part: sign-ups render only
-   with viewSignups, money only with viewFinancials and only from the
-   Stripe connect day, exactly like the mobile MonthCal. */
+   manager-specific calendar can gate the badge: money renders only with
+   viewFinancials and only from the Stripe connect day. */
 import { ChevronRight, Images, Play, X } from "lucide-react";
 import { useState } from "react";
 
@@ -30,7 +29,6 @@ function DayDetail({
   day,
   posts,
   gate,
-  showSignups,
   showFinancials,
   onOpenPost,
   onClose,
@@ -38,7 +36,6 @@ function DayDetail({
   day: ManagerAnalyticsDay;
   posts: ManagerAnalyticsPost[];
   gate: MoneyGate;
-  showSignups: boolean;
   showFinancials: boolean;
   onOpenPost: (post: ManagerAnalyticsPost) => void;
   onClose: () => void;
@@ -47,7 +44,6 @@ function DayDetail({
   const title = shortDayLabel(day.day);
   const stats: Array<[string, string]> = [
     ["Views", fmtViews(day.views)],
-    ...(showSignups ? ([["Sign-ups", String(day.signups)]] as Array<[string, string]>) : []),
     ...(money ? ([["Sales", formatMoney(day.salesCents)]] as Array<[string, string]>) : []),
   ];
   return (
@@ -132,13 +128,11 @@ export function ManagerDailyActivity({
   days,
   posts,
   gate,
-  showSignups,
   showFinancials,
 }: {
   days: ManagerAnalyticsDay[];
   posts: ManagerAnalyticsPost[];
   gate: MoneyGate;
-  showSignups: boolean;
   showFinancials: boolean;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
@@ -162,13 +156,7 @@ export function ManagerDailyActivity({
   ];
 
   const legend = [
-    ...(showSignups && showFinancials
-      ? ["Badge = sign-ups and sales that day."]
-      : showSignups
-        ? ["Badge = sign-ups that day."]
-        : showFinancials
-          ? ["Badge = sales that day."]
-          : []),
+    ...(showFinancials ? ["Badge = sales that day."] : []),
     ...(showFinancials && gate.sinceLabel !== null
       ? [`Money is tracked since ${gate.sinceLabel}.`]
       : []),
@@ -205,18 +193,13 @@ export function ManagerDailyActivity({
             const has =
               data !== undefined &&
               (data.views > 0 ||
-                (showSignups && data.signups > 0) ||
                 (showFinancials && data.salesCents > 0) ||
                 posted);
             const future = d > today;
-            const badge = [
-              ...(showSignups && data !== undefined && data.signups > 0
-                ? [`+${data.signups}`]
-                : []),
-              ...(money && data !== undefined && data.salesCents > 0
-                ? [formatMoney(data.salesCents)]
-                : []),
-            ].join(" · ");
+            const badge =
+              money && data !== undefined && data.salesCents > 0
+                ? formatMoney(data.salesCents)
+                : "";
             return (
               <button
                 key={d}
@@ -272,7 +255,6 @@ export function ManagerDailyActivity({
               day={selectedDay}
               posts={dayPosts}
               gate={gate}
-              showSignups={showSignups}
               showFinancials={showFinancials}
               onOpenPost={setPost}
               onClose={() => setSelected(null)}

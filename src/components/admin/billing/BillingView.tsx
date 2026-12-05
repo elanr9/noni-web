@@ -29,7 +29,6 @@ import type { KnownContact } from "@/components/WaitlistModal";
 
 import { money } from "./AmountModal";
 import { PlanPicker, TIER_LABEL } from "./PlanPicker";
-import { SignupTrackingCard } from "./SignupTrackingCard";
 
 
 export interface OpenBudgetInvoice {
@@ -401,9 +400,9 @@ export function BillingView({
           ) : null}
         </div>
 
-        {/* Connections: two of them, each a logo, a name and one button. */}
+        {/* Connections: a logo, a name and one button. */}
         {showRest ? (
-          <div ref={connections} className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+          <div ref={connections}>
             <Card pad={22} className="flex items-center gap-4">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/brand/stripe.svg" alt="" className="h-10 w-10 shrink-0" />
@@ -427,7 +426,6 @@ export function BillingView({
                 </Pill>
               )}
             </Card>
-            <SignupTrackingCard />
           </div>
         ) : null}
 

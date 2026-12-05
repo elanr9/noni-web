@@ -19,7 +19,6 @@ function DayDetail({
   title,
   posts,
   views,
-  signups,
   sales,
   onOpenPost,
   onClose,
@@ -27,14 +26,12 @@ function DayDetail({
   title: string;
   posts: AdminPost[];
   views: number;
-  signups: number;
   sales: number;
   onOpenPost: (post: AdminPost) => void;
   onClose: () => void;
 }) {
   const stats: Array<[string, string]> = [
     ["Views", fmtViews(views)],
-    ["Sign-ups", String(signups)],
     ["Sales", money(sales)],
   ];
   return (
@@ -114,7 +111,7 @@ export function DailyActivity({
       Object.fromEntries(
         Object.entries(dayActivity).map(([d, a]) => [
           d,
-          { signups: a.signups, sales: a.sales, views: a.views, downloads: 0 },
+          { sales: a.sales, views: a.views, downloads: 0 },
         ]),
       ),
     [dayActivity],
@@ -150,8 +147,8 @@ export function DailyActivity({
           postDays={postDays}
         />
         <p className="mb-0 mt-2.5 text-[12px] font-semibold text-slate-400">
-          Badge = sign-ups and sales that day. Dot = posts published. Click a
-          day for the full picture.
+          Badge = sales that day. Dot = posts published. Click a day for the
+          full picture.
         </p>
       </Card>
       {day !== null && activity ? (
@@ -167,7 +164,6 @@ export function DailyActivity({
               title={`${month.short} ${day}`}
               posts={postsOnDay(posts, activity)}
               views={activity.views}
-              signups={activity.signups}
               sales={activity.sales}
               onOpenPost={setPost}
               onClose={() => setDay(null)}
