@@ -15,9 +15,9 @@ import {
   Undo2,
   X,
 } from "lucide-react";
-import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
+import { coverSrc, faceSrc } from "@/lib/scout-thumbs";
 import { refreshScout, requestScout, startScout, updateScoutCreator, writeScoutMessage } from "@/app/admin/scout/actions";
 import { Burst } from "@/components/admin/brain/BrainConfirm";
 import { Card, Chip, Modal, PageHead, Pill, SortDropdown } from "@/components/kit";
@@ -130,12 +130,17 @@ function PlatformMark({ platform, size = 13 }: { platform: ScoutPlatform; size?:
 function Face({ c, size }: { c: ScoutCreator; size: number }) {
   const [broken, setBroken] = useState(false);
   const letter = (c.name || c.handle).replace(/[^a-z0-9]/i, "").slice(0, 1).toUpperCase() || "?";
-  return c.avatar_url && !broken ? (
-    <Image
-      src={c.avatar_url}
+  const src = faceSrc(c.platform, c.handle, c.avatar_url);
+  return src && !broken ? (
+    /* Straight from the platform, so not through the image optimizer. */
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
       alt=""
       width={size}
       height={size}
+      loading="lazy"
+      referrerPolicy="no-referrer"
       onError={() => setBroken(true)}
       className="shrink-0 rounded-full bg-fill-quiet object-cover"
       style={{ width: size, height: size }}
@@ -150,8 +155,10 @@ function Face({ c, size }: { c: ScoutCreator; size: number }) {
   );
 }
 
-function Cover({ url, cover, views, className = "" }: { url: string; cover: string | null; views: number | null; className?: string }) {
+function Cover({ url, views, className = "" }: { url: string; views: number | null; className?: string }) {
   const [broken, setBroken] = useState(false);
+  /* Asked of the platform when shown; no copy of it is kept. */
+  const cover = coverSrc(url);
   return (
     <a
       href={url}
@@ -161,13 +168,14 @@ function Cover({ url, cover, views, className = "" }: { url: string; cover: stri
       className={`group/cover relative block overflow-hidden rounded-[10px] bg-fill-quiet ${className}`}
     >
       {cover && !broken ? (
-        <Image
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
           src={cover}
           alt=""
-          fill
-          sizes="(min-width: 1024px) 110px, 30vw"
+          loading="lazy"
+          referrerPolicy="no-referrer"
           onError={() => setBroken(true)}
-          className="object-cover transition-transform duration-300 group-hover/cover:scale-105"
+          className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover/cover:scale-105"
         />
       ) : (
         <span className="flex h-full w-full items-center justify-center text-slate-300">
@@ -277,7 +285,7 @@ function CreatorCard({
     <Card pad={0} lift onClick={onOpen} className="relative flex h-full min-h-0 cursor-pointer flex-col overflow-hidden [container-type:inline-size]">
       <div className="relative grid min-h-0 flex-1 grid-cols-3 gap-1 p-1.5 pb-0">
         {covers.length ? (
-          covers.map((v) => <Cover key={v.url} url={v.url} cover={v.cover} views={v.views} className="h-full" />)
+          covers.map((v) => <Cover key={v.url} url={v.url} views={v.views} className="h-full" />)
         ) : (
           <span className="col-span-3 flex items-center justify-center rounded-[10px] bg-fill-quiet">
             <Face c={c} size={56} />
@@ -439,7 +447,7 @@ function CreatorModal({
     setCopied(true);
   };
 
-  const covers = c.videos.filter((v) => v.cover).slice(0, 6);
+  const covers = c.videos.filter((v) => coverSrc(v.url)).slice(0, 6);
   const tall = covers.length > 3;
   const numbers =
     c.source === "link"
@@ -463,7 +471,6 @@ function CreatorModal({
               <Cover
                 key={v.url}
                 url={v.url}
-                cover={v.cover}
                 views={v.views}
                 className={tall ? "aspect-[3/4] md:aspect-auto md:h-full" : "aspect-[9/16]"}
               />
