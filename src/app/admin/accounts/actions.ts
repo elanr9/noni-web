@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { callEdgeFunction } from "@/lib/edge";
 
 import {
   ACCOUNT_TEMPLATE_BUCKET,
@@ -129,4 +130,30 @@ export async function saveAccountTemplate(
   if (error) return { ok: false, error: "Could not save. Try again." };
   revalidatePath("/admin/accounts");
   return { ok: true, stepDone: await stepDoneAfterSave(g.companyId, isReady(had)) };
+}
+
+
+/** What Noni suggests for the creator accounts, written from the company's
+    confirmed summary. Nothing is saved: the page fills its empty fields
+    with it and the company saves. null when there is no summary yet. */
+export type AccountSuggestion = { niche: string; handleWords: string[]; nameTail: string; bio: string };
+
+export async function suggestAccountTemplate(renderedFor: string): Promise<AccountSuggestion | null> {
+  const g = await gate(renderedFor);
+  if (!g.ok) return null;
+  try {
+    const { data, error } = await callEdgeFunction<{
+      template: { niche?: string; handle_words?: string[]; name_tail?: string; bio?: string } | null;
+    }>("brain-survey", { action: "account_template" });
+    const t = error === null ? data?.template : null;
+    if (!t) return null;
+    return {
+      niche: t.niche ?? "",
+      handleWords: Array.isArray(t.handle_words) ? t.handle_words.filter((w) => typeof w === "string") : [],
+      nameTail: t.name_tail ?? "",
+      bio: t.bio ?? "",
+    };
+  } catch {
+    return null;
+  }
 }

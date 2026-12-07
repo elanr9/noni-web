@@ -4,7 +4,7 @@ import { Check, ImagePlus, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { exampleUploadTarget, saveAccountTemplate, type StepDoneInfo } from "@/app/admin/accounts/actions";
+import { exampleUploadTarget, saveAccountTemplate, suggestAccountTemplate, type StepDoneInfo } from "@/app/admin/accounts/actions";
 import { CompanyTabs } from "@/components/admin/CompanyTabs";
 import { StepDone } from "@/components/admin/todo/StepDone";
 import { Card, Pill } from "@/components/kit";
@@ -137,6 +137,39 @@ export function AccountTemplateView({
     if (picked) URL.revokeObjectURL(picked.url);
   }, [picked]);
 
+  /* Nothing written yet: Noni fills the fields from the company's confirmed
+     brain, so the company only reads, fixes and saves. A field someone has
+     already typed in is left alone. */
+  const [filling, setFilling] = useState(false);
+  const asked = useRef(false);
+  useEffect(() => {
+    const empty = !initial.name.trim() && !initial.bio.trim() && !initial.niche.trim() && initial.usernames.every((u) => !u.trim());
+    if (asked.current || !empty || companyId === "preview") return;
+    asked.current = true;
+    let live = true;
+    const timer = window.setTimeout(() => setFilling(true), 0);
+    void suggestAccountTemplate(companyId).then((s) => {
+      if (!live) return;
+      setFilling(false);
+      if (!s) return;
+      const first = EXAMPLE_NAME.toLowerCase();
+      const [a, b, c] = s.handleWords;
+      const ideas = [a ? `${first}.${a}` : "", b ? `${first}.${b}` : "", c ? `${c}with${first}` : ""];
+      setFields((f) => ({
+        ...f,
+        usernames: f.usernames.map((u, n) => u.trim() || ideas[n] || ""),
+        name: f.name.trim() || (s.nameTail ? `${EXAMPLE_NAME} | ${s.nameTail}` : ""),
+        bio: f.bio.trim() || s.bio,
+        niche: f.niche.trim() || s.niche,
+      }));
+    });
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const set = (patch: Partial<AccountTemplateFields>) => {
     setDone(false);
     setFields((f) => ({ ...f, ...patch }));
@@ -211,6 +244,7 @@ export function AccountTemplateView({
       {/* What this page is for, in the owner's ask (2026-12-07): admins did not know what a template is. */}
       <p className="-mt-1 mb-2 text-[13.5px] lg:mb-3 font-semibold leading-[1.4] text-slate-500">
         Every creator makes a new TikTok and Instagram for your company. This is what they copy onto it.
+        {filling ? " Noni is filling it in from your company brain…" : ""}
       </p>
       <div className="mb-3 flex flex-col gap-3 md:mb-0 md:gap-4 lg:min-h-0 lg:flex-1 lg:flex-row lg:items-stretch">
         <Card pad={0} className="min-w-0 flex-1 overflow-hidden lg:flex lg:flex-col">
