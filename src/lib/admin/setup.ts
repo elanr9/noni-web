@@ -146,7 +146,7 @@ export function deriveSetupStatus(dataset: AdminDataset): SetupStatus {
       key: "creators",
       done: creatorsDone,
       title: "Invite your first creator",
-      doneTitle: "First creator joined",
+      doneTitle: "Invited first creator!",
       short: "Creator",
       action: "Invite a creator",
       href: "/admin/team?tab=creators",
