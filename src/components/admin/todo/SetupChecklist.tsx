@@ -2,7 +2,7 @@
 
 import { ArrowRight, Check, ChevronRight, Lock } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState, useTransition, type CSSProperties } from "react";
 
 import { markAppReady } from "@/app/admin/app/actions";
 import { Pill, ProgressBar } from "@/components/kit";
@@ -23,8 +23,6 @@ const QUIET =
 /* How often the app step looks again for the admin's first sign in on the
    iPhone, so the page moves on by itself. */
 const APP_CHECK_MS = 6000;
-/* Rows a short laptop window shows at full size. */
-const WINDOW = 5;
 
 export function SetupChecklist({
   companyId,
@@ -64,7 +62,6 @@ export function SetupChecklist({
   if (!step) return null;
 
   const doneCount = steps.filter((s) => s.done).length;
-  const windowStart = Math.max(0, Math.min(current - 1, steps.length - WINDOW));
 
   return (
     <div className="flex h-[calc(100cqh-198px)] min-h-[330px] flex-col gap-2 sm:gap-2.5">
@@ -75,12 +72,13 @@ export function SetupChecklist({
         </span>
       </div>
 
+      {/* Every step shows, always. One column where the window is tall
+          enough for full rows; two columns, read down then across, on a
+          short laptop window (setup-rows in globals.css). */}
+      <div className="setup-rows" style={{ "--setup-half": Math.ceil(steps.length / 2) } as CSSProperties}>
       {steps.map((s, i) => {
         const isCurrent = i === current;
-        /* A short window has room for five full rows: the step before the
-           one in hand, the one in hand and what is next. The rest wait
-           their turn (setup-extra shows them when the window is tall). */
-        const extra = i < windowStart || i >= windowStart + WINDOW ? "setup-extra" : "";
+
         const badge = (
           <span
             className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-pill text-[14px] font-extrabold ${
@@ -98,7 +96,7 @@ export function SetupChecklist({
               key={s.key}
               type="button"
               onClick={() => go(s.href)}
-              className={`${row} ${extra} group cursor-pointer bg-white text-left transition-colors duration-150 hover:bg-fill-quiet/50`}
+              className={`${row} group cursor-pointer bg-white text-left transition-colors duration-150 hover:bg-fill-quiet/50`}
             >
               {badge}
               <span className="min-w-0 flex-1 truncate text-[16px] font-bold tracking-[-0.2px] text-slate-500">{s.title}</span>
@@ -109,7 +107,7 @@ export function SetupChecklist({
 
         if (!isCurrent) {
           return (
-            <div key={s.key} aria-disabled className={`${row} ${extra} bg-white/50`}>
+            <div key={s.key} aria-disabled className={`${row} bg-white/50`}>
               {badge}
               <span className="min-w-0 flex-1 truncate text-[16px] font-bold tracking-[-0.2px] text-slate-400">{s.title}</span>
               <Lock size={15} className="shrink-0 text-slate-300" />
@@ -149,6 +147,7 @@ export function SetupChecklist({
           </div>
         );
       })}
+      </div>
     </div>
   );
 }
