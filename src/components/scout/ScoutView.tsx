@@ -47,6 +47,7 @@ import {
   type ScoutSort,
   type ScoutStatus,
 } from "@/lib/scout";
+import { ScoutIntro } from "@/components/scout/ScoutIntro";
 
 /* Scout: creators Noni found for this company. One screen, no scroll:
    a run's progress on top, then the board paged (eight on a laptop), sorted
@@ -1112,9 +1113,18 @@ export function ScoutView({
   };
 
   const head = <PageHead title="Scout" />;
+  const [intro, setIntro] = useState(true);
 
-  /* Never searched: the search is the page. */
+  /* Never searched: first what Scout is, then the search is the page. */
   if (!data.run && data.creators.length === 0) {
+    if (intro) {
+      return (
+        <div>
+          {head}
+          <ScoutIntro accent={accent} onStart={() => setIntro(false)} />
+        </div>
+      );
+    }
     return (
       <div>
         {head}
