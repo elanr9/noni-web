@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { inviteLead, resendLeadInvite, setLeadLost } from "@/app/ops/leads/actions";
-import { Avatar, Chip, FilterChips, ListCard, ListEmpty, ListFacts, ListPage, Modal, PageHead, Pill, type ChipTone } from "@/components/kit";
+import { Avatar, Chip, FilterChips, ListCard, ListEmpty, ListFacts, ListPage, Modal, PageHead, Pill, Select, type ChipTone } from "@/components/kit";
 import type { SubscriptionPlan } from "@/lib/admin/types";
 
 /* The company pipeline: Get started chat → call booked → invited (plan and
@@ -109,27 +109,36 @@ function InviteModal({ lead, onClose }: { lead: OpsLead; onClose: () => void }) 
   return (
     <Modal title={`Invite ${lead.company ?? "company"}`} onClose={() => (pending ? undefined : onClose())}>
       <div className="flex flex-col gap-3.5">
-        <label className="flex flex-col gap-[7px]">
+        <div className="flex flex-col gap-[7px]">
           <span className="text-[12px] font-semibold text-slate-400">Plan</span>
-          <select className={field} value={plan} onChange={(e) => setPlan(e.target.value as SubscriptionPlan)}>
-            {PLANS.map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-          </select>
-        </label>
+          <Select aria-label="Plan" options={PLANS.map(([value, label]) => ({ value, label }))} value={plan} onChange={setPlan} />
+        </div>
         <label className="flex flex-col gap-[7px]">
           <span className="text-[12px] font-semibold text-slate-400">Monthly creator budget ($)</span>
           <input className={field} inputMode="numeric" placeholder="0" value={budget} onChange={(e) => setBudget(e.target.value)} />
         </label>
-        <label className="flex flex-col gap-[7px]">
-          <span className="text-[12px] font-semibold text-slate-400">Who runs the campaigns</span>
-          <select className={field} value={runBy} onChange={(e) => setRunBy(e.target.value as "me" | "noni")}>
-            <option value="me">They do</option>
-            <option value="noni">Noni team</option>
-          </select>
-        </label>
+        <div className="flex flex-col gap-[7px]">
+          <span className="text-[12px] font-semibold text-slate-400">Who runs it</span>
+          <div className="grid grid-cols-2 gap-1 rounded-[12px] bg-[#f1f4f8] p-1">
+            {(
+              [
+                ["noni", "Noni team"],
+                ["me", "They do"],
+              ] as const
+            ).map(([v, l]) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setRunBy(v)}
+                className={`cursor-pointer rounded-[9px] border-none px-2 py-2 text-[13px] font-bold transition-colors ${
+                  runBy === v ? "bg-white text-ink shadow-[0_1px_3px_rgba(15,23,42,0.12)]" : "bg-transparent text-slate-500 hover:text-ink"
+                }`}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+        </div>
         <label className="flex flex-col gap-[7px]">
           <span className="text-[12px] font-semibold text-slate-400">Send to</span>
           <input className={field} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />

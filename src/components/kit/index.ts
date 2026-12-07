@@ -18,6 +18,7 @@ export { MonthCal, type MonthCalProps } from "./MonthCal";
 export { PageHead, type PageHeadProps } from "./PageHead";
 export { Pill, type PillProps, type PillSize, type PillVariant } from "./Pill";
 export { ProgressBar, type ProgressBarProps } from "./ProgressBar";
+export { Select, type SelectOption, type SelectProps } from "./Select";
 export { SortDropdown, type SortDropdownProps } from "./SortDropdown";
 export { Tabs, type TabsProps } from "./Tabs";
 export { TextArea, type TextAreaProps } from "./TextArea";

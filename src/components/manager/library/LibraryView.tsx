@@ -30,7 +30,7 @@ import {
   updateLibraryItemText,
   type OurPostRef,
 } from "@/app/manager/library/actions";
-import { Card, Modal, PageHead, Pill, Tabs } from "@/components/kit";
+import { Card, Modal, PageHead, Pill, Select, Tabs } from "@/components/kit";
 import type { BriefFormat, PostType } from "@/components/manager/briefs/lib";
 import type {
   CreatorOption,
@@ -797,9 +797,6 @@ export function LibraryView({ initialIdeas, initialCounts, creators, postTypes }
     );
   }
 
-  const selectClass =
-    "h-[38px] cursor-pointer border border-line bg-white px-3 text-[13px] font-bold text-ink outline-none rounded-pill focus:border-blue-500";
-
   return (
     <div>
       <PageHead title="Library" />
@@ -851,32 +848,20 @@ export function LibraryView({ initialIdeas, initialCounts, creators, postTypes }
             {sort === "top" ? "Top 60d" : "Recent"}
             <ArrowUpDown size={13} />
           </button>
-          <select
+          <Select
+            variant="pill"
             aria-label="Filter by creator"
             value={creatorId ?? ""}
-            onChange={(e) => setCreatorId(e.target.value || null)}
-            className={selectClass}
-          >
-            <option value="">All creators</option>
-            {creators.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.full_name ?? "Creator"}
-              </option>
-            ))}
-          </select>
-          <select
+            onChange={(v) => setCreatorId(v || null)}
+            options={[{ value: "", label: "All creators" }, ...creators.map((c) => ({ value: c.id, label: c.full_name ?? "Creator" }))]}
+          />
+          <Select
+            variant="pill"
             aria-label="Filter by post type"
             value={postTypeId ?? ""}
-            onChange={(e) => setPostTypeId(e.target.value || null)}
-            className={selectClass}
-          >
-            <option value="">All types</option>
-            {postTypes.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.label}
-              </option>
-            ))}
-          </select>
+            onChange={(v) => setPostTypeId(v || null)}
+            options={[{ value: "", label: "All types" }, ...postTypes.map((t) => ({ value: t.id, label: t.label }))]}
+          />
         </div>
       ) : null}
 
