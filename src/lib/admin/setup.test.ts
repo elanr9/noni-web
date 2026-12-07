@@ -79,14 +79,15 @@ describe("deriveSetupStatus", () => {
       "media",
       "campaign",
       "app",
+      "managers",
       "creators",
       "scout",
     ]);
   });
 
-  it("counts the mock dataset as 7 of 9 done (billing and sales pending)", () => {
+  it("counts the mock dataset as 8 of 10 done (billing and sales pending)", () => {
     const status = deriveSetupStatus(MOCK_DATASET);
-    expect(status.doneCount).toBe(7);
+    expect(status.doneCount).toBe(8);
     expect(status.remaining).toBe(2);
     expect(status.complete).toBe(false);
     expect(status.steps.find((s) => s.key === "billing")?.done).toBe(false);
@@ -148,6 +149,7 @@ describe("deriveSetupStatus", () => {
       "media",
       "campaign",
       "app",
+      "managers",
       "creators",
       "scout",
     ]);
@@ -186,7 +188,7 @@ describe("deriveSetupStatus", () => {
         creatorCount: 0,
       }),
     );
-    expect(status.steps).toHaveLength(9);
+    expect(status.steps).toHaveLength(10);
     expect(status.steps.find((s) => s.key === "creators")?.done).toBe(false);
   });
 
@@ -194,7 +196,7 @@ describe("deriveSetupStatus", () => {
     const status = deriveSetupStatus(
       dataset({ brainDocs: filledDocs, billing: completeBilling, company: { ...MOCK_DATASET.company, logoPath: "c/logo.png" } }),
     );
-    expect(status.doneCount).toBe(9);
+    expect(status.doneCount).toBe(10);
     expect(status.remaining).toBe(0);
     expect(status.complete).toBe(true);
   });
@@ -234,7 +236,7 @@ describe("deriveSetupStatus when Noni runs the campaigns", () => {
   it("never asks for a campaign manager: the admin manages", () => {
     for (const runBy of ["me", "team"] as const) {
       const status = deriveSetupStatus(withAnswers(dataset({ managers: [] }), { runBy, doesUgc: false }));
-      expect(status.steps.map((s) => s.key)).toEqual(["billing", "sales", "brain", "accounts", "media", "campaign", "app", "creators", "scout"]);
+      expect(status.steps.map((s) => s.key)).toEqual(["billing", "sales", "brain", "accounts", "media", "campaign", "app", "managers", "creators", "scout"]);
     }
   });
 

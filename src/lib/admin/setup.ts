@@ -23,8 +23,9 @@
       from the account having used the app before this company). Always a step: the admin is a campaign manager too, and
       managing happens in the app.
    5. Creators: done once at least one creator is on the team.
-   Inviting a campaign manager is never a step: the admin manages, and more
-   managers are invited from Team whenever they like.
+   4b. Campaign manager: done once a campaign manager is on the team, or the
+      admin says they will be the campaign manager themselves (owner,
+      2026-12-07). It comes just before the first creator.
    When the company hands the campaigns to Noni (onboarding chat: "Noni runs
    it for us"), it is hands off: only the plan and the connections are its
    to do. Noni writes the company details, gets the screenshots and brings
@@ -40,6 +41,7 @@ export type SetupStepKey =
   | "billing"
   | "brain"
   | "campaign"
+  | "managers"
   | "app"
   | "media"
   | "accounts"
@@ -141,6 +143,16 @@ export function deriveSetupStatus(dataset: AdminDataset): SetupStatus {
       short: "App",
       action: "Get the app",
       href: "/admin/app",
+    },
+    {
+      key: "managers",
+      /* An admin who manages shows on the team as a campaign manager. */
+      done: dataset.managers.length >= 1 || onboarding.selfIsManager,
+      title: "Invite your first campaign manager",
+      doneTitle: "Campaign manager set",
+      short: "Manager",
+      action: "Invite a manager",
+      href: "/admin/team?tab=managers",
     },
     {
       key: "creators",

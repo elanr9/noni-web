@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 
 import { markAppReady } from "@/app/admin/app/actions";
+import { manageItMyself } from "@/app/admin/team/actions";
 import { Pill, ProgressBar } from "@/components/kit";
 import { useNavigate } from "@/components/motion/NavProgress";
 import type { SetupStep } from "@/lib/admin/setup";
@@ -49,11 +50,20 @@ export function SetupChecklist({
     return () => window.clearInterval(timer);
   }, [onAppStep, router]);
 
+  /* The quiet way past a step: the admin already has the app, or will be
+     the campaign manager themselves. */
+  const quiet =
+    step?.key === "app"
+      ? { label: "I have the app", run: markAppReady }
+      : step?.key === "managers"
+        ? { label: "I'll be the campaign manager", run: manageItMyself }
+        : null;
   const haveApp = () => {
     if (appPending) return;
     setError(null);
     startApp(async () => {
-      const result = await markAppReady(companyId);
+      if (!quiet) return;
+      const result = await quiet.run(companyId);
       if (result.ok) router.refresh();
       else setError(result.error);
     });
@@ -64,7 +74,7 @@ export function SetupChecklist({
   const doneCount = steps.filter((s) => s.done).length;
 
   return (
-    <div className="-mb-12 flex h-[calc(100cqh-122px)] min-h-[380px] flex-col gap-2 max-md:-mb-4 max-md:h-[calc(100cqh-124px)]">
+    <div className="-mb-12 flex h-[calc(100cqh-122px)] min-h-[380px] flex-col gap-1.5 max-md:-mb-4 max-md:h-[calc(100cqh-124px)]">
       <div data-tour="onb-progress" className="flex items-center gap-3.5 pb-1.5">
         <ProgressBar value={(doneCount / steps.length) * 100} label="Setup" tone="green" className="h-[6px] flex-1" />
         <span className="text-[13px] font-bold tabular-nums text-slate-500">
@@ -80,14 +90,14 @@ export function SetupChecklist({
 
         const badge = (
           <span
-            className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-pill text-[14px] font-extrabold ${
+            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-pill text-[14px] font-extrabold ${
               s.done ? "bg-green-soft text-green" : isCurrent ? "bg-blue-500 text-white" : "bg-fill-quiet text-slate-400"
             }`}
           >
             {s.done ? <Check size={16} strokeWidth={3} /> : i + 1}
           </span>
         );
-        const row = "flex min-h-[38px] flex-1 items-center gap-3.5 rounded-ops-md border border-line px-4 sm:gap-4 sm:px-6";
+        const row = "flex min-h-[32px] flex-1 items-center gap-3.5 rounded-ops-md border border-line px-4 sm:gap-4 sm:px-6";
 
         if (s.done) {
           return (
@@ -129,15 +139,15 @@ export function SetupChecklist({
                   {error}
                 </span>
               ) : null}
-              {s.key === "app" ? (
+              {quiet ? (
                 <button type="button" disabled={appPending} onClick={haveApp} className={`${QUIET} mt-1 block sm:hidden`}>
-                  I have the app
+                  {quiet.label}
                 </button>
               ) : null}
             </span>
-            {s.key === "app" ? (
+            {quiet ? (
               <button type="button" disabled={appPending} onClick={haveApp} className={`${QUIET} hidden shrink-0 sm:block`}>
-                I have the app
+                {quiet.label}
               </button>
             ) : null}
             <Pill icon={ArrowRight} loading={pending} onClick={() => go(s.href)} className={ROUND_ON_PHONE}>
