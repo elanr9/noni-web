@@ -11,6 +11,7 @@ import {
   type CompanyPayData,
 } from "@/app/ops/companies/[id]/pay-actions";
 import { TermsReview } from "@/components/campaign/TermsReview";
+import { reloadIfNotOps } from "@/lib/ops/session";
 import { Avatar, Card, Chip, Field, Modal, Pill, Tabs, type ChipTone } from "@/components/kit";
 import {
   UPDATE_LABEL,
@@ -154,7 +155,7 @@ export function CompanyPay({
   const load = useCallback(async () => {
     const r = await loadCompanyPay(companyId);
     if (r.ok) fill(r.data);
-    else setFailed(r.error);
+    else if (!reloadIfNotOps(r.error)) setFailed(r.error);
   }, [companyId, fill]);
 
   useEffect(() => {
@@ -163,7 +164,7 @@ export function CompanyPay({
     void loadCompanyPay(companyId).then((r) => {
       if (!live) return;
       if (r.ok) fill(r.data);
-      else setFailed(r.error);
+      else if (!reloadIfNotOps(r.error)) setFailed(r.error);
     });
     return () => {
       live = false;

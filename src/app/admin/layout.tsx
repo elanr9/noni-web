@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { AdminShell, type AdminSearchPerson } from "@/components/admin/AdminShell";
+import { StepDoneWatcher } from "@/components/admin/todo/StepDoneWatcher";
 import { TourHost } from "@/components/admin/tour/TourHost";
 import { SwitchCompanyGate } from "@/components/SwitchCompanyGate";
 import {
@@ -90,6 +91,7 @@ export default async function AdminLayout({
     >
       {children}
       <TourHost />
+      <StepDoneWatcher companyId={data.company.id} steps={setup.steps} />
     </AdminShell>
   );
 }

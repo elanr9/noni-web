@@ -21,6 +21,7 @@ import { CompanyBilling } from "./CompanyBilling";
 import { CompanyBrain } from "./CompanyBrain";
 import { CompanyPay } from "./CompanyPay";
 import { CompanyPosts } from "./CompanyPosts";
+import { RemoveCompany } from "./RemoveCompany";
 import { CompanyTeam } from "./CompanyTeam";
 import { CompanyTestMode } from "./CompanyTestMode";
 
@@ -29,7 +30,6 @@ type CompanyTab = (typeof TABS)[number];
 
 export interface CompanyDetailProps {
   company: Company;
-  companies: Company[];
   people: Person[];
   posts: Post[];
   days: CompanyDays;
@@ -42,7 +42,6 @@ export interface CompanyDetailProps {
 
 export function CompanyDetail({
   company,
-  companies,
   people,
   posts,
   days,
@@ -64,15 +63,19 @@ export function CompanyDetail({
             {company.name}
           </span>
         }
-        sub={`${company.website || "No website yet"} · joined ${company.joined} · ${company.admins} admin${company.admins === 1 ? "" : "s"}, ${company.managers} manager${company.managers === 1 ? "" : "s"}, ${company.creators} creator${company.creators === 1 ? "" : "s"}`}
-        right={<Chip tone={statusTone(company.status)}>{company.status}</Chip>}
+        sub={`${company.website || "No website"} · joined ${company.joined}`}
+        right={
+          <>
+            <Chip tone={statusTone(company.status)}>{company.status}</Chip>
+            <RemoveCompany company={company} />
+          </>
+        }
       />
       <Tabs tabs={TABS} active={tab} onSelect={setTab} />
       <div key={tab} className="animate-om-rise">
         {tab === "Analytics" ? (
           <CompanyAnalytics
             company={company}
-            companies={companies}
             people={people}
             posts={posts}
             days={days}

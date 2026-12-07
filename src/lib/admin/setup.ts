@@ -3,8 +3,8 @@
    found. The company sets itself up first and brings people in last:
    1. Plan: a running subscription (active or trialing). The creator budget
       is set by the Noni team and does not gate the step.
-   2. Connections: done once Stripe (sales) is connected, so every post
-      shows what it brought in.
+   2. Connections: done once both Stripe (sales) and Supabase (sign-ups)
+      are connected, so every post shows what it brought in.
    3. Account template: done once what creators copy onto their new
       accounts is there: a username idea, the profile name, the bio and a
       screenshot of an account that gets it right.
@@ -44,6 +44,8 @@ export interface SetupStep {
   key: SetupStepKey;
   done: boolean;
   title: string;
+  /** What the reward card says when the step is finished. */
+  doneTitle: string;
   /** One or two words for the step strip, e.g. "Plan". */
   short: string;
   /** Action pill label, e.g. "Open Billing". */
@@ -74,14 +76,16 @@ export function deriveSetupStatus(dataset: AdminDataset): SetupStatus {
       key: "billing",
       done: billingDone,
       title: "Pick your plan",
+      doneTitle: "Plan picked",
       short: "Plan",
       action: "Pick a plan",
       href: "/admin/billing",
     },
     {
       key: "sales",
-      done: dataset.billing.stripeConnected,
-      title: "Connect Stripe",
+      done: dataset.billing.stripeConnected && dataset.billing.supabaseConnected,
+      title: "Connect Stripe and Supabase",
+      doneTitle: "Stripe and Supabase connected",
       short: "Connections",
       action: "Connect",
       href: "/admin/billing?step=sales",
@@ -90,6 +94,7 @@ export function deriveSetupStatus(dataset: AdminDataset): SetupStatus {
       key: "accounts",
       done: dataset.company.accountsReady,
       title: "Account template",
+      doneTitle: "Account template done",
       short: "Account template",
       action: "Set up template",
       href: "/admin/accounts",
@@ -98,6 +103,7 @@ export function deriveSetupStatus(dataset: AdminDataset): SetupStatus {
       key: "media",
       done: dataset.company.mediaCount >= 1,
       title: "Add product media",
+      doneTitle: "Media added",
       short: "Media",
       action: "Add media",
       href: "/onboarding/media",
@@ -106,6 +112,7 @@ export function deriveSetupStatus(dataset: AdminDataset): SetupStatus {
       key: "app",
       done: dataset.company.appRequested,
       title: "Get the iPhone app",
+      doneTitle: "App ready",
       short: "App",
       action: "Get the app",
       href: "/admin/app",
@@ -114,6 +121,7 @@ export function deriveSetupStatus(dataset: AdminDataset): SetupStatus {
       key: "creators",
       done: creatorsDone,
       title: "Invite your first creator",
+      doneTitle: "First creator joined",
       short: "Creator",
       action: "Invite a creator",
       href: "/admin/team?tab=creators",

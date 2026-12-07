@@ -16,6 +16,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -25,6 +26,7 @@ import {
 import { AccountSwitcher, type Workspace } from "@/components/AccountSwitcher";
 import { CommandSearch, type CommandItem } from "@/components/kit";
 import type { Company, Invite, Person } from "@/lib/ops/types";
+import { createClient } from "@/lib/supabase/client";
 
 const NAV = [
   { href: "/ops", label: "Overview", icon: Gauge },
@@ -149,11 +151,15 @@ function SideItem({
 
 export function OpsShell({
   children,
+  userId,
   name,
   workspaces,
   searchData,
 }: {
   children: ReactNode;
+  /** The Noni account this screen was drawn for. Left out by the internal
+      previews, which have no session to watch. */
+  userId?: string;
   name?: string | null;
   /** Companies this platform account also runs or manages. */
   workspaces?: Workspace[];
@@ -164,6 +170,24 @@ export function OpsShell({
   const [indexOverride, setIndexOverride] = useState<OpsSearchEntry[] | null>(null);
   const userHandlerRef = useRef<((person: Person) => void) | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  /* One browser holds one session. When another account signs in here from
+     another tab (an invite link opened to test it), this screen is stale and
+     every action on it is refused: reload, and the layout says who is in. */
+  useEffect(() => {
+    if (!userId) return;
+    const check = async () => {
+      if (document.visibilityState !== "visible") return;
+      const { data } = await createClient().auth.getSession();
+      if (data.session?.user.id !== userId) window.location.reload();
+    };
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [userId]);
 
   const openUserProfile = useCallback(
     (person: Person) => {

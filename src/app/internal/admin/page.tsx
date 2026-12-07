@@ -43,6 +43,7 @@ export default async function AdminPreviewPage({
           spentThisMonth: 620,
           creditBalance: 880,
           stripeConnected: true,
+          supabaseConnected: true,
           topUpHistory: [{ amt: 1500, date: "Nov 2, 2026", kind: "budget" }],
         };
 

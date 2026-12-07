@@ -169,6 +169,23 @@ export async function runsOnPlatformStripe(companyId: string): Promise<boolean> 
   return !!data;
 }
 
+/** Links a company Noni runs itself to Noni's own Stripe account, which
+    Stripe Connect cannot link to its own platform. Returns the account id,
+    or null when Stripe did not answer. Only for a company
+    runsOnPlatformStripe says yes to. */
+export async function linkPlatformStripe(companyId: string): Promise<string | null> {
+  const stripe = getStripe();
+  if (!stripe) return null;
+  let accountId: string;
+  try {
+    accountId = (await stripe.accounts.retrieve(null)).id;
+  } catch {
+    return null;
+  }
+  const error = await writeBilling(companyId, { stripe_connected: true, stripe_account_id: accountId });
+  return error ? null : accountId;
+}
+
 export async function writeBilling(
   companyId: string,
   patch: BillingPatch,

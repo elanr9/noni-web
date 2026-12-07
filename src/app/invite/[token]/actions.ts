@@ -80,8 +80,9 @@ export async function acceptInvite(token: string): Promise<AcceptResult> {
 /** A company admin opening their invite is signed in from the link itself:
     the token was emailed to that address, so it proves the inbox, the same
     way a sign-in link does. Works only while the invite is unused and in
-    date; after that they sign in from /login. Signs out any other account
-    in this browser first. */
+    date; after that they sign in from /login. It takes over this browser
+    from any other account without ending that account's session, so a
+    Noni founder who opens an invite to test it can switch straight back. */
 export async function continueInvite(token: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const service = createServiceClient();
   const { data: invite } = await service
@@ -111,7 +112,6 @@ export async function continueInvite(token: string): Promise<{ ok: true } | { ok
   if (linkError || !hash) return { ok: false, error: linkError?.message ?? "Sign in did not start. Try again." };
 
   const supabase = await createClient();
-  await supabase.auth.signOut({ scope: "local" });
   const { error: verifyError } = await supabase.auth.verifyOtp({ type: "magiclink", token_hash: hash });
   if (verifyError) return { ok: false, error: verifyError.message };
 

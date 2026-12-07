@@ -16,9 +16,11 @@
 
 import { readAccountTemplate } from "@/lib/account-template";
 import { snapshotConfirmed, type CompanySnapshot } from "./brain-model";
+import { after } from "next/server";
 import { cache } from "react";
 
-import { parseStoredPlan, PLAN_PRICING } from "@/lib/admin/billing";
+import { linkPlatformStripe, parseStoredPlan, PLAN_PRICING, runsOnPlatformStripe } from "@/lib/admin/billing";
+import { callEdgeFunction } from "@/lib/edge";
 import { currentWeekStart } from "@/lib/admin/feature-analyze";
 import { PERMISSION_DEFS, type Permissions } from "@/lib/permissions";
 import type { Json } from "@/lib/supabase/database.types";
@@ -363,6 +365,7 @@ const EMPTY_BILLING: AdminBilling = {
   creditBalance: 0,
   autoTopUp: false,
   stripeConnected: false,
+  supabaseConnected: false,
   stripeAccountId: null,
   topUpHistory: [],
 };
@@ -446,6 +449,7 @@ async function fetchAdminData(companyId: string): Promise<AdminDataset> {
     sourcePostsRes,
     mediaCountRes,
     brainSurveyRes,
+    signupSourceRes,
   ] = await Promise.all([
     /* select("*") so onboarding-answer columns that have not been migrated
        yet do not error the query; readers default when absent. */
@@ -550,6 +554,11 @@ async function fetchAdminData(companyId: string): Promise<AdminDataset> {
       .select("id", { count: "exact", head: true })
       .eq("company_id", companyId),
     supabase.from("brain_survey").select("snapshot").eq("company_id", companyId).maybeSingle(),
+    supabase
+      .from("company_signup_sources")
+      .select("project_ref")
+      .eq("company_id", companyId)
+      .maybeSingle(),
   ]);
 
   const companyRow = (companyRes.data ?? null) as LooseRow | null;
@@ -568,7 +577,21 @@ async function fetchAdminData(companyId: string): Promise<AdminDataset> {
   const conversionRows = (
     (conversionsRes.data ?? []) as ConversionRow[]
   ).filter((r) => firstCampaignDay !== null && r.day >= firstCampaignDay);
-  const billingRow = (billingRes.data ?? null) as LooseRow | null;
+  let billingRow = (billingRes.data ?? null) as LooseRow | null;
+  /* A company Noni runs itself sells through Noni's own Stripe account,
+     so there is nothing for it to connect: it is linked the first time its
+     dashboard loads and the Connect Stripe step is never its to do. */
+  if (
+    !readBool(billingRow, "stripe_connected") &&
+    !readStr(billingRow, "stripe_account_id") &&
+    (await runsOnPlatformStripe(companyId))
+  ) {
+    const accountId = await linkPlatformStripe(companyId);
+    if (accountId) {
+      billingRow = { ...(billingRow ?? {}), stripe_connected: true, stripe_account_id: accountId };
+      after(() => callEdgeFunction("sync-conversions", { days: 90 }).catch(() => null));
+    }
+  }
   const brandDocRows = (brandDocsRes.data ?? []) as BrandDocRow[];
   const sourceAccountRows = (sourceAccountsRes.data ?? []) as LooseRow[];
   const briefRows = (briefsRes.data ?? []) as BriefRow[];
@@ -868,6 +891,9 @@ async function fetchAdminData(companyId: string): Promise<AdminDataset> {
     spentThisMonth: Math.round(spentCents / 100),
     creditBalance: Math.round((readNum(billingRow, "credit_balance_cents") ?? 0) / 100),
     autoTopUp: readBool(billingRow, "auto_top_up") ?? false,
+    supabaseConnected: Boolean(
+      (signupSourceRes.data as { project_ref?: string | null } | null)?.project_ref,
+    ),
     stripeConnected:
       (readBool(billingRow, "stripe_connected") ?? false) ||
       Boolean(rawAccountId),

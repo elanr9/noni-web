@@ -19,6 +19,8 @@ export interface MonthCalProps {
   /** Days with posts published, drawn as a blue dot next to the day number.
       Admin variant only. */
   postDays?: ReadonlySet<number>;
+  /** Shorter cells, for a calendar that shares one screen (ops variant). */
+  compact?: boolean;
 }
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -31,6 +33,7 @@ export function MonthCal({
   today = 12,
   variant = "ops",
   postDays,
+  compact = false,
 }: MonthCalProps) {
   const cells: Array<number | null> = [
     ...Array<null>(firstWeekday).fill(null),
@@ -84,7 +87,7 @@ export function MonthCal({
               key={d}
               type="button"
               onClick={data ? () => onPick(d) : undefined}
-              className={`flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 overflow-hidden border-none transition-colors duration-[160ms] ease-om rounded-ops-sm ${
+              className={`flex ${compact ? "min-h-9 gap-0.5 sm:min-h-10" : "min-h-16 gap-1"} min-w-0 flex-col items-center justify-center overflow-hidden border-none transition-colors duration-[160ms] ease-om rounded-ops-sm ${
                 isToday ? "bg-blue-100" : "bg-transparent"
               } ${data ? "cursor-pointer hover:bg-fill-quiet" : "cursor-default"}`}
             >

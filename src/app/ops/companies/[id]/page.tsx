@@ -18,7 +18,6 @@ export default async function OpsCompanyDetailPage({
   return (
     <CompanyDetail
       company={company}
-      companies={data.companies}
       people={data.people}
       posts={data.posts}
       days={data.companyDays}

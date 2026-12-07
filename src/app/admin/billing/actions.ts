@@ -33,6 +33,7 @@ import {
   readBillingRow,
   recordCredit,
   runAutoTopUpCheck,
+  linkPlatformStripe,
   runsOnPlatformStripe,
   signConnectState,
   stripePriceIdForPlan,
@@ -467,19 +468,9 @@ export async function startStripeConnect(renderedFor: string): Promise<BillingAc
      which Stripe Connect cannot link to its own platform. Link it directly.
      The list is service only, so no customer company can reach this. */
   if (await runsOnPlatformStripe(ctx.companyId)) {
-    const stripe = getStripe();
-    if (!stripe) return { ok: false, error: "Stripe could not be opened. Try again." };
-    let accountId: string;
-    try {
-      accountId = (await stripe.accounts.retrieve(null)).id;
-    } catch {
+    if (!(await linkPlatformStripe(ctx.companyId))) {
       return { ok: false, error: "Stripe could not be opened. Try again." };
     }
-    const error = await writeBilling(ctx.companyId, {
-      stripe_connected: true,
-      stripe_account_id: accountId,
-    });
-    if (error) return { ok: false, error };
     await callEdgeFunction("sync-conversions", { days: 90 }).catch(() => null);
     refresh();
     return { ok: true };

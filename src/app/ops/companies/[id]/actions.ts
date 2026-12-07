@@ -215,6 +215,64 @@ export async function sendBudgetInvoice(input: {
   }
 }
 
+/* ── Invoices sent ──
+   Read from Stripe, so an invoice shows the moment it is sent and turns
+   Paid without waiting on the webhook. */
+
+export type CompanyInvoice = {
+  id: string;
+  what: string;
+  /** Whole dollars. */
+  amount: number;
+  status: "open" | "paid" | "void";
+  /** "Dec 7". */
+  date: string;
+  /** Stripe's hosted page for the invoice. */
+  url: string | null;
+};
+
+export async function listCompanyInvoices(input: {
+  companyId: string;
+}): Promise<{ ok: true; invoices: CompanyInvoice[] } | { ok: false; error: string }> {
+  const denied = await requirePlatformAdmin();
+  if (denied) return { ok: false, error: denied };
+  const stripe = getStripe();
+  if (!stripe) return { ok: false, error: STRIPE_NOT_CONFIGURED };
+  const row = await readBillingRow(input.companyId);
+  const customerId = row?.stripe_customer_id;
+  if (typeof customerId !== "string" || !customerId.startsWith("cus_")) {
+    return { ok: true, invoices: [] };
+  }
+  try {
+    const { data } = await stripe.invoices.list({ customer: customerId, limit: 40 });
+    const invoices = data
+      .filter((inv) => inv.status !== "draft" && inv.id)
+      .map((inv): CompanyInvoice => {
+        const kind = inv.metadata?.kind;
+        const paid = inv.status === "paid";
+        return {
+          id: inv.id as string,
+          what:
+            kind === "budget"
+              ? "Creator budget"
+              : kind === "plan" || inv.billing_reason?.startsWith("subscription")
+                ? "Plan"
+                : "Invoice",
+          amount: Math.round((paid ? inv.amount_paid : inv.amount_due) / 100),
+          status: paid ? "paid" : inv.status === "open" ? "open" : "void",
+          date: new Date(inv.created * 1000).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+          }),
+          url: inv.hosted_invoice_url ?? null,
+        };
+      });
+    return { ok: true, invoices };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Stripe did not answer." };
+  }
+}
+
 /* ── Plan set by ops ──
    Enterprise and Done for you are sold on a call, and any plan can be given
    to a client that pays by invoice. Ops sets the plan here; it has no Stripe
