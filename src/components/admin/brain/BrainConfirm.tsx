@@ -2,7 +2,7 @@
 
 import { ArrowRight, ArrowUp, Check } from "lucide-react";
 import Image from "next/image";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 
 import {
   getBrainIngestStatus,
@@ -239,6 +239,18 @@ export function BrainConfirm({
       setAsks((prev) => (prev.length ? asksOf(fresh, topPicked) : prev));
     });
   }, [initial, topPicked]);
+
+  /* The box grows with what is typed, so no line of the answer is cut off,
+     and the thread makes the same room so the question stays in sight. */
+  const [grown, setGrown] = useState(0);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = "auto";
+    const height = Math.min(el.scrollHeight, 220);
+    el.style.height = `${height}px`;
+    setGrown(Math.max(0, height - 40));
+  }, [draft]);
 
   /* The thread stays pinned to the bottom: as a line types out, when an
      answer lands, and when the answer row or the Done button appears. */
@@ -522,7 +534,7 @@ export function BrainConfirm({
         <main
           ref={thread}
           className="mx-auto flex w-full max-w-[720px] flex-1 flex-col gap-7 px-5 pt-6"
-          style={{ paddingBottom: ask?.kind === "top" ? 300 : ask ? 230 : 64 }}
+          style={{ paddingBottom: (ask?.kind === "top" ? 300 : ask ? 230 : 64) + grown }}
         >
           {turns.map((turn, i) =>
             turn.from === "me" ? (
