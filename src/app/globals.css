@@ -65,26 +65,6 @@ body {
   }
 }
 
-/* The onboarding list: every step always shows. One column of full rows
-   where the screen is tall enough; on a short laptop window the same rows
-   sit in two columns, read down the first and then the second. */
-.setup-rows {
-  display: flex;
-  min-height: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: 10px;
-}
-@container (max-height: 719px) and (min-width: 700px) {
-  .setup-rows {
-    display: grid;
-    grid-auto-flow: column;
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: repeat(var(--setup-half), minmax(0, 1fr));
-    column-gap: 14px;
-  }
-}
-
 /* Scout fits below a laptop too: the phone's page padding is 20 + 40. */
 @media (max-width: 1023px) {
   .scout-fit {

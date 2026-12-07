@@ -2,7 +2,7 @@
 
 import { ArrowRight, Check, ChevronRight, Lock } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition, type CSSProperties } from "react";
+import { useEffect, useState, useTransition } from "react";
 
 import { markAppReady } from "@/app/admin/app/actions";
 import { Pill, ProgressBar } from "@/components/kit";
@@ -64,7 +64,7 @@ export function SetupChecklist({
   const doneCount = steps.filter((s) => s.done).length;
 
   return (
-    <div className="flex h-[calc(100cqh-198px)] min-h-[330px] flex-col gap-2 sm:gap-2.5">
+    <div className="-mb-12 flex h-[calc(100cqh-122px)] min-h-[380px] flex-col gap-2 max-md:-mb-4 max-md:h-[calc(100cqh-124px)]">
       <div data-tour="onb-progress" className="flex items-center gap-3.5 pb-1.5">
         <ProgressBar value={(doneCount / steps.length) * 100} label="Setup" tone="green" className="h-[6px] flex-1" />
         <span className="text-[13px] font-bold tabular-nums text-slate-500">
@@ -72,23 +72,22 @@ export function SetupChecklist({
         </span>
       </div>
 
-      {/* Every step shows, always. One column where the window is tall
-          enough for full rows; two columns, read down then across, on a
-          short laptop window (setup-rows in globals.css). */}
-      <div className="setup-rows" style={{ "--setup-half": Math.ceil(steps.length / 2) } as CSSProperties}>
+      {/* One list, every step always showing (owner, 2026-12-07: "just a
+          list"). The rows share the height, down to 24px from the foot of
+          the screen, so they are as tall as the window allows. */}
       {steps.map((s, i) => {
         const isCurrent = i === current;
 
         const badge = (
           <span
-            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-pill text-[14px] font-extrabold ${
+            className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-pill text-[14px] font-extrabold ${
               s.done ? "bg-green-soft text-green" : isCurrent ? "bg-blue-500 text-white" : "bg-fill-quiet text-slate-400"
             }`}
           >
             {s.done ? <Check size={16} strokeWidth={3} /> : i + 1}
           </span>
         );
-        const row = "flex min-h-[48px] flex-1 items-center gap-3.5 rounded-ops-md border border-line px-4 sm:gap-4 sm:px-6";
+        const row = "flex min-h-[38px] flex-1 items-center gap-3.5 rounded-ops-md border border-line px-4 sm:gap-4 sm:px-6";
 
         if (s.done) {
           return (
@@ -120,7 +119,7 @@ export function SetupChecklist({
             key={s.key}
             data-tour="onb-first-step"
             aria-current="step"
-            className={`${row} flex-[1.5_1_0%] bg-white py-3 shadow-raised`}
+            className={`${row} flex-[1.5_1_0%] bg-white py-2 shadow-raised`}
           >
             {badge}
             <span className="min-w-0 flex-1">
@@ -147,7 +146,6 @@ export function SetupChecklist({
           </div>
         );
       })}
-      </div>
     </div>
   );
 }
