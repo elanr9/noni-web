@@ -16,6 +16,7 @@ import { SELF_SERVE_PLANS } from "@/lib/plans";
 import { BOOKING_URL } from "@/lib/site-config";
 
 import { HeroNoteStyles, HeroPingDock, HeroPings } from "./HeroNotifications";
+import { HeroVideo } from "./HeroVideo";
 import { HowItWorks } from "./HowItWorks";
 import { LandingPricing } from "./LandingPricing";
 
@@ -48,6 +49,7 @@ function LandingScreenStyles() {
       html:has(.landing-root) { scroll-padding-top: 56px; }
       @media (min-width: 768px) { html:has(.landing-root) { scroll-padding-top: 72px; } }
       .landing-screen { min-height: calc(100svh - var(--nav)); }
+      .landing-hero-top { min-height: calc((100svh - var(--nav)) * 0.76); }
       .landing-screen-fixed { height: calc(100svh - var(--nav)); min-height: 430px; }
       /* Short laptop windows: shrink the text sections a little so each still fits. */
       @media (min-width: 640px) and (max-height: 780px) { .landing-fit { zoom: 0.86; } }
@@ -96,8 +98,10 @@ export function LandingPage() {
 
       <main>
         {/* ── Hero ── */}
-        <section className="landing-screen relative flex flex-col justify-center overflow-hidden">
+        {/* The words take most of the first screen; the film's top edge shows under them. */}
+        <section className="relative overflow-hidden">
           <HeroNoteStyles />
+          <div className="landing-hero-top relative flex flex-col justify-center">
           <div className="relative mx-auto w-full max-w-[1240px] px-5 py-8 md:px-8">
             <div className="relative mx-auto max-w-[880px] text-center animate-om-rise">
               <h1 data-hero-text className="display text-balance text-[clamp(38px,6.6svh,62px)] font-extrabold leading-[1.02] tracking-[-0.03em] text-ink">
@@ -130,6 +134,10 @@ export function LandingPage() {
             </div>
           </div>
           <HeroPings />
+          </div>
+          <div className="px-4 pb-[clamp(32px,7svh,72px)] md:px-8">
+            <HeroVideo />
+          </div>
         </section>
 
         {/* ── How it works: a Companies / Creators switch, four steps each ── */}
