@@ -154,7 +154,9 @@ export function AccountTemplateView({
       if (!s) return;
       const first = EXAMPLE_NAME.toLowerCase();
       const [a, b, c] = s.handleWords;
-      const ideas = [a ? `${first}.${a}` : "", b ? `${first}.${b}` : "", c ? `${c}with${first}` : ""];
+      /* The niche's own words with the creator's name: collegerecruiting.jake,
+         d1withjake, recruitingwithjake. Never slang or a slogan. */
+      const ideas = [a ? `${a}.${first}` : "", b ? `${b}with${first}` : "", c ? `${c}with${first}` : ""];
       setFields((f) => ({
         ...f,
         usernames: f.usernames.map((u, n) => u.trim() || ideas[n] || ""),
