@@ -63,7 +63,7 @@ const LISTING: Listing = {
   posts_per_day_min: 2,
   posts_per_day_max: 3,
   video_post_cents: 1000,
-  static_post_cents: 500,
+  static_post_cents: 500, type_rates: { long_text: 500 },
   cents_per_1k_views: 100,
   view_pay_cap_cents: 30000,
   min_views: 500,

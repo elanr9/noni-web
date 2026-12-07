@@ -11,6 +11,7 @@ import {
   type CompanyPayData,
 } from "@/app/ops/companies/[id]/pay-actions";
 import { TermsReview } from "@/components/campaign/TermsReview";
+import { TYPE_RATES } from "@/lib/campaign-terms";
 import { reloadIfNotOps } from "@/lib/ops/session";
 import { Avatar, Card, Chip, Field, Modal, Pill, Tabs, type ChipTone } from "@/components/kit";
 import {
@@ -102,6 +103,7 @@ function formOf(t: TermsNumbers | null | undefined): Record<string, string> {
     max: String(t.posts_per_day_max),
     video: fromCents(t.video_post_cents),
     slide: fromCents(t.static_post_cents),
+    ...Object.fromEntries(TYPE_RATES.map(([k]) => [k, t.type_rates?.[k] != null ? fromCents(t.type_rates[k]) : ""])),
     per1k: fromCents(t.cents_per_1k_views),
     cap: fromCents(t.view_pay_cap_cents),
     views: String(t.min_views),
@@ -188,6 +190,8 @@ export function CompanyPay({
     post_days: days.length > 0 ? [...days].sort((a, b) => a - b) : data.terms.post_days,
     video_post_cents: toCents(form.video ?? ""),
     static_post_cents: toCents(form.slide ?? ""),
+    /* A kind left empty is paid the video rate. */
+    type_rates: Object.fromEntries(TYPE_RATES.filter(([k]) => (form[k] ?? "").trim() !== "").map(([k]) => [k, toCents(form[k] ?? "")])),
     cents_per_1k_views: toCents(form.per1k ?? ""),
     view_pay_cap_cents: toCents(form.cap ?? ""),
     min_views: Number(form.views) || 0,
@@ -307,6 +311,9 @@ export function CompanyPay({
           <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
             <Box label="Video" prefix="$" value={form.video ?? ""} onChange={set("video")} />
             <Box label="Slideshow" prefix="$" value={form.slide ?? ""} onChange={set("slide")} />
+            {TYPE_RATES.map(([k, name]) => (
+              <Box key={k} label={name} prefix="$" value={form[k] ?? ""} onChange={set(k)} />
+            ))}
             <Box label="Per 1,000 views" prefix="$" value={form.per1k ?? ""} onChange={set("per1k")} />
             <Box label="View pay cap" prefix="$" value={form.cap ?? ""} onChange={set("cap")} />
             <Box label="Views to get paid" value={form.views ?? ""} onChange={set("views")} />

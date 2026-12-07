@@ -68,6 +68,8 @@ export type TermsNumbers = {
   post_days: number[];
   video_post_cents: number;
   static_post_cents: number;
+  /** Cents per post for a long text post, a talking head or a green screen with a rate of its own. */
+  type_rates?: Record<string, number>;
   cents_per_1k_views: number;
   view_pay_cap_cents: number;
   min_views: number;

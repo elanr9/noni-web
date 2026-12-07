@@ -44,7 +44,7 @@ function asksFor(first: string, askPlatforms: boolean): Ask[] {
       text: `${hello}Time to set what creators get paid. For each one I'll say what most companies do.\n\nCreators get paid for every video they post. Most pay $10 a video. What will you pay?`,
       options: dollars(10, 15, 20, 25),
       usual: "1000",
-      typed: { unit: "usd", placeholder: "Or type an amount", min: TERM_FLOORS.video_post_cents, tooLow: "A video pays at least $10." },
+      typed: { unit: "usd", placeholder: "Or type an amount", min: TERM_FLOORS.video_post_cents, tooLow: "A video pays at least $5." },
     },
     {
       key: "slideshow",

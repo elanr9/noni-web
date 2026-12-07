@@ -22,7 +22,7 @@ const CAMPAIGNS: CreatorCampaign[] = [
 const L: Omit<FeedListing, "id" | "company_id" | "company_name" | "title"> = {
   company_website: null, status: "open", tagline: "Show how fast you get a design you love.", about: "Short, honest videos of you using the app.",
   requirements: "Face on camera. Natural light.", niches: ["tech", "lifestyle", "fashion_beauty"], platforms: ["tiktok", "instagram"],
-  logo_path: null, brand_color: null, posts_per_day_min: 2, posts_per_day_max: 3, video_post_cents: 1000, static_post_cents: 500,
+  logo_path: null, brand_color: null, posts_per_day_min: 2, posts_per_day_max: 3, video_post_cents: 1000, static_post_cents: 500, type_rates: { long_text: 500 },
   cents_per_1k_views: 100, view_pay_cap_cents: 30000, min_views: 500,
   posts_per_week: 14, spots: 10, spots_left: 6, min_age: 18, start_days: 3, contract_title: "Creator agreement",
   contract_body: "You make 2 to 3 posts a day for the campaign.\n\nNoni pays $10 a video plus $1 per 1,000 views.\n\nEither side can end this at any time.",

@@ -32,7 +32,7 @@ export async function finishCampaignChat(
 
   const numbers = [a.video_post_cents, a.static_post_cents, a.cents_per_1k_views, a.view_pay_cap_cents, a.min_views, a.posts_per_day_min, a.posts_per_day_max];
   if (!numbers.every(whole)) return { ok: false, error: "Use whole numbers." };
-  if (a.video_post_cents < TERM_FLOORS.video_post_cents) return { ok: false, error: "A video pays at least $10." };
+  if (a.video_post_cents < TERM_FLOORS.video_post_cents) return { ok: false, error: "A video pays at least $5." };
   if (a.static_post_cents < TERM_FLOORS.static_post_cents) return { ok: false, error: "A slideshow pays at least $5." };
   if (a.cents_per_1k_views < TERM_FLOORS.cents_per_1k_views) return { ok: false, error: "Views pay at least $1 per 1,000." };
   if (a.view_pay_cap_cents < 0 || a.min_views < 0) return { ok: false, error: "That number is too low." };

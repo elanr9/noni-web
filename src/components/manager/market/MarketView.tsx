@@ -36,7 +36,7 @@ import { COMPANY_LOGO_ACCEPT, companyLogoUrl, validateCompanyLogo } from "@/lib/
 import { MessageThread } from "@/components/campaign/MessageThread";
 import { TermsReview } from "@/components/campaign/TermsReview";
 import type { TermsPreview, TermsRequest } from "@/lib/pay-changes";
-import { DEFAULT_TERMS, TERM_FLOORS, postsPerDayLabel, usd, withTerms } from "@/lib/campaign-terms";
+import { DEFAULT_TERMS, TERM_FLOORS, postsPerDayLabel, usd, withTerms, TYPE_RATE_FLOOR, TYPE_RATES } from "@/lib/campaign-terms";
 import {
   AGE_BANDS,
   EXPERIENCE,
@@ -313,6 +313,10 @@ function ListingEditor({
   const [dayMax, setDayMax] = useState(String(t0.posts_per_day_max));
   const [video, setVideo] = useState(String(t0.video_post_cents / 100));
   const [slide, setSlide] = useState(String(t0.static_post_cents / 100));
+  /* A kind of video with its own rate; left empty it is paid the video rate. */
+  const [byType, setByType] = useState<Record<string, string>>(() =>
+    Object.fromEntries(TYPE_RATES.map(([k]) => [k, t0.type_rates?.[k] != null ? String(t0.type_rates[k] / 100) : ""])),
+  );
   const [per1k, setPer1k] = useState(String(t0.cents_per_1k_views / 100));
   const [cap, setCap] = useState(String(t0.view_pay_cap_cents / 100));
   const [minViews, setMinViews] = useState(String(t0.min_views));
@@ -366,6 +370,11 @@ function ListingEditor({
     posts_per_day_max: Math.min(7, Math.max(lo, Math.round(Number(dayMax) || lo))),
     video_post_cents: byNoni ? t0.video_post_cents : cents(video, TERM_FLOORS.video_post_cents, t0.video_post_cents),
     static_post_cents: byNoni ? t0.static_post_cents : cents(slide, TERM_FLOORS.static_post_cents, t0.static_post_cents),
+    type_rates: byNoni
+      ? (t0.type_rates ?? {})
+      : Object.fromEntries(
+          TYPE_RATES.filter(([k]) => (byType[k] ?? "").trim() !== "").map(([k]) => [k, cents(byType[k], TYPE_RATE_FLOOR, t0.type_rates?.[k] ?? TYPE_RATE_FLOOR)]),
+        ),
     cents_per_1k_views: byNoni ? t0.cents_per_1k_views : cents(per1k, TERM_FLOORS.cents_per_1k_views, t0.cents_per_1k_views),
     view_pay_cap_cents: byNoni ? t0.view_pay_cap_cents : cents(cap, 0),
     min_views: byNoni ? t0.min_views : Math.max(0, Math.round(Number(minViews) || 0)),
@@ -443,6 +452,7 @@ function ListingEditor({
   const payLines: [string, string][] = [
     ["Per video", usd(t0.video_post_cents)],
     ["Per slideshow", usd(t0.static_post_cents)],
+    ...TYPE_RATES.filter(([k]) => t0.type_rates?.[k] != null).map(([k, name]): [string, string] => [`Per ${name.toLowerCase()}`, usd(t0.type_rates[k])]),
     ["Per 1,000 views", usd(t0.cents_per_1k_views)],
     ["View pay cap", usd(t0.view_pay_cap_cents)],
     ["Min. views to get paid", t0.min_views.toLocaleString("en-US")],
@@ -563,6 +573,15 @@ function ListingEditor({
               <div className="grid grid-cols-2 gap-3">
                 <NumberBox label="Per video, $" value={video} onChange={(v) => setVideo(v.slice(0, 4))} />
                 <NumberBox label="Per slideshow, $" value={slide} onChange={(v) => setSlide(v.slice(0, 4))} />
+                {TYPE_RATES.map(([k, name]) => (
+                  <NumberBox
+                    key={k}
+                    label={`Per ${name.toLowerCase()}, $`}
+                    value={byType[k] ?? ""}
+                    placeholder={video || "Video rate"}
+                    onChange={(v) => setByType((m) => ({ ...m, [k]: v.slice(0, 4) }))}
+                  />
+                ))}
                 <NumberBox label="Per 1,000 views, $" value={per1k} onChange={(v) => setPer1k(v.slice(0, 3))} />
                 <NumberBox label="View pay cap, $" value={cap} onChange={(v) => setCap(v.slice(0, 5))} />
                 <NumberBox label="Min. views to get paid" value={minViews} onChange={(v) => setMinViews(v.slice(0, 6))} />
@@ -884,6 +903,7 @@ function CampaignTab({
   const facts: { label: string; value: string }[] = [
     { label: "Video", value: usd(l.video_post_cents) },
     { label: "Slideshow", value: usd(l.static_post_cents) },
+    ...TYPE_RATES.filter(([k]) => l.type_rates?.[k] != null).map(([k, name]) => ({ label: name, value: usd(l.type_rates[k]) })),
     { label: "Per 1,000 views", value: usd(l.cents_per_1k_views) },
     { label: "View pay cap", value: usd(l.view_pay_cap_cents) },
     ...(l.min_views > 0 ? [{ label: "Min. views to get paid", value: l.min_views.toLocaleString("en-US") }] : []),
@@ -913,7 +933,7 @@ function CampaignTab({
         </div>
         <dl className="m-0 grid grid-cols-1 gap-x-8 overflow-hidden px-5 pt-1.5 sm:grid-cols-2">
           {facts.map((f) => (
-            <div key={f.label} className="-mb-px flex items-baseline justify-between gap-3 border-b border-line py-2.5">
+            <div key={f.label} className="-mb-px flex items-baseline justify-between gap-3 border-b border-line py-1.5 sm:py-2.5">
               <dt className="text-[13.5px] font-semibold text-slate-500">{f.label}</dt>
               <dd className="m-0 text-right text-[14px] font-extrabold text-ink tabular-nums">{f.value}</dd>
             </div>

@@ -41,7 +41,7 @@ export async function loadCompanyPay(companyId: string): Promise<Result<CompanyP
   const [{ data: listings, error }, { data: request }, { data: changes }, { count }] = await Promise.all([
     service
       .from("marketplace_listings" as never)
-      .select("id, status, posts_per_day_min, posts_per_day_max, post_days, video_post_cents, static_post_cents, cents_per_1k_views, view_pay_cap_cents, min_views, extra_terms")
+      .select("id, status, posts_per_day_min, posts_per_day_max, post_days, video_post_cents, static_post_cents, type_rates, cents_per_1k_views, view_pay_cap_cents, min_views, extra_terms")
       .eq("company_id", companyId)
       .order("created_at", { ascending: true }),
     service
@@ -111,6 +111,7 @@ export async function loadCompanyPay(companyId: string): Promise<Result<CompanyP
             post_days: listing.post_days ?? [0, 1, 2, 3, 4, 5, 6],
             video_post_cents: listing.video_post_cents,
             static_post_cents: listing.static_post_cents,
+            type_rates: listing.type_rates ?? {},
             cents_per_1k_views: listing.cents_per_1k_views,
             view_pay_cap_cents: listing.view_pay_cap_cents,
             min_views: listing.min_views,

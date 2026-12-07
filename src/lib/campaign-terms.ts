@@ -1,31 +1,51 @@
 /* A campaign's own numbers (marketplace_listings, migration 163): posts a
    day, pay per video and per slideshow, the views a post needs before it is
-   paid, pay per 1,000 views and the cap on view pay. The database enforces
-   the floors; these mirror them for the editor. */
+   paid, pay per 1,000 views and the cap on view pay. A long text post, a
+   talking head and a green screen can each have a rate of their own
+   (type_rates, app migration 236); one left out is paid the video rate. The
+   database enforces the floors; these mirror them for the editor. */
 
 export type CampaignTerms = {
   posts_per_day_min: number;
   posts_per_day_max: number;
   video_post_cents: number;
   static_post_cents: number;
+  /** Cents per post for a kind of video with its own rate, by TYPE_RATES key. */
+  type_rates: Record<string, number>;
   cents_per_1k_views: number;
   view_pay_cap_cents: number;
   min_views: number;
   brand_color: string | null;
 };
 
+/** The kinds of video that can have a rate of their own, and what they are called. */
+export const TYPE_RATES = [
+  ["long_text", "Long text"],
+  ["talking_head", "Talking head"],
+  ["green_screen", "Green screen"],
+] as const;
+export type TypeRateKey = (typeof TYPE_RATES)[number][0];
+/** The least a company can pay for any post. Noni can go under it from ops. */
+export const TYPE_RATE_FLOOR = 500;
+
+/** What a kind of video is paid: its own rate, else the video rate. */
+export function typeRate(t: Pick<CampaignTerms, "video_post_cents" | "type_rates">, key: TypeRateKey): number {
+  return t.type_rates?.[key] ?? t.video_post_cents;
+}
+
 export const DEFAULT_TERMS: CampaignTerms = {
   posts_per_day_min: 2,
   posts_per_day_max: 3,
   video_post_cents: 1000,
   static_post_cents: 500,
+  type_rates: { long_text: 500 },
   cents_per_1k_views: 100,
   view_pay_cap_cents: 30000,
   min_views: 500,
   brand_color: null,
 };
 
-export const TERM_FLOORS = { video_post_cents: 1000, static_post_cents: 500, cents_per_1k_views: 100 } as const;
+export const TERM_FLOORS = { video_post_cents: 500, static_post_cents: 500, cents_per_1k_views: 100 } as const;
 
 /** The eight flat card colours (public.listing_color picks one from the name). */
 export const CARD_COLORS = ["#1BA6EE", "#6D4AE0", "#D0397A", "#16A34A", "#F97316", "#0F172A", "#0D9488", "#E11D48"] as const;
@@ -38,6 +58,8 @@ export function withTerms<T extends object>(row: T): T & CampaignTerms {
     const v = r[k];
     if (v !== undefined && v !== null) (out as Record<string, unknown>)[k] = v;
   }
+  /* A row that does not carry type_rates says nothing about them: no rate is made up for it. */
+  if (r.type_rates === undefined || r.type_rates === null) out.type_rates = {};
   return { ...row, ...out };
 }
 
@@ -66,6 +88,7 @@ export function payLines(t: CampaignTerms): { value: string; label: string }[] {
   return [
     { value: usd(t.video_post_cents), label: "a video" },
     { value: usd(t.static_post_cents), label: "a slideshow" },
+    ...TYPE_RATES.filter(([k]) => t.type_rates?.[k] != null).map(([k, name]) => ({ value: usd(t.type_rates[k]), label: `a ${name.toLowerCase()}` })),
     { value: usd(t.cents_per_1k_views), label: "per 1,000 views" },
     { value: usd(t.view_pay_cap_cents), label: "view pay cap" },
     ...(t.min_views > 0 ? [{ value: t.min_views.toLocaleString("en-US"), label: "min. views to get paid" }] : []),
