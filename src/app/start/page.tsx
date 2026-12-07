@@ -15,8 +15,9 @@ export const metadata = { title: "Get started · Noni" };
 export const dynamic = "force-dynamic";
 
 /* Where a company lands when ops sent it a plan it has not started yet
-   (the dashboard sends it here): Start subscription. Every other company
-   goes to the dashboard. */
+   (the dashboard sends it here): Start subscription. Any plan just started
+   in Checkout comes back here for the congrats screen, then the dashboard.
+   Every other company goes to the dashboard. */
 export default async function StartPage({
   searchParams,
 }: {
@@ -28,8 +29,11 @@ export default async function StartPage({
   if (!companyId || !isCompanyAdmin(profile)) redirect("/admin");
   if (!profile?.onboarded) redirect("/onboarding");
 
+  const sp = await searchParams;
+  /* Back from Checkout: the congrats screen, even once the plan is live. */
+  const justPaid = sp.checkout === "success";
   const access = await companyPlanAccess(companyId);
-  if (access.entitled || access.status === "past_due" || access.status === "unpaid") redirect("/admin");
+  if (!justPaid && (access.entitled || access.status === "past_due" || access.status === "unpaid")) redirect("/admin");
 
   const [{ data: company }, themeColor, { data: auth }, billing] = await Promise.all([
     createServiceClient().from("companies").select("name, intake").eq("id", companyId).maybeSingle(),
@@ -46,11 +50,9 @@ export default async function StartPage({
 
   const charge = offerPlan ? await stripeChargeForPlan(offerPlan) : null;
 
-  const sp = await searchParams;
   /* No plan sent: nothing to do here, the dashboard's steps are next. */
-  if (!offerPlan && sp.checkout !== "success") redirect("/admin");
-  const initialStep: StartStep =
-    sp.checkout === "success" ? "paid" : offerPlan ? "offer" : intake.call_booked_at ? "booked" : "call";
+  if (!offerPlan && !justPaid) redirect("/admin");
+  const initialStep: StartStep = justPaid ? "paid" : offerPlan ? "offer" : intake.call_booked_at ? "booked" : "call";
 
   return (
     <StartFlow
@@ -63,6 +65,7 @@ export default async function StartPage({
       themeColor={themeColor}
       bookingUrl={BOOKING_URL}
       initialStep={initialStep}
+      planLive={access.entitled}
       offer={offerPlan ? planOfferLines(offerPlan, budgetCents, charge) : null}
     />
   );

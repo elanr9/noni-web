@@ -18,6 +18,7 @@ export default async function StartPreviewPage({
       themeColor={typeof sp.color === "string" ? `#${sp.color}` : null}
       bookingUrl={sp.booking === "0" ? null : "https://calendly.com/founders-usenoni/30min"}
       initialStep={step as StartStep}
+      planLive={sp.live === "1"}
     />
   );
 }

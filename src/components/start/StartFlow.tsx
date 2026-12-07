@@ -15,7 +15,8 @@ import { calendlySrc, isCalendlyBooked } from "@/lib/calendly";
    - booked: the call is on the calendar.
    - offer: after the call ops sent the plan; one button starts it in Stripe
      Checkout.
-   - paid: back from Checkout, waiting for the webhook to open the dashboard.
+   - paid: back from Checkout. Congrats with a burst; once the webhook has
+     made the plan live it goes on to the dashboard by itself.
    Wears the company's color (read off its site), Noni blue until there is one. */
 
 export type StartStep = "call" | "booked" | "offer" | "paid";
@@ -31,6 +32,7 @@ export function StartFlow({
   themeColor,
   bookingUrl,
   initialStep,
+  planLive = false,
   offer,
 }: {
   companyId: string;
@@ -44,6 +46,8 @@ export function StartFlow({
   themeColor: string | null;
   bookingUrl: string | null;
   initialStep: StartStep;
+  /** The plan is active (the Checkout webhook has landed). */
+  planLive?: boolean;
   /** The plan agreed on the call, as lines to show. */
   offer?: { plan: string; budget: string | null } | null;
 }) {
@@ -54,12 +58,17 @@ export function StartFlow({
   const accent = themeColor ?? NONI_BLUE;
   const sparks = [accent, "#22C55E", "#FBBF24", accent];
 
-  /* Paid: the webhook opens the workspace; the page moves on when it lands. */
+  /* Paid: the congrats stays up a moment, then the dashboard. Until the
+     webhook has made the plan live the page keeps checking. */
   useEffect(() => {
     if (step !== "paid") return;
+    if (planLive) {
+      const id = window.setTimeout(() => router.replace("/admin"), 2800);
+      return () => window.clearTimeout(id);
+    }
     const id = window.setInterval(() => router.refresh(), 2000);
     return () => window.clearInterval(id);
-  }, [step, router]);
+  }, [step, planLive, router]);
 
   /* Calendly confirms the booking: the screen turns into "You're booked". */
   useEffect(() => {
@@ -191,12 +200,16 @@ export function StartFlow({
               <Check size={46} strokeWidth={3.5} />
             </span>
             <h1 className="display m-0 text-[52px] font-bold leading-[1.05] tracking-[-1.8px] text-ink">
-              You&apos;re in!
+              Congrats{firstName ? `, ${firstName}` : ""}!
             </h1>
-            <p className="m-0 inline-flex items-center gap-2 text-[17px] font-semibold text-slate-500">
-              <span className="om-spinner" />
-              Opening your workspace
-            </p>
+            {planLive ? (
+              <p className="m-0 text-[19px] font-semibold text-slate-500">Your plan is live</p>
+            ) : (
+              <p className="m-0 inline-flex items-center gap-2 text-[17px] font-semibold text-slate-500">
+                <span className="om-spinner" />
+                Starting your plan
+              </p>
+            )}
           </>
         ) : null}
 

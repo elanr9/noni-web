@@ -105,7 +105,7 @@ export async function startCheckout(
     });
     if (error) return { ok: false, error };
     refresh();
-    return { ok: true };
+    return { ok: true, redirectUrl: "/start?checkout=success" };
   }
 
   const stripe = getStripe();
@@ -131,7 +131,8 @@ export async function startCheckout(
     line_items: [{ price: priceId, quantity: 1 }],
     allow_promotion_codes: true,
     payment_method_collection: "if_required",
-    success_url: from === "start" ? `${origin}/start?checkout=success` : `${origin}/admin/billing?checkout=success`,
+    /* A plan just started: the congrats screen (/start), then the dashboard. */
+    success_url: `${origin}/start?checkout=success`,
     cancel_url: from === "start" ? `${origin}/start?step=plans` : `${origin}/admin/billing?checkout=cancelled`,
     metadata: { company_id: ctx.companyId },
     subscription_data: { metadata: { company_id: ctx.companyId, plan } },
