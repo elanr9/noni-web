@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRight, Check } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -10,7 +11,8 @@ import { useNavigate } from "@/components/motion/NavProgress";
 
 /* The reward for finishing a setup step from its own page: the page dims,
    confetti is thrown, and one card says the step is done, fills the setup
-   bar up to it and offers the next step. Everything fades in; nothing
+   bar up to it and goes back to the onboarding list, where the next step
+   is the raised row. Everything fades in; nothing
    springs or zooms. A click outside the card closes it. */
 export function StepDone({
   title,
@@ -23,11 +25,12 @@ export function StepDone({
   title: string;
   done: number;
   total: number;
-  /** The step to go to next; null when setup is finished. */
+  /** The step that is next on the list; null when setup is finished. */
   next: { title: string; href: string } | null;
   onClose: () => void;
 }) {
   const { go, pending } = useNavigate();
+  const pathname = usePathname();
   /* The bar starts one step back and fills to where the company is now. */
   const [filled, setFilled] = useState(Math.max(done - 1, 0));
   /* Drawn in the browser only: the card is portalled to document.body. */
@@ -48,7 +51,9 @@ export function StepDone({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const target = next ?? { title: "Open Analytics", href: "/admin/analytics" };
+  /* Back to the onboarding list, never straight into the next task. */
+  const href = next ? "/admin" : "/admin/analytics";
+  const proceed = () => (pathname === href ? onClose() : go(href));
 
   if (!mounted) return null;
 
@@ -85,8 +90,8 @@ export function StepDone({
               {done} of {total}
             </span>
           </div>
-          <Pill icon={ArrowRight} loading={pending} onClick={() => go(target.href)} className="mt-7 w-full">
-            {next ? `Next: ${next.title}` : target.title}
+          <Pill icon={ArrowRight} loading={pending} onClick={proceed} className="mt-7 w-full">
+            {next ? "Continue" : "Open Analytics"}
           </Pill>
         </div>
       </div>
