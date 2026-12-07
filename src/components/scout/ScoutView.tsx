@@ -40,7 +40,6 @@ import {
   type ScoutCreator,
   type ScoutData,
   type ScoutFilters,
-  type ScoutRun,
   type ScoutSearch,
   searchFromFilters,
   type ScoutPlatform,
@@ -48,6 +47,7 @@ import {
   type ScoutStatus,
 } from "@/lib/scout";
 import { ScoutIntro } from "@/components/scout/ScoutIntro";
+import { ScoutSearching } from "@/components/scout/ScoutSearching";
 
 /* Scout: creators Noni found for this company. One screen, no scroll:
    a run's progress on top, then the board paged (eight on a laptop), sorted
@@ -68,8 +68,9 @@ type TabKey = (typeof TABS)[number]["key"];
    narrow window or a phone gets fewer across, as many rows as fit. */
 const CARD_MIN = 164;
 const GAP = 12;
-/* What a card needs under its videos (handle, numbers, button). */
-const CARD_TEXT = 112;
+/* What a card needs under its videos (handle, numbers, the sentence on why
+   they fit, button). */
+const CARD_TEXT = 150;
 const VIDEO_SHAPE = 9 / 16;
 
 /* rowMax: the tallest a card gets, so its three videos keep a video's shape
@@ -306,14 +307,18 @@ function CreatorCard({
           {rank !== null ? <span className={`shrink-0 text-[13px] tabular-nums ${SCORE_INK[scoreTone(rank)]}`}>{rank}</span> : null}
         </span>
 
-        {/* Why they fit is on the opened card, not here. */}
-        <div className="mb-1.5 h-[18px]">
+        <div className="h-[18px]">
           {c.source !== "link" ? (
             <StatLine c={c} lit={lit} accent={accent} />
           ) : (
             <span className="text-[12px] font-medium leading-[18px] text-slate-400">Join link</span>
           )}
         </div>
+        {/* Why they fit, in one sentence: two lines at most, the same room
+            on every card so the buttons line up. */}
+        <p className="m-0 mb-1.5 h-[34px] overflow-hidden text-[12px] font-medium leading-[17px] text-slate-500 [-webkit-box-orient:vertical] [-webkit-line-clamp:2] [display:-webkit-box]">
+          {c.why ?? ""}
+        </p>
 
         <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
           {c.status === "match" ? (
@@ -693,82 +698,6 @@ function SearchForm({
   );
 }
 
-/* ------------------------------------------------------------------ progress */
-
-const STEPS = ["Searching", "Reading profiles", "Watching videos"];
-
-function stepOf(r: ScoutRun): number {
-  if (r.status === "planning" || r.status === "searching") return 0;
-  if (r.status === "enriching") return 1;
-  return 2;
-}
-
-function Counter({ value, label }: { value: number; label: string }) {
-  const [shown, setShown] = useState(value);
-  const from = useRef(value);
-  useEffect(() => {
-    const start = from.current;
-    const t0 = performance.now();
-    let raf = 0;
-    const step = (t: number) => {
-      const k = Math.min(1, (t - t0) / 700);
-      setShown(Math.round(start + (value - start) * (1 - Math.pow(1 - k, 3))));
-      if (k < 1) raf = requestAnimationFrame(step);
-      else from.current = value;
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [value]);
-  return (
-    <span className="flex flex-col">
-      <span className="text-[22px] font-bold tabular-nums text-ink">{shown.toLocaleString()}</span>
-      <span className="text-[12px] font-semibold text-slate-400">{label}</span>
-    </span>
-  );
-}
-
-function RunStrip({ run: r, accent }: { run: ScoutRun; accent: string }) {
-  const step = stepOf(r);
-  const terms = [...(r.plan.account_queries ?? []), ...(r.plan.tiktok_queries ?? []), ...(r.plan.tiktok_hashtags ?? []).map((h) => `#${h}`), ...(r.plan.instagram_hashtags ?? []).map((h) => `#${h}`)];
-  const unique = [...new Set(terms)];
-  return (
-    <Card pad={0} className="mb-4 flex shrink-0 flex-col gap-4 px-5 py-3.5 md:flex-row md:items-center md:gap-6">
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          {STEPS.map((s, i) => (
-            <span key={s} className="flex items-center gap-2">
-              <span
-                className={`flex h-[22px] items-center gap-1.5 rounded-full px-2.5 text-[12.5px] font-bold transition-colors duration-300 ${
-                  i < step ? "bg-green-soft text-green" : i === step ? "text-white" : "bg-fill-quiet text-slate-400"
-                }`}
-                style={i === step ? { backgroundColor: accent } : undefined}
-              >
-                {i < step ? <Check size={12} strokeWidth={3} className="animate-om-check" /> : i === step ? <span className="om-spinner !h-[10px] !w-[10px]" /> : null}
-                {s}
-              </span>
-              {i < STEPS.length - 1 ? <span className="h-px w-4 bg-line" /> : null}
-            </span>
-          ))}
-        </div>
-        {unique.length ? (
-          <div className="flex min-w-0 gap-1.5 overflow-hidden [mask-image:linear-gradient(to_right,black_85%,transparent)]">
-            {unique.slice(0, 10).map((t) => (
-              <span key={t} className="shrink-0 rounded-full bg-fill-quiet px-2.5 py-[3px] text-[12px] font-semibold text-slate-500">
-                {t}
-              </span>
-            ))}
-          </div>
-        ) : null}
-      </div>
-      <div className="flex shrink-0 gap-6">
-        <Counter value={r.counts.posts ?? 0} label="Posts read" />
-        <Counter value={r.counts.accounts ?? 0} label="Accounts" />
-        <Counter value={r.counts.matches ?? 0} label="Matches" />
-      </div>
-    </Card>
-  );
-}
-
 /* ------------------------------------------------------------------ saved searches */
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -970,6 +899,23 @@ export function ScoutView({
     return () => window.clearInterval(t);
   }, [running, pull]);
 
+  /* A search that just finished: its creators all come in at once, in one
+     slow fade. */
+  const [arrived, setArrived] = useState(false);
+  const wasRunning = useRef(selRunning);
+  useEffect(() => {
+    if (wasRunning.current && !selRunning) {
+      const on = window.setTimeout(() => setArrived(true), 0);
+      const off = window.setTimeout(() => setArrived(false), 2200);
+      wasRunning.current = selRunning;
+      return () => {
+        window.clearTimeout(on);
+        window.clearTimeout(off);
+      };
+    }
+    wasRunning.current = selRunning;
+  }, [selRunning]);
+
   const last = selRun;
   const outcome =
     !last || selRunning || !canSearch || closedRun === last.id
@@ -1138,6 +1084,19 @@ export function ScoutView({
     );
   }
 
+  /* A search in progress is the whole page: no tabs, filters or pages to
+     poke at until there is a finished list to use them on. */
+  if (selRunning && selRun && !showRail) {
+    return (
+      <div className="page-fit scout-fit flex flex-col">
+        <h1 className="m-0 mb-4 shrink-0 text-[26px] font-bold tracking-[-0.5px] text-ink lg:mb-5">Scout</h1>
+        <div className="min-h-0 flex-1">
+          <ScoutSearching run={selRun} accent={accent} found={scoped.filter((c) => c.status === "match").length} />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="page-fit scout-fit flex flex-col">
       {/* One line on a laptop: title, tabs, search, sort, filters, pages,
@@ -1274,10 +1233,10 @@ export function ScoutView({
       />
       ) : null}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {selRunning && selRun ? <RunStrip run={selRun} accent={accent} /> : null}
-
       <div ref={setBoardNode} className="min-h-0 flex-1">
-        {shown.length ? (
+        {selRunning && selRun ? (
+          <ScoutSearching run={selRun} accent={accent} found={scoped.filter((c) => c.status === "match").length} />
+        ) : shown.length ? (
           <div
             className={`grid h-full content-start gap-3 ${cols ? "" : "grid-cols-2 lg:grid-cols-4"}`}
             style={{
@@ -1286,8 +1245,12 @@ export function ScoutView({
             }}
           >
             {shown.map((c) => (
-              <CreatorCard
+              <div
                 key={c.id}
+                className={`h-full min-h-0 ${arrived ? "animate-om-fade" : ""}`}
+                style={arrived ? { animationDuration: "700ms" } : undefined}
+              >
+              <CreatorCard
                 c={c}
                 accent={accent}
                 link={joinUrl(origin, data.joinSlug, c.code)}
@@ -1295,6 +1258,7 @@ export function ScoutView({
                 onOpen={() => setOpen(c.id)}
                 onMove={(s) => void move(c.id, s)}
               />
+              </div>
             ))}
           </div>
         ) : (
