@@ -11,7 +11,7 @@ import {
   setCreatorBudget,
   type CompanyInvoice,
 } from "@/app/ops/companies/[id]/actions";
-import { Card, Chip, Label, Pill } from "@/components/kit";
+import { Card, Chip, Pill } from "@/components/kit";
 import { money } from "@/lib/ops/mock-data";
 import { reloadIfNotOps } from "@/lib/ops/session";
 import type { Company, CompanyBilling as Billing } from "@/lib/ops/types";
@@ -42,7 +42,8 @@ const STATUS: Record<CompanyInvoice["status"], { label: string; tone: "green" | 
   void: { label: "Voided", tone: "slate" },
 };
 
-/* A phone shows one of the three at a time; a laptop shows them all. */
+/* One of the three at a time, so the tab fits a short laptop window and a
+   phone alike. */
 const PANES = ["Invoice", "Budget", "Sent"] as const;
 type Pane = (typeof PANES)[number];
 
@@ -159,8 +160,8 @@ export function CompanyBilling({
 
   return (
     <div className="flex flex-col gap-3.5">
-      <Card pad={20}>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4">
+      <Card pad={0} style={{ padding: "14px 20px" }}>
+        <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
           {(
             [
               ["Plan", b.plan ? (PLAN_NAMES[b.plan] ?? b.plan) : "None"],
@@ -170,8 +171,8 @@ export function CompanyBilling({
             ] as const
           ).map(([label, text]) => (
             <span key={label} className="min-w-0">
-              <span className="block text-[12px] font-semibold text-slate-400">{label}</span>
-              <span className="mt-1 block truncate text-[20px] font-bold tracking-[-0.4px] text-ink">
+              <span className="block truncate text-[12px] font-semibold text-slate-400">{label}</span>
+              <span className="mt-0.5 block truncate text-[17px] font-bold tracking-[-0.3px] text-ink">
                 {text}
               </span>
             </span>
@@ -179,25 +180,51 @@ export function CompanyBilling({
         </div>
       </Card>
 
-      <div className="flex gap-1 self-start bg-fill-quiet p-1 rounded-pill md:hidden">
-        {PANES.map((p) => (
-          <button
-            key={p}
-            type="button"
-            aria-pressed={pane === p}
-            onClick={() => setPane(p)}
-            className={`cursor-pointer border-none px-3.5 py-1.5 text-[13px] font-bold rounded-pill ${
-              pane === p ? "bg-white text-ink shadow-card" : "bg-transparent text-slate-500"
-            }`}
-          >
-            {p}
-          </button>
-        ))}
+      <div className="flex items-center gap-2">
+        <div className="flex flex-1">
+          <div className="flex gap-1 bg-fill-quiet p-1 rounded-pill">
+            {PANES.map((p) => (
+              <button
+                key={p}
+                type="button"
+                aria-pressed={pane === p}
+                onClick={() => setPane(p)}
+                className={`cursor-pointer border-none px-3.5 py-1.5 text-[13px] font-bold rounded-pill ${
+                  pane === p ? "bg-white text-ink shadow-card" : "bg-transparent text-slate-500"
+                }`}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+        </div>
+        {pane === "Sent" && pages > 1 ? (
+            <span className="flex items-center gap-1 text-[12.5px] font-semibold text-slate-400">
+              <button
+                type="button"
+                aria-label="Newer invoices"
+                disabled={page === 0}
+                onClick={() => setPage(page - 1)}
+                className="inline-flex h-7 w-7 cursor-pointer items-center justify-center border-none bg-fill-quiet text-ink rounded-pill disabled:cursor-default disabled:opacity-35"
+              >
+                <ChevronLeft size={14} />
+              </button>
+              {page + 1} of {pages}
+              <button
+                type="button"
+                aria-label="Older invoices"
+                disabled={page >= pages - 1}
+                onClick={() => setPage(page + 1)}
+                className="inline-flex h-7 w-7 cursor-pointer items-center justify-center border-none bg-fill-quiet text-ink rounded-pill disabled:cursor-default disabled:opacity-35"
+              >
+                <ChevronRight size={14} />
+              </button>
+            </span>
+        ) : null}
       </div>
 
-      <div className={`gap-3.5 md:grid md:grid-cols-2 ${pane === "Sent" ? "hidden" : ""}`}>
-        <Card pad={20} className={pane === "Invoice" ? "" : "hidden md:block"}>
-          <Label className="mb-3 block">Send invoice</Label>
+      {pane === "Invoice" ? (
+        <Card pad={18}>
           <div className="mb-3 inline-flex gap-1 bg-fill-quiet p-1 rounded-pill">
             {KINDS.map(([key, label]) => (
               <button
@@ -259,9 +286,10 @@ export function CompanyBilling({
             <NoteLine note={invoiceNote} />
           )}
         </Card>
+      ) : null}
 
-        <Card pad={20} className={pane === "Budget" ? "" : "hidden md:block"}>
-          <Label className="mb-3 block">Monthly budget</Label>
+      {pane === "Budget" ? (
+        <Card pad={18}>
           <div className="flex flex-wrap items-center gap-2">
             <input
               aria-label="Monthly budget in dollars"
@@ -294,46 +322,21 @@ export function CompanyBilling({
           </div>
           <NoteLine note={budgetNote} />
         </Card>
-      </div>
+      ) : null}
 
-      <Card pad={0} className={pane === "Sent" ? "" : "hidden md:block"}>
-        <div className="flex items-center gap-2 px-5 pb-2 pt-4">
-          <Label className="flex-1">Invoices</Label>
-          {pages > 1 ? (
-            <span className="flex items-center gap-1 text-[12.5px] font-semibold text-slate-400">
-              <button
-                type="button"
-                aria-label="Newer invoices"
-                disabled={page === 0}
-                onClick={() => setPage(page - 1)}
-                className="inline-flex h-7 w-7 cursor-pointer items-center justify-center border-none bg-fill-quiet text-ink rounded-pill disabled:cursor-default disabled:opacity-35"
-              >
-                <ChevronLeft size={14} />
-              </button>
-              {page + 1} of {pages}
-              <button
-                type="button"
-                aria-label="Older invoices"
-                disabled={page >= pages - 1}
-                onClick={() => setPage(page + 1)}
-                className="inline-flex h-7 w-7 cursor-pointer items-center justify-center border-none bg-fill-quiet text-ink rounded-pill disabled:cursor-default disabled:opacity-35"
-              >
-                <ChevronRight size={14} />
-              </button>
-            </span>
-          ) : null}
-        </div>
+      {pane === "Sent" ? (
+      <Card pad={0} className="overflow-hidden">
         {listError ? (
-          <p role="alert" className="m-0 border-t border-line px-5 py-3 text-[13px] font-semibold text-danger">
+          <p role="alert" className="m-0 px-5 py-3 text-[13px] font-semibold text-danger">
             {listError}
           </p>
         ) : invoices === null ? (
-          <p className="m-0 border-t border-line px-5 py-3 text-[13px] font-semibold text-slate-400">Loading…</p>
+          <p className="m-0 px-5 py-3 text-[13px] font-semibold text-slate-400">Loading…</p>
         ) : invoices.length === 0 ? (
-          <p className="m-0 border-t border-line px-5 py-3 text-[13px] font-semibold text-slate-400">None yet</p>
+          <p className="m-0 px-5 py-3 text-[13px] font-semibold text-slate-400">None yet</p>
         ) : (
           shown.map((inv) => (
-            <div key={inv.id} className="flex items-center gap-3 border-t border-line px-5 py-2.5">
+            <div key={inv.id} className="flex items-center gap-3 border-b border-line px-5 py-1 last:border-b-0">
               <span className="w-[52px] shrink-0 text-[13px] font-semibold text-slate-400">{inv.date}</span>
               <span className="min-w-0 flex-1 truncate text-[13.5px] font-bold text-ink">{inv.what}</span>
               <Chip tone={STATUS[inv.status].tone}>{STATUS[inv.status].label}</Chip>
@@ -355,6 +358,7 @@ export function CompanyBilling({
           ))
         )}
       </Card>
+      ) : null}
     </div>
   );
 }

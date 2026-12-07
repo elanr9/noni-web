@@ -23,6 +23,8 @@ const QUIET =
 /* How often the app step looks again for the admin's first sign in on the
    iPhone, so the page moves on by itself. */
 const APP_CHECK_MS = 6000;
+/* Rows a short laptop window shows at full size. */
+const WINDOW = 5;
 
 export function SetupChecklist({
   companyId,
@@ -62,9 +64,10 @@ export function SetupChecklist({
   if (!step) return null;
 
   const doneCount = steps.filter((s) => s.done).length;
+  const windowStart = Math.max(0, Math.min(current - 1, steps.length - WINDOW));
 
   return (
-    <div className="flex h-[calc(100cqh-198px)] min-h-[320px] flex-col gap-1">
+    <div className="flex h-[calc(100cqh-198px)] min-h-[330px] flex-col gap-2 sm:gap-2.5">
       <div data-tour="onb-progress" className="flex items-center gap-3.5 pb-1.5">
         <ProgressBar value={(doneCount / steps.length) * 100} label="Setup" tone="green" className="h-[6px] flex-1" />
         <span className="text-[13px] font-bold tabular-nums text-slate-500">
@@ -74,16 +77,20 @@ export function SetupChecklist({
 
       {steps.map((s, i) => {
         const isCurrent = i === current;
+        /* A short window has room for five full rows: the step before the
+           one in hand, the one in hand and what is next. The rest wait
+           their turn (setup-extra shows them when the window is tall). */
+        const extra = i < windowStart || i >= windowStart + WINDOW ? "setup-extra" : "";
         const badge = (
           <span
-            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-pill text-[14px] font-extrabold ${
+            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-pill text-[14px] font-extrabold ${
               s.done ? "bg-green-soft text-green" : isCurrent ? "bg-blue-500 text-white" : "bg-fill-quiet text-slate-400"
             }`}
           >
             {s.done ? <Check size={16} strokeWidth={3} /> : i + 1}
           </span>
         );
-        const row = "flex min-h-[34px] flex-1 items-center gap-3.5 rounded-ops-md border border-line px-4 sm:gap-4 sm:px-6";
+        const row = "flex min-h-[48px] flex-1 items-center gap-3.5 rounded-ops-md border border-line px-4 sm:gap-4 sm:px-6";
 
         if (s.done) {
           return (
@@ -91,7 +98,7 @@ export function SetupChecklist({
               key={s.key}
               type="button"
               onClick={() => go(s.href)}
-              className={`${row} group cursor-pointer bg-white text-left transition-colors duration-150 hover:bg-fill-quiet/50`}
+              className={`${row} ${extra} group cursor-pointer bg-white text-left transition-colors duration-150 hover:bg-fill-quiet/50`}
             >
               {badge}
               <span className="min-w-0 flex-1 truncate text-[16px] font-bold tracking-[-0.2px] text-slate-500">{s.title}</span>
@@ -102,7 +109,7 @@ export function SetupChecklist({
 
         if (!isCurrent) {
           return (
-            <div key={s.key} aria-disabled className={`${row} bg-white/50`}>
+            <div key={s.key} aria-disabled className={`${row} ${extra} bg-white/50`}>
               {badge}
               <span className="min-w-0 flex-1 truncate text-[16px] font-bold tracking-[-0.2px] text-slate-400">{s.title}</span>
               <Lock size={15} className="shrink-0 text-slate-300" />
@@ -115,7 +122,7 @@ export function SetupChecklist({
             key={s.key}
             data-tour="onb-first-step"
             aria-current="step"
-            className={`${row} flex-[1.5_1_0%] bg-white py-1.5 shadow-raised`}
+            className={`${row} flex-[1.5_1_0%] bg-white py-3 shadow-raised`}
           >
             {badge}
             <span className="min-w-0 flex-1">

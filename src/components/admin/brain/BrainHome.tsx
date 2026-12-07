@@ -275,19 +275,21 @@ function ReadSite({
         {failed ? "Noni could not read your site" : "Add your website"}
       </p>
       <form
-        className="mx-auto mt-5 flex max-w-[460px] flex-col items-stretch gap-2 sm:flex-row sm:items-center"
+        className="mx-auto mt-5 flex max-w-[460px] flex-col items-stretch justify-center gap-2 sm:flex-row sm:items-center"
         onSubmit={(e) => {
           e.preventDefault();
           if (url.trim() && !busy) onRead(url);
         }}
       >
-        <input
-          aria-label="Website"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          placeholder="yourcompany.com"
-          className={`${FIELD} rounded-pill px-4 text-[14.5px]`}
-        />
+        {failed && website.trim() ? null : (
+          <input
+            aria-label="Website"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            placeholder="yourcompany.com"
+            className={`${FIELD} rounded-pill px-4 text-[14.5px]`}
+          />
+        )}
         <Pill type="submit" disabled={!url.trim() || busy}>
           {busy ? "Starting…" : failed ? "Try again" : "Read my site"}
         </Pill>

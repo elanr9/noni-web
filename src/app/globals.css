@@ -65,6 +65,17 @@ body {
   }
 }
 
+/* The onboarding list: rows outside the five around the step in hand show
+   only where the screen is tall enough for every row at full size. */
+.setup-extra {
+  display: none;
+}
+@container (min-height: 720px) {
+  .setup-extra {
+    display: flex;
+  }
+}
+
 /* Scout fits below a laptop too: the phone's page padding is 20 + 40. */
 @media (max-width: 1023px) {
   .scout-fit {

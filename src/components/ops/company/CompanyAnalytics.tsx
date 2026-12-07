@@ -17,7 +17,7 @@ const VIEWS = ["Views", "Creators", "Posts", "Days"] as const;
 type View = (typeof VIEWS)[number];
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
-const ROWS = 5;
+const ROWS = 4;
 
 /** A round number at or above the largest value, so the axis reads cleanly. */
 function niceMax(max: number): number {
@@ -142,9 +142,11 @@ export function CompanyAnalytics({
   const hasViews = company.series.some((v) => v > 0);
 
   return (
-    <div className="flex flex-col gap-3.5">
-      <Card pad={20}>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4">
+    /* A laptop gives the tab what is left under the company's title and
+       tab row (about 246px with the page padding); the view fills it. */
+    <div className="flex flex-col gap-3.5 lg:h-[calc(100cqh-250px)] lg:min-h-[250px]">
+      <Card pad={0} className="shrink-0" style={{ padding: "14px 20px" }}>
+        <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
           {(
             [
               [`Views in ${monthName}`, company.series.length ? company.views : "0", company.deltas.views],
@@ -155,8 +157,8 @@ export function CompanyAnalytics({
           ).map(([label, value, delta]) => (
             <span key={label} className="min-w-0">
               <span className="block truncate text-[12px] font-semibold text-slate-400">{label}</span>
-              <span className="mt-1 flex items-baseline gap-2">
-                <span className="text-[22px] font-bold tracking-[-0.4px] text-ink">{value}</span>
+              <span className="mt-0.5 flex items-baseline gap-2">
+                <span className="text-[18px] font-bold tracking-[-0.3px] text-ink">{value}</span>
                 {delta ? (
                   <span
                     className={`truncate text-[12px] font-semibold ${
@@ -172,8 +174,8 @@ export function CompanyAnalytics({
         </div>
       </Card>
 
-      <Card pad={20}>
-        <div className="mb-4 inline-flex max-w-full gap-1 bg-fill-quiet p-1 rounded-pill">
+      <Card pad={0} className="flex min-h-0 flex-col lg:flex-1" style={{ padding: "16px 20px" }}>
+        <div className="mb-3 inline-flex max-w-full shrink-0 gap-1 self-start bg-fill-quiet p-1 rounded-pill">
           {VIEWS.map((v) => (
             <button
               key={v}
@@ -189,7 +191,7 @@ export function CompanyAnalytics({
           ))}
         </div>
 
-        <div key={view} className="h-[262px] animate-om-rise sm:h-[300px]">
+        <div key={view} className="h-[262px] animate-om-rise overflow-hidden sm:h-[300px] lg:h-auto lg:min-h-0 lg:flex-1">
           {view === "Views" ? hasViews ? <ViewsChart series={company.series} /> : <Empty>No views yet</Empty> : null}
 
           {view === "Creators" ? (
@@ -202,7 +204,7 @@ export function CompanyAnalytics({
                     key={person.id}
                     type="button"
                     onClick={() => openUserProfile(person)}
-                    className="-mx-1.5 cursor-pointer border-none bg-transparent px-1.5 py-3 text-left transition-colors duration-[160ms] rounded-[10px] hover:bg-fill-quiet"
+                    className="-mx-1.5 cursor-pointer border-none bg-transparent px-1.5 py-1.5 text-left transition-colors duration-[160ms] rounded-[10px] hover:bg-fill-quiet"
                   >
                     <BarRow
                       label={person.name.split(" ")[0]}
@@ -226,15 +228,13 @@ export function CompanyAnalytics({
                     key={post.id}
                     type="button"
                     onClick={() => router.push(`/ops/posts/${post.id}`)}
-                    className={`flex cursor-pointer items-center gap-3 border-x-0 border-b-0 border-line bg-transparent px-0 py-3 text-left ${
+                    className={`flex cursor-pointer items-center gap-3 border-x-0 border-b-0 border-line bg-transparent px-0 py-1.5 text-left ${
                       i === 0 ? "border-t-0" : "border-t border-solid"
                     }`}
                   >
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[14px] font-bold text-ink">{post.title}</span>
-                      <span className="mt-0.5 block truncate text-[12.5px] font-semibold text-slate-400">
-                        {post.creator} · {post.format} · {post.date}
-                      </span>
+                    <span className="min-w-0 flex-1 truncate text-[14px] font-bold text-ink">{post.title}</span>
+                    <span className="hidden shrink-0 text-[12.5px] font-semibold text-slate-400 sm:block">
+                      {post.creator} · {post.date}
                     </span>
                     <span className="shrink-0 text-[14px] font-bold text-ink">{fmtK(post.viewsN)}</span>
                   </button>

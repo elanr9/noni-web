@@ -41,8 +41,8 @@ export function MonthCal({
   ];
 
   return (
-    <div>
-      <div className="mb-1.5 grid grid-cols-7 gap-1">
+    <div className={compact ? "flex h-full flex-col" : undefined}>
+      <div className="mb-1.5 grid shrink-0 grid-cols-7 gap-1">
         {WEEKDAYS.map((d) => (
           <span
             key={d}
@@ -52,7 +52,7 @@ export function MonthCal({
           </span>
         ))}
       </div>
-      <div className="grid grid-cols-7 gap-1">
+      <div className={`grid grid-cols-7 gap-1 ${compact ? "min-h-0 flex-1 auto-rows-fr" : ""}`}>
         {cells.map((d, i) => {
           if (d === null) return <span key={"e" + i} />;
           const data = days[d];
@@ -87,7 +87,7 @@ export function MonthCal({
               key={d}
               type="button"
               onClick={data ? () => onPick(d) : undefined}
-              className={`flex ${compact ? "min-h-9 gap-0.5 sm:min-h-10" : "min-h-16 gap-1"} min-w-0 flex-col items-center justify-center overflow-hidden border-none transition-colors duration-[160ms] ease-om rounded-ops-sm ${
+              className={`flex ${compact ? "min-h-0 flex-col gap-0 sm:flex-row sm:gap-1" : "min-h-16 flex-col gap-1"} min-w-0 items-center justify-center overflow-hidden border-none transition-colors duration-[160ms] ease-om rounded-ops-sm ${
                 isToday ? "bg-blue-100" : "bg-transparent"
               } ${data ? "cursor-pointer hover:bg-fill-quiet" : "cursor-default"}`}
             >
