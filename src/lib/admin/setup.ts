@@ -13,8 +13,8 @@
    The logo is never a step (owner, 2026-12-01): Noni takes it from the
    company's website by itself (company-logo-grab.ts), and it can be changed
    on the Company page.
-   4. App: done once a company admin signed in on the iPhone app or said
-      they have it. Always a step: the admin is a campaign manager too, and
+   4. App: done once a company admin says they have the iPhone app (never
+      from the account having used the app before this company). Always a step: the admin is a campaign manager too, and
       managing happens in the app.
    5. Creators: done once at least one creator is on the team.
    Inviting a campaign manager is never a step: the admin manages, and more

@@ -8,6 +8,7 @@ import type { IngestState } from "@/lib/admin/brain-model";
 import { companyPlanAccess } from "@/lib/admin/billing";
 import { getSessionProfile, isCompanyAdmin } from "@/lib/auth";
 import { grabCompanyLogo } from "@/lib/company-logo-grab";
+import { markCompanyWelcomeSeen } from "@/lib/company-welcome";
 import { callEdgeFunction } from "@/lib/edge";
 import { isStaleCompany, STALE_COMPANY_ERROR } from "@/lib/stale-company";
 import { isOnboardingTester } from "@/lib/onboarding-tester";
@@ -281,6 +282,18 @@ export async function finishChatOnboarding(
 
   revalidatePath("/admin");
   return { ok: true, next: access.entitled ? "/admin?tour=1" : "/start" };
+}
+
+/* Go to dashboard on the welcome screen: it is not shown for this company
+   again. */
+export async function finishWelcome(renderedFor: string): Promise<OnboardingResult> {
+  if (mockMode()) return { ok: true };
+  const gate = await requireOnboardingAdmin(renderedFor);
+  if (!gate.ok) return gate;
+  const error = await markCompanyWelcomeSeen(gate.userId, gate.companyId);
+  if (error) return { ok: false, error };
+  revalidatePath("/admin", "layout");
+  return { ok: true };
 }
 
 /* Testing only: wipes the active company's onboarding (chat, intake, done

@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 
+import { Welcome } from "@/components/admin/onboarding/Welcome";
 import { getSessionProfile, isCompanyAdmin } from "@/lib/auth";
+import { sawCompanyWelcome } from "@/lib/company-welcome";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 
@@ -8,17 +10,19 @@ export const metadata = { title: "Set up your company · Noni" };
 
 /* There is no onboarding chat for a company: the one chat is Get started
    (/apply), before the call. A company admin Noni invited is marked set up
-   here, with the name ops typed on the invite, and goes straight to the
-   dashboard's onboarding steps. */
+   here, with the name ops typed on the invite, and sees the welcome (rocket
+   and confetti) once; its one button opens the dashboard's onboarding
+   steps. */
 export default async function OnboardingPage() {
   const { userId, profile } = await getSessionProfile();
   if (!userId) redirect("/login?next=/onboarding");
   if (!isCompanyAdmin(profile) || !profile?.active_company_id) redirect("/admin");
-  if (profile.onboarded) redirect("/admin");
+  const companyId = profile.active_company_id;
+  if (profile.onboarded && (await sawCompanyWelcome(userId, companyId))) redirect("/admin");
 
   const service = createServiceClient();
-  const companyId = profile.active_company_id;
   const patch: { onboarded: true; full_name?: string } = { onboarded: true };
+  let fullName = profile.full_name?.trim() ?? "";
 
   if (!profile.full_name?.trim()) {
     /* The name ops typed on the invite, then the Google account's. */
@@ -37,7 +41,10 @@ export default async function OnboardingPage() {
     const name =
       (typeof invite?.invited_name === "string" ? invite.invited_name.trim() : "") ||
       (typeof meta.full_name === "string" ? meta.full_name : typeof meta.name === "string" ? meta.name : "");
-    if (name) patch.full_name = name;
+    if (name) {
+      patch.full_name = name;
+      fullName = name.trim();
+    }
   }
 
   await service.from("profiles").update(patch).eq("id", userId);
@@ -46,5 +53,6 @@ export default async function OnboardingPage() {
     .update({ onboarded_at: new Date().toISOString() })
     .eq("id", companyId)
     .is("onboarded_at", null);
-  redirect("/admin");
+
+  return <Welcome companyId={companyId} firstName={fullName.split(/\s+/)[0] ?? ""} />;
 }

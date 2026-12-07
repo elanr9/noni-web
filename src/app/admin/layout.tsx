@@ -12,6 +12,7 @@ import {
   listCompanySummaries,
 } from "@/lib/auth";
 import { grabCompanyLogo } from "@/lib/company-logo-grab";
+import { sawCompanyWelcome } from "@/lib/company-welcome";
 import { companyPlanAccess, PLAN_PRICING, readBillingRow } from "@/lib/admin/billing";
 import { getAdminData } from "@/lib/admin/data";
 import { deriveSetupStatus } from "@/lib/admin/setup";
@@ -46,10 +47,15 @@ export default async function AdminLayout({
     );
   }
   /* Every company is invited by Noni after its call, so the admin lands
-     here, on the onboarding steps. Only a plan ops sent that has not been
+     here, on the onboarding steps, after the welcome (/onboarding, once). Only a plan ops sent that has not been
      started yet goes to /start first (Start subscription). A renewal that
      failed keeps the dashboard open with the payment strip. */
-  if (isCompanyAdmin(profile) && !profile?.onboarded) redirect("/onboarding");
+  if (
+    isCompanyAdmin(profile) &&
+    (!profile?.onboarded || !(await sawCompanyWelcome(userId, profile.active_company_id ?? "")))
+  ) {
+    redirect("/onboarding");
+  }
   const access = await companyPlanAccess(profile?.active_company_id ?? "");
   if (!access.entitled && access.status !== "past_due" && access.status !== "unpaid") {
     const billing = await readBillingRow(profile?.active_company_id ?? "");
