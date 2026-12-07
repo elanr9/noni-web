@@ -18,20 +18,18 @@ import {
   type SentInvoice,
 } from "@/lib/ops/invoices";
 
-/* Creator budget invoices. To send and Funded list companies: what each
-   has left of its budget, lowest first, the budget agreed on the call
-   (typed here) and the invoice that fills the balance back up. Send is one
-   press a row, or Send all. Sent and Paid list invoices; the month pages
-   the paid ones. Only the card scrolls.
+/* Creator budget invoices. Balances is the live look: every company, what
+   it has left of its budget right now, lowest first, the budget agreed on
+   the call (typed here) and the invoice that fills the balance back up.
+   Send is one press a row, or Send all for the ones running low. Sent and
+   Paid are the record: invoices out and not paid yet, and the paid ones by
+   month. Only the card scrolls.
 
-   A sent row stays where it is: the plane glides off, the check draws, the
-   tab it is going to tints, then the row fades and closes up. The page data
-   changes the moment the invoice is made, so the row is held here until
-   then. */
+   A sent row shows it: the plane glides off, the check draws and the Sent
+   tab tints, since that is where the invoice now is. */
 
 const FILTERS = [
-  ["todo", "To send"],
-  ["funded", "Funded"],
+  ["balances", "Balances"],
   ["sent", "Sent"],
   ["paid", "Paid"],
 ] as const;
@@ -45,15 +43,11 @@ const DONE_CHIP: Record<Done["status"], [string, ChipTone]> = {
 
 type Done = { status: "paid" | "open" | "skipped"; amountCents: number };
 
-/** A row kept on screen through its send: as it was when pressed, on the tab it was on. */
-type Held = { row: BalanceRow; from: "todo" | "funded"; out: boolean };
-
-/** How long the sent row stays before it leaves, and how long leaving takes. */
+/** How long a sent row keeps its check before the page reads the new figures. */
 const HOLD_MS = 1500;
-const LEAVE_MS = 380;
 
-/** The tab a sent invoice lands on. */
-const LANDS: Record<Done["status"], Filter> = { open: "sent", paid: "paid", skipped: "funded" };
+/** The tab a sent invoice is filed under. */
+const LANDS: Record<Done["status"], Filter | null> = { open: "sent", paid: "paid", skipped: null };
 
 function money(cents: number): string {
   const whole = cents % 100 === 0;
@@ -80,13 +74,13 @@ function dayLabel(day: string): string {
   return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
-/** Where a company sits. Money already invoiced counts as on its way, so a
-    company waiting on an unpaid invoice is listed under Sent only. */
-function bucket(r: BalanceRow): "todo" | "funded" | null {
-  if (r.budgetCents <= 0) return "todo";
-  const due = invoiceFor(r.budgetCents, r.balanceCents, r.unpaidCents) > 0;
-  if (due && isLow(r.budgetCents, Math.max(0, r.balanceCents) + r.unpaidCents)) return "todo";
-  return r.unpaidCents > 0 ? null : "funded";
+/** Running low with something to invoice: what Send all sends. */
+function due(r: BalanceRow): boolean {
+  return (
+    r.budgetCents > 0 &&
+    invoiceFor(r.budgetCents, r.balanceCents, r.unpaidCents) > 0 &&
+    isLow(r.budgetCents, Math.max(0, r.balanceCents) + r.unpaidCents)
+  );
 }
 
 /** What is left of the budget: a bar and the two figures. */
@@ -132,15 +126,9 @@ export function InvoicesView({
 }) {
   const router = useRouter();
   const { balances, open, paid } = data;
-  const [held, setHeld] = useState<Record<string, Held>>({});
   const [flash, setFlash] = useState<Filter | null>(null);
-  const inTab = (r: BalanceRow, f: Filter) => (held[r.companyId] ? held[r.companyId].from === f : bucket(r) === f);
-  const count = (f: Filter) =>
-    f === "sent" ? open.length : f === "paid" ? paid.length : balances.filter((r) => inTab(r, f)).length;
-  /* Opens on the first tab that has something in it. */
-  const [filter, setFilter] = useState<Filter>(() =>
-    paging ? "paid" : (FILTERS.map(([f]) => f).find((f) => count(f) > 0) ?? "todo"),
-  );
+  const count = (f: Filter) => (f === "sent" ? open.length : f === "paid" ? paid.length : balances.length);
+  const [filter, setFilter] = useState<Filter>(paging ? "paid" : "balances");
   const [budgets, setBudgets] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const [done, setDone] = useState<Record<string, Done>>({});
@@ -155,25 +143,14 @@ export function InvoicesView({
   const amountOf = (r: BalanceRow) => invoiceFor(budgetCents(r), r.balanceCents, r.unpaidCents);
   const canSend = (r: BalanceRow) => !done[r.companyId] && r.planActive && amountOf(r) > 0;
 
-  const shown =
-    filter === "todo" || filter === "funded"
-      ? balances.filter((r) => inTab(r, filter)).map((r) => held[r.companyId]?.row ?? r)
-      : [];
-  const sendable = balances.filter((r) => bucket(r) === "todo" && canSend(r));
+  const shown = filter === "balances" ? balances : [];
+  const sendable = balances.filter((r) => due(r) && canSend(r));
   const balanceOf = new Map(balances.map((r) => [r.companyId, r]));
 
   const send = async (r: BalanceRow): Promise<boolean> => {
     const id = r.companyId;
-    const from = bucket(r);
     setBusy((b) => ({ ...b, [id]: true }));
     setErrors((e) => ({ ...e, [id]: "" }));
-    if (from) setHeld((h) => ({ ...h, [id]: { row: r, from, out: false } }));
-    const drop = () =>
-      setHeld((h) => {
-        const rest = { ...h };
-        delete rest[id];
-        return rest;
-      });
     const typed = budgetCents(r);
     const result = preview
       ? await new Promise<Awaited<ReturnType<typeof sendInvoice>>>((done) =>
@@ -185,15 +162,12 @@ export function InvoicesView({
         });
     setBusy((b) => ({ ...b, [id]: false }));
     if (!result.ok) {
-      drop();
       setErrors((e) => ({ ...e, [id]: result.error }));
       return false;
     }
     setDone((d) => ({ ...d, [id]: { status: result.status, amountCents: result.amountCents } }));
     setFlash(LANDS[result.status]);
-    window.setTimeout(() => setHeld((h) => (h[id] ? { ...h, [id]: { ...h[id], out: true } } : h)), HOLD_MS);
     window.setTimeout(() => {
-      drop();
       setDone((d) => {
         const rest = { ...d };
         delete rest[id];
@@ -201,7 +175,7 @@ export function InvoicesView({
       });
       setFlash(null);
       if (!preview) router.refresh();
-    }, HOLD_MS + LEAVE_MS);
+    }, HOLD_MS);
     return true;
   };
 
@@ -223,8 +197,7 @@ export function InvoicesView({
 
   const navDisc =
     "inline-flex h-[34px] w-[34px] items-center justify-center border border-line bg-white text-ink no-underline rounded-pill";
-  const rowBase = "flex min-h-[64px] items-center gap-3.5 px-5 py-2.5";
-  const rowClass = `${rowBase} border-b border-line last:border-b-0`;
+  const rowClass = "flex min-h-[64px] items-center gap-3.5 border-b border-line px-5 py-2.5 last:border-b-0";
   const nameClass = "block truncate text-[15px] font-bold text-ink no-underline hover:text-blue-600";
   const amountClass = "w-[92px] text-right text-[17px] font-bold tracking-[-0.3px] tabular-nums text-ink";
 
@@ -257,17 +230,11 @@ export function InvoicesView({
     const typed = budgetCents(r);
     const amount = finished ? finished.amountCents : amountOf(r);
     const error = errors[id] || r.error;
-    const leaving = held[id]?.out === true;
     return (
       <div
         key={id}
-        style={{ transitionDuration: `${LEAVE_MS}ms` }}
-        className={`grid border-b border-line transition-[grid-template-rows,opacity] ease-om last:border-b-0 ${
-          leaving ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr]"
-        }`}
+        className={`${rowClass} transition-colors duration-500 ease-om ${finished ? "bg-blue-50/60" : ""}`}
       >
-      <div className="min-h-0 overflow-hidden">
-      <div className={`${rowBase} transition-colors duration-500 ease-om ${finished ? "bg-blue-50/60" : ""}`}>
         <CompanyMark name={r.name} logoPath={r.logoPath} size={38} />
         <span className="min-w-0 flex-1">
           <Link href={`/ops/companies/${id}`} className={nameClass}>
@@ -319,7 +286,7 @@ export function InvoicesView({
           ) : !r.planActive ? (
             <Chip tone="slate">No plan</Chip>
           ) : typed > 0 && amount === 0 ? (
-            <Chip tone="green">Covered</Chip>
+            r.unpaidCents > 0 ? <Chip tone="blue">Sent</Chip> : <Chip tone="green">Funded</Chip>
           ) : (
             <Pill
               size="sm"
@@ -332,8 +299,6 @@ export function InvoicesView({
             </Pill>
           )}
         </span>
-      </div>
-      </div>
       </div>
     );
   };
@@ -363,7 +328,7 @@ export function InvoicesView({
                 )}
               </span>
             ) : null}
-            {filter === "todo" && (sendable.length > 1 || sendingAll) ? (
+            {filter === "balances" && (sendable.length > 1 || sendingAll) ? (
               <Pill size="sm" icon={Send} loading={sendingAll} disabled={sendingAll} onClick={() => void sendAll()}>
                 Send all {sendable.length || ""}
               </Pill>
