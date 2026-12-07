@@ -229,24 +229,6 @@ function CreatorCard({
   );
 }
 
-function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      onClick={() => onChange(!on)}
-      className={`relative h-[28px] w-[48px] shrink-0 cursor-pointer rounded-full transition-colors duration-200 ${on ? "bg-green" : "bg-line"}`}
-    >
-      <span
-        className="absolute top-[3px] h-[22px] w-[22px] rounded-full bg-white shadow transition-[left] duration-200"
-        style={{ left: on ? 23 : 3 }}
-      />
-    </button>
-  );
-}
-
 function PillPicker<K extends string>({
   options,
   value,
@@ -296,7 +278,9 @@ function NumberBox({ label, value, onChange, placeholder }: { label: string; val
   );
 }
 
-const EDIT_TABS = ["Card", "Links", "Job", "Pay", "Agreement"] as const;
+/* The agreement is read on the Contracts page, on the whole screen, and the
+   campaign is live once it is set: no Agreement tab, no Open switch here. */
+const EDIT_TABS = ["Card", "Links", "Job", "Pay"] as const;
 type EditTab = (typeof EDIT_TABS)[number];
 
 /* The campaign as creators see it. Tabs inside the modal so it never scrolls. */
@@ -334,10 +318,6 @@ function ListingEditor({
   const [minViews, setMinViews] = useState(String(t0.min_views));
   const [spots, setSpots] = useState(listing?.spots != null ? String(listing.spots) : "");
   const [minAge, setMinAge] = useState(String(listing?.min_age ?? 18));
-  const [contractTitle, setContractTitle] = useState(listing?.contract_title ?? "Creator agreement");
-  const [contract, setContract] = useState(listing?.contract_body ?? "");
-  const [extra, setExtra] = useState(listing?.extra_terms ?? "");
-  const [open, setOpen] = useState(listing?.status === "open");
   const [busy, setBusy] = useState(false);
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -415,10 +395,8 @@ function ListingEditor({
       ...terms,
       spots: spots ? Math.max(1, Number(spots)) : null,
       min_age: Math.max(18, Number(minAge) || 18),
-      contract_title: contractTitle.trim(),
-      /* The standard terms are fixed; the company adds its own section under them. */
-      ...(listing ? { extra_terms: extra.trim() } : {}),
-      status: listing ? (open ? "open" : listing.status === "open" ? "paused" : listing.status) : "draft",
+      /* A campaign someone just wrote is live for creators to apply to. */
+      status: listing ? listing.status : "open",
     };
     if (listing && !startOn) {
       /* Terms that creators already signed: show what moves and pick the day before anything is saved. */
@@ -435,21 +413,13 @@ function ListingEditor({
     setBusy(false);
     if (!r.ok) {
       setError(r.error);
-      if (!review && /agreement/i.test(r.error)) setTab("Agreement");
       return;
     }
     onSaved(r.data);
-    if (!listing) {
-      /* The server wrote the starting agreement; show it before opening. */
-      setContract(r.data.contract_body);
-      setContractTitle(r.data.contract_title);
-      setTab("Agreement");
-    } else {
-      onClose();
-    }
+    onClose();
   };
 
-  const tabs = listing ? EDIT_TABS : EDIT_TABS.filter((t) => t !== "Agreement");
+  const tabs = EDIT_TABS;
 
   if (review) {
     return (
@@ -530,12 +500,6 @@ function ListingEditor({
               </button>
             ))}
             </div>
-            {listing ? (
-              <span className="flex shrink-0 items-center gap-2 text-[13px] font-bold text-slate-500 max-sm:absolute max-sm:right-[64px] max-sm:top-[22px]">
-                Open
-                <Toggle on={open} onChange={setOpen} label="Open to applications" />
-              </span>
-            ) : null}
           </div>
 
           <div className="flex min-h-[250px] flex-col gap-3">
@@ -595,7 +559,7 @@ function ListingEditor({
                 ))}
                 {askRow}
               </div>
-            ) : tab === "Pay" ? (
+            ) : (
               <div className="grid grid-cols-2 gap-3">
                 <NumberBox label="Per video, $" value={video} onChange={(v) => setVideo(v.slice(0, 4))} />
                 <NumberBox label="Per slideshow, $" value={slide} onChange={(v) => setSlide(v.slice(0, 4))} />
@@ -604,12 +568,6 @@ function ListingEditor({
                 <NumberBox label="Min. views to get paid" value={minViews} onChange={(v) => setMinViews(v.slice(0, 6))} />
                 {askRow}
               </div>
-            ) : (
-              <>
-                <Field label="Title" value={contractTitle} onChange={(e) => setContractTitle(e.target.value.slice(0, 80))} />
-                <TextArea label="Your extra terms" value={extra} onChange={(e) => setExtra(e.target.value.slice(0, 4000))} rows={3} optional />
-                <AgreementText body={contract} className="max-h-[32vh] overflow-y-auto rounded-[12px] bg-fill-quiet p-4 text-[13px] leading-[1.55] text-ink" />
-              </>
             )}
           </div>
 

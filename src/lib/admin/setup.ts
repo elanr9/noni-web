@@ -44,6 +44,7 @@ export type SetupStepKey =
   | "media"
   | "accounts"
   | "creators"
+  | "scout"
   | "sales";
 
 export interface SetupStep {
@@ -149,6 +150,17 @@ export function deriveSetupStatus(dataset: AdminDataset): SetupStatus {
       short: "Creator",
       action: "Invite a creator",
       href: "/admin/team?tab=creators",
+    },
+    {
+      /* After the first creator: the company's first Scout search, so it
+         sees where more creators come from (owner, 2026-12-07). */
+      key: "scout",
+      done: dataset.company.scoutSearched,
+      title: "Complete first scout search",
+      doneTitle: "First search done",
+      short: "Scout",
+      action: "Find creators",
+      href: "/admin/scout",
     },
   ];
 

@@ -637,13 +637,6 @@ function FilterPanel({
 
 /* ------------------------------------------------------------------ new search */
 
-const SIZES = [
-  { key: "any", label: "Any size", min: null, max: null },
-  { key: "small", label: "Under 10k", min: 300, max: 10_000 },
-  { key: "mid", label: "10k to 100k", min: 10_000, max: 100_000 },
-  { key: "big", label: "Over 100k", min: 100_000, max: 5_000_000 },
-] as const;
-
 function SearchForm({
   accent,
   initialBrief,
@@ -658,36 +651,26 @@ function SearchForm({
   compactLayout?: boolean;
 }) {
   const [brief, setBrief] = useState(initialBrief);
-  const [platforms, setPlatforms] = useState<ScoutPlatform[]>(["tiktok", "instagram"]);
-  const [size, setSize] = useState<(typeof SIZES)[number]["key"]>("any");
-  const [seeds, setSeeds] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const toggle = (p: ScoutPlatform) =>
-    setPlatforms((cur) => (cur.includes(p) ? (cur.length > 1 ? cur.filter((x) => x !== p) : cur) : [...cur, p]));
-
+  /* One question, who should post. Every search covers TikTok and Instagram
+     and creators of any size; nothing else is asked (owner, 2026-12-07). */
   const go = async () => {
     setBusy(true);
     setError(null);
-    const s = SIZES.find((x) => x.key === size)!;
     const r = await startScout({
       companyId,
       brief,
-      platforms,
-      seeds: seeds.split(/[\s,]+/).filter(Boolean),
-      minFollowers: s.min,
-      maxFollowers: s.max,
+      platforms: ["tiktok", "instagram"],
+      seeds: [],
+      minFollowers: null,
+      maxFollowers: null,
     });
     setBusy(false);
     if (!r.ok) setError(r.error);
     else onStarted(r.data);
   };
-
-  const chip = (on: boolean): string =>
-    `inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[13.5px] font-bold transition-colors ${
-      on ? "border-ink bg-ink text-white" : "border-line bg-white text-slate-500 hover:text-ink"
-    }`;
 
   return (
     <div className="flex flex-col gap-4">
@@ -701,26 +684,6 @@ function SearchForm({
           className="box-border w-full resize-none rounded-ops-sm border border-line bg-white px-3.5 py-3 text-[15px] font-semibold text-ink outline-none focus:border-blue-500"
         />
       </label>
-      <div className="flex flex-wrap items-center gap-2">
-        {(["tiktok", "instagram"] as const).map((p) => (
-          <button key={p} type="button" className={chip(platforms.includes(p))} onClick={() => toggle(p)}>
-            {p === "tiktok" ? "TikTok" : "Instagram"}
-          </button>
-        ))}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {SIZES.map((s) => (
-          <button key={s.key} type="button" className={chip(size === s.key)} onClick={() => setSize(s.key)}>
-            {s.label}
-          </button>
-        ))}
-      </div>
-      <input
-        value={seeds}
-        onChange={(e) => setSeeds(e.target.value)}
-        placeholder="Accounts you like, @handle"
-        className="box-border w-full rounded-ops-sm border border-line bg-white px-3.5 py-2.5 text-[14.5px] font-semibold text-ink outline-none focus:border-blue-500"
-      />
       {error ? <p className="m-0 text-[13px] font-semibold text-danger">{error}</p> : null}
       <Pill icon={Search} loading={busy} onClick={go} style={{ backgroundColor: accent, boxShadow: "none" }}>
         Find creators
@@ -1158,7 +1121,7 @@ export function ScoutView({
         <div className="mx-auto mt-6 max-w-[620px]">
           <Card pad={28}>
             <h2 className="display m-0 mb-5 text-[26px] font-semibold text-ink">Find creators</h2>
-            <SearchForm accent={accent} initialBrief="" onStarted={started} companyId={companyId} />
+            <SearchForm accent={accent} initialBrief={data.suggestedBrief ?? ""} onStarted={started} companyId={companyId} />
           </Card>
         </div>
       </div>
@@ -1395,7 +1358,7 @@ export function ScoutView({
           </Modal>
         ) : (
           <Modal title="New search" onClose={() => setSearching(false)} width={560}>
-            <SearchForm accent={accent} initialBrief={ops ? (data.request?.brief ?? "") : ""} onStarted={started} companyId={companyId} compactLayout />
+            <SearchForm accent={accent} initialBrief={ops ? (data.request?.brief ?? "") : (data.suggestedBrief ?? "")} onStarted={started} companyId={companyId} compactLayout />
           </Modal>
         )
       ) : null}

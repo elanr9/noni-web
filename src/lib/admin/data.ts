@@ -389,6 +389,7 @@ function emptyDataset(companyId: string): AdminDataset {
       appRequested: false,
       accountsReady: false,
       campaignOpened: false,
+      scoutSearched: false,
     },
     managers: [],
     creators: [],
@@ -669,6 +670,10 @@ async function fetchAdminData(companyId: string): Promise<AdminDataset> {
     })(),
   };
   const template = readAccountTemplate(companyRow?.settings ?? null);
+  const { count: scoutRuns } = await supabase
+    .from("scout_runs")
+    .select("id", { count: "exact", head: true })
+    .eq("company_id", companyId);
   const { data: listingRows } = await supabase
     .from("marketplace_listings")
     .select("status, opened_at")
@@ -695,6 +700,7 @@ async function fetchAdminData(companyId: string): Promise<AdminDataset> {
     campaignOpened: ((listingRows ?? []) as { status?: string | null; opened_at?: string | null }[]).some(
       (l) => l.status === "open" || Boolean(l.opened_at),
     ),
+    scoutSearched: (scoutRuns ?? 0) > 0,
   };
 
   /* Posts */

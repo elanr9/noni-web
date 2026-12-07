@@ -119,6 +119,9 @@ export type ScoutData = {
   /** The company's open request for a new search, which Noni runs from ops. */
   request: { id: string; brief: string; created_at: string } | null;
   creators: ScoutCreator[];
+  /** Who should post, written from what the company already said (its
+      campaign's "who you want", else its niche), so the box never starts empty. */
+  suggestedBrief?: string;
 };
 
 /** Each search costs about $2 to $3 of Apify, so a company gets three a month. Matches the scout edge function. */
@@ -218,11 +221,21 @@ export async function loadScout(companyId: string): Promise<ScoutData | null> {
       .limit(200),
     db.from("scout_requests").select("id, brief, created_at").eq("company_id", companyId).is("handled_at", null).maybeSingle(),
   ]);
+  const { data: wanted } = await db
+    .from("marketplace_listings" as never)
+    .select("requirements")
+    .eq("company_id", companyId)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
   if (!company) return null;
   const runs = (runRows ?? []) as ScoutRun[];
   const searches = groupSearches(runs);
   const creators = await loadCreators(db, companyId, searches);
-  const settings = (company.settings ?? {}) as { overlay_theme?: { color?: unknown } };
+  const settings = (company.settings ?? {}) as { overlay_theme?: { color?: unknown }; account_template?: { niche?: unknown } };
+  const requirements = ((wanted as { requirements?: string | null } | null)?.requirements ?? "").trim();
+  const niche = typeof settings.account_template?.niche === "string" ? settings.account_template.niche.trim() : "";
+  const suggestedBrief = requirements || (niche ? `Creators who post about ${niche.charAt(0).toLowerCase()}${niche.slice(1)}` : "");
   const color = typeof settings.overlay_theme?.color === "string" ? settings.overlay_theme.color : null;
   return {
     companyId,
@@ -234,6 +247,7 @@ export async function loadScout(companyId: string): Promise<ScoutData | null> {
     left: searchesLeft(runs),
     request: (requestRow as ScoutData["request"]) ?? null,
     creators,
+    suggestedBrief,
   };
 }
 

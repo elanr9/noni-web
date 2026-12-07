@@ -1,9 +1,10 @@
 "use client";
 
-import { Bell, ChevronLeft, ChevronRight, ExternalLink, Search } from "lucide-react";
+import { Bell, ChevronLeft, ChevronRight, ExternalLink, FileText, Search } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 
 import { remindUnsigned } from "@/app/manager/market/terms-actions";
+import { AgreementReader, type BaseAgreement } from "@/components/admin/contracts/AgreementReader";
 import { Avatar, Card, Chip, PageHead, Pill, type ChipTone } from "@/components/kit";
 import type { ContractRow, ContractState } from "@/lib/admin/contracts";
 import { shortDate, signedCount, type TermsProgress } from "@/lib/pay-changes";
@@ -46,7 +47,17 @@ function day(iso: string | null): string {
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
-export function ContractsView({ rows, progress = null }: { rows: ContractRow[]; progress?: TermsProgress | null }) {
+export function ContractsView({
+  rows,
+  progress = null,
+  agreement = null,
+}: {
+  rows: ContractRow[];
+  progress?: TermsProgress | null;
+  /** The agreement every creator signs, read on the whole screen. */
+  agreement?: BaseAgreement | null;
+}) {
+  const [reading, setReading] = useState(false);
   const [reminding, setReminding] = useState(false);
   const [reminded, setReminded] = useState<string | null>(null);
   const remind = async () => {
@@ -75,6 +86,12 @@ export function ContractsView({ rows, progress = null }: { rows: ContractRow[]; 
       <PageHead
         title="Contracts"
         right={
+          <div className="flex items-center gap-2.5">
+          {agreement ? (
+            <Pill size="sm" variant="tint" icon={FileText} onClick={() => setReading(true)}>
+              Creator agreement
+            </Pill>
+          ) : null}
           <label className="flex h-[38px] w-[240px] items-center gap-2 rounded-full border border-line bg-white px-3.5 focus-within:border-blue-500">
             <Search size={15} className="text-slate-400" />
             <input
@@ -88,8 +105,10 @@ export function ContractsView({ rows, progress = null }: { rows: ContractRow[]; 
               className="min-w-0 flex-1 border-0 bg-transparent p-0 text-[14px] font-semibold text-ink outline-none placeholder:text-slate-300"
             />
           </label>
+          </div>
         }
       />
+      {reading && agreement ? <AgreementReader agreement={agreement} onClose={() => setReading(false)} /> : null}
       {progress ? (
         <div className="mb-4 flex flex-wrap items-center gap-2.5 rounded-[16px] border border-line bg-white px-4 py-3 shadow-card">
           <span className="text-[15px] font-bold text-ink">New agreement</span>

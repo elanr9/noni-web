@@ -185,10 +185,12 @@ export function CampaignChat({
         from: "noni",
         text: following
           ? following.text
-          : `That's everything. A creator who posts every day earns ${month} a month, plus view pay.`,
+          : `That's everything. Your campaign is live and creators can apply. One who posts every day earns ${month} a month, plus view pay.`,
       },
     ]);
     setAt((n) => n + 1);
+    /* The last answer: the campaign is saved and live, no switch to flip. */
+    if (!following) void goLive(a);
   };
 
   const sendTyped = () => {
@@ -218,21 +220,22 @@ export function CampaignChat({
     answer(String(value), ask.typed.unit === "usd" ? usd(value) : `${value.toLocaleString("en-US")} views`);
   };
 
-  const open = async () => {
-    if (!answers || busy) return;
+  /* Saved once the last question is answered. `live` turns true when it
+     landed; a save that failed can be tried again from the summary. */
+  const [live, setLive] = useState(false);
+  const goLive = async (a: CampaignChatAnswers) => {
     setBusy(true);
     setError(null);
-    const r = preview ? ({ ok: true } as const) : await finishCampaignChat(companyId, listingId, answers);
+    setLive(false);
+    const r = preview ? ({ ok: true } as const) : await finishCampaignChat(companyId, listingId, a);
     setBusy(false);
-    if (!r.ok) {
-      setError(r.error);
-      return;
-    }
-    setOpened(true);
+    if (!r.ok) setError(r.error);
+    else setLive(true);
   };
 
   const startOver = () => {
     setGot({});
+    setLive(false);
     setAt(0);
     setSettled(false);
     setError(null);
@@ -297,7 +300,7 @@ export function CampaignChat({
             <Check size={48} strokeWidth={3.5} />
           </span>
           <h1 className="display m-0 text-[40px] font-bold leading-[1.05] tracking-[-1.4px] text-ink animate-om-rise sm:text-[52px] sm:tracking-[-1.8px]">
-            {companyName} is open!
+            {companyName} is live!
           </h1>
           <button
             type="button"
@@ -341,11 +344,11 @@ export function CampaignChat({
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => void open()}
+                  onClick={() => (live ? setOpened(true) : answers ? void goLive(answers) : undefined)}
                   className="group inline-flex cursor-pointer items-center gap-2 rounded-full border-none px-8 py-4 text-[17px] font-bold transition-[transform,filter] duration-150 hover:-translate-y-0.5 hover:brightness-105 active:scale-[0.96] disabled:opacity-60"
                   style={{ backgroundColor: accent, color: onAccent, boxShadow: `0 10px 24px color-mix(in srgb, ${accent} 32%, transparent)` }}
                 >
-                  {busy ? "Opening…" : "Open campaign"}
+                  {busy ? "Saving…" : live ? "Done" : "Try again"}
                   {busy ? null : <ArrowRight size={18} className="transition-transform duration-150 group-hover:translate-x-1" />}
                 </button>
                 <button
@@ -354,7 +357,7 @@ export function CampaignChat({
                   onClick={startOver}
                   className="cursor-pointer rounded-full border-none bg-transparent px-4 py-3 text-[15px] font-bold text-slate-500 hover:text-ink disabled:opacity-50"
                 >
-                  Start over
+                  Change answers
                 </button>
               </div>
               {error ? <p className="m-0 text-[14px] font-semibold text-danger">{error}</p> : null}

@@ -101,6 +101,8 @@ export interface AdminCompany {
   accountsReady: boolean;
   /** The campaign has been opened to creators at least once. */
   campaignOpened: boolean;
+  /** The company has run a Scout search. */
+  scoutSearched: boolean;
 }
 
 export interface Member {

@@ -41,6 +41,7 @@ export const MOCK_COMPANY: AdminCompany = {
   appRequested: true,
   accountsReady: true,
   campaignOpened: true,
+  scoutSearched: true,
 };
 
 export const MOCK_MANAGERS: Member[] = [
