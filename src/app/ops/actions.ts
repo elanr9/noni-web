@@ -7,6 +7,7 @@ import {
   type CreateCompanyResponse,
   type InviteResponse,
 } from "@/lib/edge";
+import { readSiteForCompany } from "@/lib/ops/read-site";
 import { createServiceClient } from "@/lib/supabase/service";
 import { setCompanyPlan, type OpsPlan } from "@/app/ops/companies/[id]/actions";
 
@@ -80,6 +81,9 @@ export async function createCompany(input: {
       error: `Company created, but the admin invite failed: ${inviteError}`,
     };
   }
+
+  /* Its website is read now, while the invite is on its way. */
+  await readSiteForCompany(data.company.id, input.website);
 
   const service = createServiceClient();
 

@@ -14,6 +14,7 @@ import type { SubscriptionPlan } from "@/lib/admin/types";
 import { getSessionProfile, isPlatformAdmin } from "@/lib/auth";
 import { callEdgeFunction, type CreateCompanyResponse } from "@/lib/edge";
 import { planOfferLines } from "@/lib/plans";
+import { readSiteForCompany } from "@/lib/ops/read-site";
 import { createServiceClient } from "@/lib/supabase/service";
 
 export type LeadActionResult = { ok: true; email?: string } | { ok: false; error: string };
@@ -80,6 +81,8 @@ export async function inviteLead(input: {
   });
   if (created.error !== null) return { ok: false, error: created.error };
   const companyId = created.data.company.id;
+  /* Its website is read now, while the invite is on its way. */
+  await readSiteForCompany(companyId, lead.website);
 
   const a = lead.answers ?? {};
   const self = input.runBy === "me";
