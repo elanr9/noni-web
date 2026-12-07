@@ -16,8 +16,9 @@ import { ASK_NAME, askKind, KIND_ANSWER } from "@/lib/welcome-chat";
    - Creator: on to the creator chat as a guest (/apply?as=creator); Google
      is its last step.
    - Company: the questions the call needs, saved on a lead as they are
-     answered (app/apply/company/actions): work email, company, website
-     and role, nothing else; the rest is asked on the call. It ends on a
+     answered (app/apply/company/actions): work email, company, website,
+     role, how many creators and which platforms; the rest is asked on the
+     call. This is the only chat a company ever gets. It ends on a
      button that opens the founders' booking page in a new tab. Companies never make an account here; ops invites them
      after the call (/ops/leads). */
 
@@ -45,6 +46,22 @@ const ASKS: Ask[] = [
     kind: "choice",
     text: () => "What's your role there?",
     options: ["Founder", "Marketing", "Growth", "Something else"].map((v) => ({ value: v, label: v })),
+  },
+  {
+    key: "creators_wanted",
+    kind: "choice",
+    text: () => "How many creators are you looking to use?",
+    options: ["1-5", "5-10", "10-25", "25+"].map((v) => ({ value: v, label: v.replace("-", " to ") })),
+  },
+  {
+    key: "platforms",
+    kind: "multi",
+    text: () => "What platforms?",
+    options: [
+      { value: "tiktok", label: "TikTok" },
+      { value: "instagram", label: "Instagram" },
+      { value: "youtube", label: "YouTube" },
+    ],
   },
 ];
 

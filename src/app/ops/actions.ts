@@ -83,20 +83,17 @@ export async function createCompany(input: {
 
   const service = createServiceClient();
 
-  /* Outbound sales: the company arrives already set up, so the onboarding
-     chat skips "What are you looking for?" and, with a plan, there is no
-     plan or call step after it. */
-  if (input.runBy) {
-    const dfy = input.runBy === "noni";
-    await service
-      .from("companies")
-      .update({
-        intake: { campaigns_run_by: input.runBy, source: "invite" },
-        manager_count: dfy ? 0 : 1,
-        self_is_manager: !dfy,
-      })
-      .eq("id", data.company.id);
-  }
+  /* A company Noni invites arrives set up: its admin opens the invite and
+     lands on the dashboard's onboarding steps. There is no second chat. */
+  const dfy = input.runBy === "noni";
+  await service
+    .from("companies")
+    .update({
+      intake: { ...(input.runBy ? { campaigns_run_by: input.runBy } : {}), source: "invite" },
+      onboarded_at: new Date().toISOString(),
+      ...(input.runBy ? { manager_count: dfy ? 0 : 1, self_is_manager: !dfy } : {}),
+    })
+    .eq("id", data.company.id);
   if (input.plan && input.plan !== "none") {
     const planned = await setCompanyPlan({ companyId: data.company.id, plan: input.plan });
     if (!planned.ok) return { ok: false, error: `Company created, but the plan was not set: ${planned.error}` };

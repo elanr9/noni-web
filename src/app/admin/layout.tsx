@@ -12,7 +12,7 @@ import {
   listCompanySummaries,
 } from "@/lib/auth";
 import { grabCompanyLogo } from "@/lib/company-logo-grab";
-import { companyPlanAccess } from "@/lib/admin/billing";
+import { companyPlanAccess, PLAN_PRICING, readBillingRow } from "@/lib/admin/billing";
 import { getAdminData } from "@/lib/admin/data";
 import { deriveSetupStatus } from "@/lib/admin/setup";
 
@@ -45,13 +45,16 @@ export default async function AdminLayout({
       />
     );
   }
-  /* The onboarding chat comes first, then the call with the founders: the
-     dashboard opens once the company has started the plan agreed on it
-     (/start), or ops has put it on a plan or marked it a pilot. A renewal
-     that failed keeps the dashboard open with the payment strip. */
+  /* Every company is invited by Noni after its call, so the admin lands
+     here, on the onboarding steps. Only a plan ops sent that has not been
+     started yet goes to /start first (Start subscription). A renewal that
+     failed keeps the dashboard open with the payment strip. */
   if (isCompanyAdmin(profile) && !profile?.onboarded) redirect("/onboarding");
   const access = await companyPlanAccess(profile?.active_company_id ?? "");
-  if (!access.entitled && access.status !== "past_due" && access.status !== "unpaid") redirect("/start");
+  if (!access.entitled && access.status !== "past_due" && access.status !== "unpaid") {
+    const billing = await readBillingRow(profile?.active_company_id ?? "");
+    if (typeof billing?.offer_plan === "string" && billing.offer_plan in PLAN_PRICING) redirect("/start");
+  }
 
   const data = await getAdminData(profile?.active_company_id ?? "");
   /* No logo yet: Noni takes it from the company's website, once. */

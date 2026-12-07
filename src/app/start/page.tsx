@@ -14,9 +14,9 @@ import { createServiceClient } from "@/lib/supabase/service";
 export const metadata = { title: "Get started · Noni" };
 export const dynamic = "force-dynamic";
 
-/* Where a company without a plan lands (the dashboard sends it here): book
-   the call, then start the plan agreed on it. A company with a plan never
-   sees it. */
+/* Where a company lands when ops sent it a plan it has not started yet
+   (the dashboard sends it here): Start subscription. Every other company
+   goes to the dashboard. */
 export default async function StartPage({
   searchParams,
 }: {
@@ -47,6 +47,8 @@ export default async function StartPage({
   const charge = offerPlan ? await stripeChargeForPlan(offerPlan) : null;
 
   const sp = await searchParams;
+  /* No plan sent: nothing to do here, the dashboard's steps are next. */
+  if (!offerPlan && sp.checkout !== "success") redirect("/admin");
   const initialStep: StartStep =
     sp.checkout === "success" ? "paid" : offerPlan ? "offer" : intake.call_booked_at ? "booked" : "call";
 

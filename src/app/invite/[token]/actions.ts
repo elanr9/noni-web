@@ -72,7 +72,7 @@ export async function acceptInvite(token: string): Promise<AcceptResult> {
     ok: true,
     destination: switchError
       ? "/dash"
-      : inviteDestination(member.role, Boolean(member.companies?.onboarded_at)),
+      : inviteDestination(member.role),
     switched: !switchError,
   };
 }
