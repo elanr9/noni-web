@@ -126,7 +126,7 @@ export function deriveSetupStatus(dataset: AdminDataset): SetupStatus {
     {
       key: "campaign",
       done: dataset.company.campaignOpened,
-      title: "Set campaign requirements",
+      title: "Set campaign requirements and pricing",
       doneTitle: "Campaign open",
       short: "Campaign",
       action: "Set requirements",
