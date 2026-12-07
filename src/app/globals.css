@@ -284,6 +284,27 @@ body {
   }
 }
 
+/* A sent invoice: the paper plane glides off, then the check draws itself. */
+@keyframes om-send-fly {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translate(34px, -16px);
+  }
+}
+
+@keyframes om-draw {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
 @keyframes om-rise {
   from {
     opacity: 0;

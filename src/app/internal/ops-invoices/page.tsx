@@ -46,6 +46,7 @@ export default async function OpsInvoicesPreview({ searchParams }: { searchParam
         month="2026-11"
         current
         paging={Boolean(m)}
+        preview
         data={{
           balances: BALANCES,
           open: [bill(7, "Kickback", "2026-11-28", 940, "open")],

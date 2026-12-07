@@ -22,7 +22,12 @@ import {
    has left of its budget, lowest first, the budget agreed on the call
    (typed here) and the invoice that fills the balance back up. Send is one
    press a row, or Send all. Sent and Paid list invoices; the month pages
-   the paid ones. Only the card scrolls. */
+   the paid ones. Only the card scrolls.
+
+   A sent row stays where it is: the plane glides off, the check draws, the
+   tab it is going to tints, then the row fades and closes up. The page data
+   changes the moment the invoice is made, so the row is held here until
+   then. */
 
 const FILTERS = [
   ["todo", "To send"],
@@ -39,6 +44,16 @@ const DONE_CHIP: Record<Done["status"], [string, ChipTone]> = {
 };
 
 type Done = { status: "paid" | "open" | "skipped"; amountCents: number };
+
+/** A row kept on screen through its send: as it was when pressed, on the tab it was on. */
+type Held = { row: BalanceRow; from: "todo" | "funded"; out: boolean };
+
+/** How long the sent row stays before it leaves, and how long leaving takes. */
+const HOLD_MS = 1500;
+const LEAVE_MS = 380;
+
+/** The tab a sent invoice lands on. */
+const LANDS: Record<Done["status"], Filter> = { open: "sent", paid: "paid", skipped: "funded" };
 
 function money(cents: number): string {
   const whole = cents % 100 === 0;
@@ -105,17 +120,23 @@ export function InvoicesView({
   current,
   paging,
   data,
+  preview = false,
 }: {
   month: string;
   current: boolean;
   /** The month was picked, so the page opens on Paid. */
   paging: boolean;
   data: InvoiceData;
+  /** The dev preview: Send sends nothing and answers as sent. */
+  preview?: boolean;
 }) {
   const router = useRouter();
   const { balances, open, paid } = data;
+  const [held, setHeld] = useState<Record<string, Held>>({});
+  const [flash, setFlash] = useState<Filter | null>(null);
+  const inTab = (r: BalanceRow, f: Filter) => (held[r.companyId] ? held[r.companyId].from === f : bucket(r) === f);
   const count = (f: Filter) =>
-    f === "sent" ? open.length : f === "paid" ? paid.length : balances.filter((r) => bucket(r) === f).length;
+    f === "sent" ? open.length : f === "paid" ? paid.length : balances.filter((r) => inTab(r, f)).length;
   /* Opens on the first tab that has something in it. */
   const [filter, setFilter] = useState<Filter>(() =>
     paging ? "paid" : (FILTERS.map(([f]) => f).find((f) => count(f) > 0) ?? "todo"),
@@ -134,40 +155,62 @@ export function InvoicesView({
   const amountOf = (r: BalanceRow) => invoiceFor(budgetCents(r), r.balanceCents, r.unpaidCents);
   const canSend = (r: BalanceRow) => !done[r.companyId] && r.planActive && amountOf(r) > 0;
 
-  const shown = filter === "todo" || filter === "funded" ? balances.filter((r) => bucket(r) === filter) : [];
+  const shown =
+    filter === "todo" || filter === "funded"
+      ? balances.filter((r) => inTab(r, filter)).map((r) => held[r.companyId]?.row ?? r)
+      : [];
   const sendable = balances.filter((r) => bucket(r) === "todo" && canSend(r));
   const balanceOf = new Map(balances.map((r) => [r.companyId, r]));
 
   const send = async (r: BalanceRow): Promise<boolean> => {
     const id = r.companyId;
+    const from = bucket(r);
     setBusy((b) => ({ ...b, [id]: true }));
     setErrors((e) => ({ ...e, [id]: "" }));
+    if (from) setHeld((h) => ({ ...h, [id]: { row: r, from, out: false } }));
+    const drop = () =>
+      setHeld((h) => {
+        const rest = { ...h };
+        delete rest[id];
+        return rest;
+      });
     const typed = budgetCents(r);
-    const result = await sendInvoice({
-      companyId: id,
-      ...(typed !== r.budgetCents ? { budgetDollars: typed / 100 } : {}),
-    });
+    const result = preview
+      ? await new Promise<Awaited<ReturnType<typeof sendInvoice>>>((done) =>
+          window.setTimeout(() => done({ ok: true, status: "open", amountCents: amountOf(r) }), 700),
+        )
+      : await sendInvoice({
+          companyId: id,
+          ...(typed !== r.budgetCents ? { budgetDollars: typed / 100 } : {}),
+        });
     setBusy((b) => ({ ...b, [id]: false }));
     if (!result.ok) {
+      drop();
       setErrors((e) => ({ ...e, [id]: result.error }));
       return false;
     }
     setDone((d) => ({ ...d, [id]: { status: result.status, amountCents: result.amountCents } }));
+    setFlash(LANDS[result.status]);
+    window.setTimeout(() => setHeld((h) => (h[id] ? { ...h, [id]: { ...h[id], out: true } } : h)), HOLD_MS);
+    window.setTimeout(() => {
+      drop();
+      setDone((d) => {
+        const rest = { ...d };
+        delete rest[id];
+        return rest;
+      });
+      setFlash(null);
+      if (!preview) router.refresh();
+    }, HOLD_MS + LEAVE_MS);
     return true;
   };
 
-  /* The row keeps its green check for a beat before it moves to its tab. */
-  const settle = () => window.setTimeout(() => router.refresh(), 1400);
-
-  const sendOne = async (r: BalanceRow) => {
-    if (await send(r)) settle();
-  };
+  const sendOne = (r: BalanceRow) => send(r);
 
   const sendAll = async () => {
     setSendingAll(true);
     for (const r of sendable) await send(r);
     setSendingAll(false);
-    settle();
   };
 
   const commitBudget = async (r: BalanceRow) => {
@@ -180,7 +223,8 @@ export function InvoicesView({
 
   const navDisc =
     "inline-flex h-[34px] w-[34px] items-center justify-center border border-line bg-white text-ink no-underline rounded-pill";
-  const rowClass = "flex min-h-[64px] items-center gap-3.5 border-b border-line px-5 py-2.5 last:border-b-0";
+  const rowBase = "flex min-h-[64px] items-center gap-3.5 px-5 py-2.5";
+  const rowClass = `${rowBase} border-b border-line last:border-b-0`;
   const nameClass = "block truncate text-[15px] font-bold text-ink no-underline hover:text-blue-600";
   const amountClass = "w-[92px] text-right text-[17px] font-bold tracking-[-0.3px] tabular-nums text-ink";
 
@@ -213,8 +257,17 @@ export function InvoicesView({
     const typed = budgetCents(r);
     const amount = finished ? finished.amountCents : amountOf(r);
     const error = errors[id] || r.error;
+    const leaving = held[id]?.out === true;
     return (
-      <div key={id} className={rowClass}>
+      <div
+        key={id}
+        style={{ transitionDuration: `${LEAVE_MS}ms` }}
+        className={`grid border-b border-line transition-[grid-template-rows,opacity] ease-om last:border-b-0 ${
+          leaving ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr]"
+        }`}
+      >
+      <div className="min-h-0 overflow-hidden">
+      <div className={`${rowBase} transition-colors duration-500 ease-om ${finished ? "bg-blue-50/60" : ""}`}>
         <CompanyMark name={r.name} logoPath={r.logoPath} size={38} />
         <span className="min-w-0 flex-1">
           <Link href={`/ops/companies/${id}`} className={nameClass}>
@@ -248,10 +301,21 @@ export function InvoicesView({
         <span className={amountClass}>{!finished && (typed === 0 || amount === 0) ? "" : money(amount)}</span>
         <span className="flex w-[104px] justify-end">
           {finished ? (
-            <Chip tone={DONE_CHIP[finished.status][1]}>
-              <Check size={13} strokeWidth={3} className="animate-om-check" />
-              {DONE_CHIP[finished.status][0]}
-            </Chip>
+            <span className="relative inline-flex">
+              <Send
+                size={15}
+                aria-hidden
+                className="absolute right-3 top-1/2 -mt-[7.5px] text-blue-600 [animation:om-send-fly_460ms_var(--ease-om)_both]"
+              />
+              <Chip tone={DONE_CHIP[finished.status][1]} className="[animation:om-fade_260ms_var(--ease-om)_240ms_both]">
+                <Check
+                  size={13}
+                  strokeWidth={3}
+                  className="[animation:om-draw_340ms_var(--ease-om)_420ms_both] [stroke-dasharray:24]"
+                />
+                {DONE_CHIP[finished.status][0]}
+              </Chip>
+            </span>
           ) : !r.planActive ? (
             <Chip tone="slate">No plan</Chip>
           ) : typed > 0 && amount === 0 ? (
@@ -268,6 +332,8 @@ export function InvoicesView({
             </Pill>
           )}
         </span>
+      </div>
+      </div>
       </div>
     );
   };
@@ -305,7 +371,7 @@ export function InvoicesView({
           </>
         }
       />
-      <FilterChips filters={FILTERS} active={filter} count={count} onSelect={setFilter} />
+      <FilterChips filters={FILTERS} active={filter} count={count} onSelect={setFilter} flash={flash} />
       <ListCard>
         {empty ? <ListEmpty icon={Receipt}>No invoices here</ListEmpty> : null}
         {shown.map(companyRow)}

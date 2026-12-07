@@ -65,9 +65,11 @@ export interface FilterChipsProps<T extends string> {
   count: (filter: T) => number;
   onSelect: (filter: T) => void;
   right?: ReactNode;
+  /** A tab to tint for a moment: where the thing just acted on went. */
+  flash?: T | null;
 }
 
-export function FilterChips<T extends string>({ filters, active, count, onSelect, right }: FilterChipsProps<T>) {
+export function FilterChips<T extends string>({ filters, active, count, onSelect, right, flash }: FilterChipsProps<T>) {
   return (
     <div className="mb-4 flex shrink-0 flex-wrap items-center gap-2">
       {filters.map(([f, label]) => (
@@ -76,7 +78,11 @@ export function FilterChips<T extends string>({ filters, active, count, onSelect
           type="button"
           onClick={() => onSelect(f)}
           className={`cursor-pointer rounded-full border-none px-4 py-[7px] text-[13.5px] font-bold transition-colors duration-[160ms] ease-om ${
-            active === f ? "bg-blue-100 text-blue-700" : "bg-transparent text-slate-400 hover:text-ink"
+            active === f
+              ? "bg-blue-100 text-blue-700"
+              : flash === f
+                ? "bg-blue-50 text-blue-700"
+                : "bg-transparent text-slate-400 hover:text-ink"
           }`}
         >
           {label} <span className="tabular-nums opacity-70">{count(f)}</span>
