@@ -70,9 +70,21 @@ export function AuthCallbackClient({
         },
       );
 
-      const {
+      let {
         data: { session: existing },
       } = await supabase.auth.getSession();
+      /* A session left in this browser by an account that no longer exists
+         (deleted, or signed out everywhere) still reads as a session here,
+         and trusting it sent the person back to the sign in screen for
+         ever, their new code never used. Ask the server; a dead one is
+         dropped and the code is exchanged. */
+      if (existing && !handledCodes.has(code)) {
+        const { data: live, error: dead } = await supabase.auth.getUser();
+        if (dead || !live.user) {
+          await supabase.auth.signOut({ scope: "local" }).catch(() => null);
+          existing = null;
+        }
+      }
       if (existing && !(forceNew && !handledCodes.has(code))) {
         handledCodes.add(code);
         await finish(safeNext, supabase);
