@@ -5,6 +5,10 @@
       is set by the Noni team and does not gate the step.
    2. Connections: done once both Stripe (sales) and Supabase (sign-ups)
       are connected, so every post shows what it brought in.
+   2b. Company brain: done once the company has confirmed what Noni read
+      off its site (what it sells, who for, the hook, what it does). The
+      account template and every brief are written from it, so it comes
+      before them (owner, 2026-12-07).
    3. Account template: done once what creators copy onto their new
       accounts is there: a username idea, the profile name, the bio and a
       screenshot of an account that gets it right.
@@ -13,14 +17,14 @@
    The logo is never a step (owner, 2026-12-01): Noni takes it from the
    company's website by itself (company-logo-grab.ts), and it can be changed
    on the Company page.
+   3c. Campaign: done once the campaign's pay and posting requirements are
+      set and it has been opened to creators (owner, 2026-12-07).
    4. App: done once a company admin says they have the iPhone app (never
       from the account having used the app before this company). Always a step: the admin is a campaign manager too, and
       managing happens in the app.
    5. Creators: done once at least one creator is on the team.
    Inviting a campaign manager is never a step: the admin manages, and more
    managers are invited from Team whenever they like.
-   The company details are never a step: onboarding and the site scan
-   settle them, and Noni fills the brain itself.
    When the company hands the campaigns to Noni (onboarding chat: "Noni runs
    it for us"), it is hands off: only the plan and the connections are its
    to do. Noni writes the company details, gets the screenshots and brings
@@ -34,6 +38,8 @@ import type { AdminDataset } from "./types";
 
 export type SetupStepKey =
   | "billing"
+  | "brain"
+  | "campaign"
   | "app"
   | "media"
   | "accounts"
@@ -91,12 +97,21 @@ export function deriveSetupStatus(dataset: AdminDataset): SetupStatus {
       href: "/admin/billing?step=sales",
     },
     {
+      key: "brain",
+      done: dataset.company.brainConfirmed,
+      title: "Confirm company brain",
+      doneTitle: "Company brain confirmed",
+      short: "Brain",
+      action: "Confirm",
+      href: "/onboarding/company",
+    },
+    {
       key: "accounts",
       done: dataset.company.accountsReady,
-      title: "Account template",
-      doneTitle: "Account template done",
-      short: "Account template",
-      action: "Set up template",
+      title: "Set up creators",
+      doneTitle: "Creators set up",
+      short: "Creators",
+      action: "Set up",
       href: "/admin/accounts",
     },
     {
@@ -107,6 +122,15 @@ export function deriveSetupStatus(dataset: AdminDataset): SetupStatus {
       short: "Media",
       action: "Add media",
       href: "/onboarding/media",
+    },
+    {
+      key: "campaign",
+      done: dataset.company.campaignOpened,
+      title: "Set campaign requirements",
+      doneTitle: "Campaign open",
+      short: "Campaign",
+      action: "Set requirements",
+      href: "/admin/campaign",
     },
     {
       key: "app",

@@ -252,25 +252,27 @@ function Waiting({ title, steps }: { title: string; steps?: ReturnType<typeof sc
   );
 }
 
+/* Shown only when there is no website to read, or when a read failed: a
+   company with a website is read by itself, with nothing to press. */
 function ReadSite({
   website,
   busy,
   error,
+  failed,
   onRead,
 }: {
   website: string;
   busy: boolean;
   error: string | null;
+  /** The last read stopped: say so and offer it again. */
+  failed: boolean;
   onRead: (url: string) => void;
 }) {
   const [url, setUrl] = useState(website);
   return (
     <Card pad={28} className="text-center">
       <p className="m-0 text-[20px] font-bold tracking-[-0.3px] text-ink">
-        Noni has not read your site yet
-      </p>
-      <p className="mx-auto mb-0 mt-1.5 max-w-[420px] text-[14px] font-semibold leading-[1.5] text-slate-400">
-        Give Noni your website and it learns what you sell in about a minute.
+        {failed ? "Noni could not read your site" : "Add your website"}
       </p>
       <form
         className="mx-auto mt-5 flex max-w-[460px] flex-col items-stretch gap-2 sm:flex-row sm:items-center"
@@ -287,7 +289,7 @@ function ReadSite({
           className={`${FIELD} rounded-pill px-4 text-[14.5px]`}
         />
         <Pill type="submit" disabled={!url.trim() || busy}>
-          {busy ? "Starting…" : "Read my site"}
+          {busy ? "Starting…" : failed ? "Try again" : "Read my site"}
         </Pill>
       </form>
       {error ? (
@@ -332,6 +334,10 @@ export function BrainHome({
   const running = ingest?.ingest?.status === "running";
   const knowsSomething = (ingest?.summary.facts ?? 0) > 0;
   const hasSnapshot = snapshot !== null;
+  /* A read that stopped with nothing learned. It is never run again by
+     itself: the page says so and offers Try again. */
+  const failed = ingest?.ingest?.status === "failed" && !knowsSomething;
+  const neverRead = !ingest?.ingest || ingest.ingest.status === "idle";
 
   /* Poll a running read. */
   useEffect(() => {
@@ -389,6 +395,16 @@ export function BrainHome({
       setStarting(false);
     });
   };
+
+  /* The website is already known (ops typed it, or the Get started chat
+     asked for it): read it right away, with nothing to press. */
+  const autoRead = useRef(false);
+  useEffect(() => {
+    if (autoRead.current || hasSnapshot || knowsSomething || !neverRead || !initialIngest.ok || !website.trim()) return;
+    autoRead.current = true;
+    readSite(website);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const pickLogo = (file: File | null) => {
     if (!file) return;
@@ -456,12 +472,18 @@ export function BrainHome({
       <div className="animate-om-rise">
         {snapshot ? (
           <Summary snapshot={snapshot} onChange={setSnapshot} />
-        ) : running ? (
-          <Waiting title="Noni is reading your site" steps={scanSteps(ingest?.ingest ?? null)} />
+        ) : running || (starting && !failed) ? (
+          <Waiting title="Noni is reading your site" steps={running ? scanSteps(ingest?.ingest ?? null) : undefined} />
         ) : writing || knowsSomething ? (
           <Waiting title="Noni is writing your summary" />
         ) : (
-          <ReadSite website={website} busy={starting} error={null} onRead={readSite} />
+          <ReadSite
+            website={website}
+            busy={starting}
+            failed={failed}
+            error={failed ? (ingest?.ingest?.error ?? null) : null}
+            onRead={readSite}
+          />
         )}
         {error ? (
           <p className="mb-0 mt-2.5 text-[13px] font-semibold text-danger">{error}</p>

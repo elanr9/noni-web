@@ -64,7 +64,7 @@ export function SetupChecklist({
   const doneCount = steps.filter((s) => s.done).length;
 
   return (
-    <div className="flex min-h-[calc(100dvh-232px)] flex-col gap-2 sm:gap-2.5">
+    <div className="flex h-[calc(100cqh-198px)] min-h-[320px] flex-col gap-1">
       <div data-tour="onb-progress" className="flex items-center gap-3.5 pb-1.5">
         <ProgressBar value={(doneCount / steps.length) * 100} label="Setup" tone="green" className="h-[6px] flex-1" />
         <span className="text-[13px] font-bold tabular-nums text-slate-500">
@@ -76,14 +76,14 @@ export function SetupChecklist({
         const isCurrent = i === current;
         const badge = (
           <span
-            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-pill text-[14px] font-extrabold ${
+            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-pill text-[14px] font-extrabold ${
               s.done ? "bg-green-soft text-green" : isCurrent ? "bg-blue-500 text-white" : "bg-fill-quiet text-slate-400"
             }`}
           >
             {s.done ? <Check size={16} strokeWidth={3} /> : i + 1}
           </span>
         );
-        const row = "flex min-h-[56px] flex-1 items-center gap-3.5 rounded-ops-md border border-line px-4 sm:gap-4 sm:px-6";
+        const row = "flex min-h-[34px] flex-1 items-center gap-3.5 rounded-ops-md border border-line px-4 sm:gap-4 sm:px-6";
 
         if (s.done) {
           return (
@@ -115,7 +115,7 @@ export function SetupChecklist({
             key={s.key}
             data-tour="onb-first-step"
             aria-current="step"
-            className={`${row} flex-[1.5_1_0%] bg-white py-3 shadow-raised`}
+            className={`${row} flex-[1.5_1_0%] bg-white py-1.5 shadow-raised`}
           >
             {badge}
             <span className="min-w-0 flex-1">

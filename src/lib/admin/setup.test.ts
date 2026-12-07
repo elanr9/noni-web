@@ -69,21 +69,23 @@ const pastDue = {
 };
 
 describe("deriveSetupStatus", () => {
-  it("orders the steps plan, connections, account template, media, app, creators", () => {
+  it("orders the steps plan, connections, brain, account template, media, campaign, app, creators", () => {
     const status = deriveSetupStatus(MOCK_DATASET);
     expect(status.steps.map((s) => s.key)).toEqual([
       "billing",
       "sales",
+      "brain",
       "accounts",
       "media",
+      "campaign",
       "app",
       "creators",
     ]);
   });
 
-  it("counts the mock dataset as 4 of 6 done (billing and sales pending)", () => {
+  it("counts the mock dataset as 6 of 8 done (billing and sales pending)", () => {
     const status = deriveSetupStatus(MOCK_DATASET);
-    expect(status.doneCount).toBe(4);
+    expect(status.doneCount).toBe(6);
     expect(status.remaining).toBe(2);
     expect(status.complete).toBe(false);
     expect(status.steps.find((s) => s.key === "billing")?.done).toBe(false);
@@ -140,8 +142,10 @@ describe("deriveSetupStatus", () => {
     expect(status.steps.map((s) => s.key)).toEqual([
       "billing",
       "sales",
+      "brain",
       "accounts",
       "media",
+      "campaign",
       "app",
       "creators",
     ]);
@@ -180,7 +184,7 @@ describe("deriveSetupStatus", () => {
         creatorCount: 0,
       }),
     );
-    expect(status.steps).toHaveLength(6);
+    expect(status.steps).toHaveLength(8);
     expect(status.steps.find((s) => s.key === "creators")?.done).toBe(false);
   });
 
@@ -188,7 +192,7 @@ describe("deriveSetupStatus", () => {
     const status = deriveSetupStatus(
       dataset({ brainDocs: filledDocs, billing: completeBilling, company: { ...MOCK_DATASET.company, logoPath: "c/logo.png" } }),
     );
-    expect(status.doneCount).toBe(6);
+    expect(status.doneCount).toBe(8);
     expect(status.remaining).toBe(0);
     expect(status.complete).toBe(true);
   });
@@ -206,14 +210,16 @@ describe("deriveSetupStatus", () => {
       dataset({ company: { ...MOCK_DATASET.company, accountsReady: false } }),
     );
     expect(status.steps.find((s) => s.key === "accounts")?.done).toBe(false);
-    expect(status.steps.map((s) => s.key)).not.toContain("campaign");
+    expect(status.steps.find((s) => s.key === "campaign")?.done).toBe(true);
   });
 
-  it("never asks the company to confirm its details", () => {
+  it("asks the company to confirm its brain before the account template", () => {
     const status = deriveSetupStatus(
       dataset({ company: { ...MOCK_DATASET.company, brainConfirmed: false } }),
     );
-    expect(status.steps.map((s) => s.key)).not.toContain("brain");
+    const keys = status.steps.map((s) => s.key);
+    expect(status.steps.find((s) => s.key === "brain")?.done).toBe(false);
+    expect(keys.indexOf("brain")).toBe(keys.indexOf("accounts") - 1);
   });
 });
 
@@ -226,7 +232,7 @@ describe("deriveSetupStatus when Noni runs the campaigns", () => {
   it("never asks for a campaign manager: the admin manages", () => {
     for (const runBy of ["me", "team"] as const) {
       const status = deriveSetupStatus(withAnswers(dataset({ managers: [] }), { runBy, doesUgc: false }));
-      expect(status.steps.map((s) => s.key)).toEqual(["billing", "sales", "accounts", "media", "app", "creators"]);
+      expect(status.steps.map((s) => s.key)).toEqual(["billing", "sales", "brain", "accounts", "media", "campaign", "app", "creators"]);
     }
   });
 

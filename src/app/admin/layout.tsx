@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { AdminShell, type AdminSearchPerson } from "@/components/admin/AdminShell";
+import { AutoReadSite } from "@/components/admin/brain/AutoReadSite";
 import { StepDoneWatcher } from "@/components/admin/todo/StepDoneWatcher";
 import { TourHost } from "@/components/admin/tour/TourHost";
 import { SwitchCompanyGate } from "@/components/SwitchCompanyGate";
@@ -16,6 +17,7 @@ import { grabCompanyLogo } from "@/lib/company-logo-grab";
 import { sawCompanyWelcome } from "@/lib/company-welcome";
 import { companyPlanAccess, PLAN_PRICING, readBillingRow } from "@/lib/admin/billing";
 import { getAdminData } from "@/lib/admin/data";
+import { createServiceClient } from "@/lib/supabase/service";
 import { deriveSetupStatus } from "@/lib/admin/setup";
 
 export default async function AdminLayout({
@@ -70,6 +72,16 @@ export default async function AdminLayout({
     if (grabbed) data.company.logoPath = grabbed;
   }
   const setup = deriveSetupStatus(data);
+  /* A company whose website Noni knows and has never read: the read starts
+     the first time its dashboard opens, on whatever page that is. */
+  let readSiteNow = false;
+  if (data.company.id && data.company.website?.trim() && isCompanyAdmin(profile)) {
+    const { count } = await createServiceClient()
+      .from("brain_ingest" as never)
+      .select("company_id", { count: "exact", head: true })
+      .eq("company_id", data.company.id);
+    readSiteNow = count === 0;
+  }
   /* A renewal Stripe could not charge. */
   const sub = data.billing.subscription;
   const planBanner = sub.status === "past_due" || sub.status === "unpaid" ? ("payment_failed" as const) : null;
@@ -92,6 +104,7 @@ export default async function AdminLayout({
       {children}
       <TourHost />
       <StepDoneWatcher companyId={data.company.id} steps={setup.steps} />
+      {readSiteNow ? <AutoReadSite website={data.company.website} /> : null}
     </AdminShell>
   );
 }
