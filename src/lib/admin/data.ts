@@ -691,8 +691,7 @@ async function fetchAdminData(companyId: string): Promise<AdminDataset> {
     accountsReady:
       template.usernames.some((u) => u.trim()) &&
       template.name.trim().length > 0 &&
-      template.bio.trim().length > 0 &&
-      template.examplePath !== null,
+      template.bio.trim().length > 0,
     campaignOpened: ((listingRows ?? []) as { status?: string | null; opened_at?: string | null }[]).some(
       (l) => l.status === "open" || Boolean(l.opened_at),
     ),

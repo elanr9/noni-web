@@ -61,8 +61,7 @@ function isReady(t: Record<string, unknown>): boolean {
     Array.isArray(t.username_ideas) &&
     t.username_ideas.some(text) &&
     text(t.display_name) &&
-    (text(t.instagram_bio) || text(t.tiktok_bio) || text(t.bio)) &&
-    text(t.example_screenshot_path)
+    (text(t.instagram_bio) || text(t.tiktok_bio) || text(t.bio))
   );
 }
 
