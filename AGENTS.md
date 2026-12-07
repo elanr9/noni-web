@@ -30,5 +30,5 @@ No page scrolls, on a laptop or on a phone. This is the owner's rule for every s
 
 - When content does not fit one screen, split it: tabs, a switch that shows one thing at a time, steps, or paging. Never let the page or a panel inside it scroll.
 - One step at a time. A flow shows the step in hand and its one action; the other steps are a strip, not a list of rows.
-- Check every new or changed screen at about 1440x900 and 390x844 before calling it done. The dashboard frame scrolls inside `.page-scroll`, so measure that, not the document.
+- Check every new or changed screen at about 1440x900, at 390x844 AND at a short laptop window, about 1210x600, before calling it done. The short one is the size the owner's own browser shows (2026-12-07: a screen that fit 900 tall scrolled there). Size a screen from the room it has (`100cqh`), never from its content. The dashboard frame scrolls inside `.page-scroll`, so measure that, not the document.
 - A chat transcript and a long table page instead of growing the screen.

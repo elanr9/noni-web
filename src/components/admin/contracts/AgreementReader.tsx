@@ -131,7 +131,7 @@ export function AgreementReader({ agreement, onClose }: { agreement: BaseAgreeme
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <nav className="hidden w-[300px] shrink-0 flex-col justify-center gap-0.5 border-r border-line px-4 lg:flex">
+        <nav className="hidden min-h-0 w-[300px] shrink-0 flex-col justify-center gap-0.5 overflow-hidden border-r border-line px-4 py-2 lg:flex">
           {names.map((s) => {
             const on = !own && page?.name === s.name;
             return (
@@ -139,7 +139,7 @@ export function AgreementReader({ agreement, onClose }: { agreement: BaseAgreeme
                 key={s.name}
                 type="button"
                 onClick={() => setAt(s.first)}
-                className={`cursor-pointer truncate rounded-[10px] border-none px-3 py-[7px] text-left text-[14px] font-bold ${on ? "bg-blue-100 text-blue-700" : "bg-transparent text-slate-500 hover:text-ink"}`}
+                className={`min-h-0 flex-[0_1_34px] cursor-pointer truncate rounded-[10px] border-none px-3 text-left text-[14px] font-bold leading-none ${on ? "bg-blue-100 text-blue-700" : "bg-transparent text-slate-500 hover:text-ink"}`}
               >
                 {s.name}
               </button>
@@ -148,7 +148,7 @@ export function AgreementReader({ agreement, onClose }: { agreement: BaseAgreeme
           <button
             type="button"
             onClick={() => setAt(pages.length)}
-            className={`cursor-pointer truncate rounded-[10px] border-none px-3 py-[7px] text-left text-[14px] font-bold ${own ? "bg-blue-100 text-blue-700" : "bg-transparent text-slate-500 hover:text-ink"}`}
+            className={`min-h-0 flex-[0_1_34px] cursor-pointer truncate rounded-[10px] border-none px-3 text-left text-[14px] font-bold leading-none ${own ? "bg-blue-100 text-blue-700" : "bg-transparent text-slate-500 hover:text-ink"}`}
           >
             Your own terms
           </button>
