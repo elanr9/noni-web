@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 import {
+  getBrainIngestStatus,
   getBrainSnapshot,
   saveTopFeatures,
   settleBrainSnapshot,
@@ -185,6 +186,7 @@ export function BrainConfirm({
   themeColor,
   snapshot: initial,
   topPicked = false,
+  website = "",
 }: {
   companyName: string;
   /** Who is answering, for the thank you at the end. */
@@ -195,6 +197,8 @@ export function BrainConfirm({
   snapshot: CompanySnapshot | null;
   /** The top features were already picked, so that question is not asked again. */
   topPicked?: boolean;
+  /** The company's site, read right here when there is no summary yet. */
+  website?: string;
 }) {
   const accent = themeColor ?? NONI_BLUE;
   const onAccent = themeTextColor(accent);
@@ -265,10 +269,64 @@ export function BrainConfirm({
     ]);
   };
 
+  /* No summary yet: the site is read right here, starting while the start
+     screen is still up, so there is never a trip to another page. A read
+     that is already running is waited on; one that never ran, or that
+     failed and is tried again, is started. Resolves to the questions, or
+     null when the site could not be read. */
+  const [readFailed, setReadFailed] = useState(false);
+  const reading = useRef<Promise<Ask[] | null> | null>(null);
+  const prepare = (retry: boolean): Promise<Ask[] | null> => {
+    setReadFailed(false);
+    const run = (async () => {
+      let state = await getBrainIngestStatus();
+      if (
+        state.ok &&
+        website.trim() &&
+        state.data.summary.facts === 0 &&
+        state.data.ingest?.status !== "running" &&
+        (retry || !state.data.ingest || state.data.ingest.status === "idle")
+      ) {
+        state = await startBrainIngest({ website });
+      }
+      for (let i = 0; i < 75 && state.ok && state.data.ingest?.status === "running"; i++) {
+        await new Promise((r) => window.setTimeout(r, 4000));
+        state = await getBrainIngestStatus();
+      }
+      if (state.ok && state.data.summary.facts > 0) {
+        const written = await getBrainSnapshot();
+        if (written.ok && written.data) {
+          const next = asksOf(written.data, topPicked);
+          setSnapshot(written.data);
+          setAsks(next);
+          return next;
+        }
+      }
+      setReadFailed(true);
+      return null;
+    })();
+    reading.current = run;
+    return run;
+  };
+  useEffect(() => {
+    if (initial === null && reading.current === null) void prepare(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const afterRead = (run: Promise<Ask[] | null>) => {
+    void run.then((next) => {
+      if (next === null) say("I could not read your site.");
+      else if (next.length === 0) say("You already confirmed everything.");
+      else say(sayOf(next[0]));
+    });
+  };
+
   const start = () => {
     setStarted(true);
-    if (snapshot === null) say("I have not read your site yet. Add it in Company Brain first.");
-    else if (asks.length === 0) say("You already confirmed everything.");
+    if (snapshot === null) {
+      say("Reading your site. This takes about a minute.");
+      afterRead(reading.current ?? prepare(false));
+    } else if (asks.length === 0) say("You already confirmed everything.");
     else say(sayOf(asks[0]));
   };
 
@@ -495,16 +553,20 @@ export function BrainConfirm({
           {error ? (
             <p className="m-0 pl-[46px] text-[14px] font-semibold text-danger">{error}</p>
           ) : null}
-          {(snapshot === null || (finished && total === 0)) && settled ? (
+          {((snapshot === null && readFailed) || (snapshot !== null && finished && total === 0)) && settled ? (
             <div className="flex items-center gap-4 pl-[46px] animate-om-rise">
               <button
                 type="button"
                 disabled={leaving}
-                onClick={() => go(snapshot === null ? "/admin/brain" : "/admin")}
+                onClick={() => {
+                  if (snapshot !== null) return go("/admin");
+                  say("Reading your site again.");
+                  afterRead(prepare(true));
+                }}
                 className="group inline-flex cursor-pointer items-center gap-2 rounded-full border-none px-7 py-4 text-[16px] font-bold transition-transform duration-150 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.96] disabled:opacity-60"
                 style={{ backgroundColor: accent, color: onAccent }}
               >
-                {snapshot === null ? "Open Company Brain" : "Go to dashboard"}
+                {snapshot === null ? "Try again" : "Go to dashboard"}
                 <ArrowRight size={17} className="transition-transform duration-150 group-hover:translate-x-1" />
               </button>
             </div>

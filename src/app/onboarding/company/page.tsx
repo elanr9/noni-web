@@ -30,6 +30,7 @@ export default async function CompanyChatPage() {
       themeColor={themeColor}
       snapshot={snapshot}
       topPicked={top.length > 0}
+      website={data.company.website}
     />
   );
 }
