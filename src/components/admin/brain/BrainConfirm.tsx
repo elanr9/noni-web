@@ -375,15 +375,30 @@ export function BrainConfirm({
     return null;
   };
 
+  /* Saves run one after another in the background (each one rewrites the
+     same summary, so they must not overlap). Yes never waits on them: the
+     next question comes at once. Leaving waits for the last one. */
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
+  const queued = <T,>(work: () => Promise<T>): Promise<T> => {
+    const run = saving.current.then(work, work);
+    saving.current = run.catch(() => undefined);
+    return run;
+  };
+  const [closing, setClosing] = useState(false);
+  const leave = () => {
+    if (closing) return;
+    setClosing(true);
+    void saving.current.then(() => go("/admin"));
+  };
+
   const yes = () => {
     if (!ask || busy || !settled) return;
-    setBusy(true);
     setError(null);
-    void confirm(ask).then((problem) => {
-      setBusy(false);
+    const current = ask;
+    void queued(() => confirm(current)).then((problem) => {
       if (problem) setError(problem);
-      else advance("Yes", null);
     });
+    advance("Yes", null);
   };
 
   const options = featureNames(snapshot);
@@ -406,7 +421,7 @@ export function BrainConfirm({
     if (!ask || ask.kind !== "top" || busy || !settled || picks.length < pickTotal) return;
     setBusy(true);
     setError(null);
-    void saveTopFeatures(picks).then((result) => {
+    void queued(() => saveTopFeatures(picks)).then((result) => {
       setBusy(false);
       if (!result.ok) setError(result.error);
       else advance(picks.join(", "), null);
@@ -421,22 +436,24 @@ export function BrainConfirm({
     if (!ask || ask.kind === "top" || !words || busy || !settled) return;
     setBusy(true);
     setError(null);
-    const work =
-      ask.kind === "line"
-        ? settleBrainSnapshot({ part: ask.part, decision: "confirm", note: words }).then(
+    const current = ask;
+    const work = queued(() =>
+      current.kind === "line"
+        ? settleBrainSnapshot({ part: current.part, decision: "confirm", note: words }).then(
             (result) => {
               if (!result.ok) return { problem: result.error, fixedTo: "" };
               setSnapshot(result.data);
-              const line = result.data[ask.part];
-              return { problem: null, fixedTo: line ? lower(bulletOf(line, ask.part)) : "" };
+              const line = result.data[current.part];
+              return { problem: null, fixedTo: line ? lower(bulletOf(line, current.part)) : "" };
             },
           )
         : startBrainIngest({ texts: [{ title: "What the product does", text: words }] }).then(
             async (result) => ({
-              problem: result.ok ? await confirm(ask) : result.error,
+              problem: result.ok ? await confirm(current) : result.error,
               fixedTo: "",
             }),
-          );
+          ),
+    );
     void work.then(({ problem, fixedTo }) => {
       setBusy(false);
       if (problem) setError(problem);
@@ -452,7 +469,7 @@ export function BrainConfirm({
       <style>{`@keyframes chat-dot { 0%, 80%, 100% { opacity: .25; transform: translateY(0) } 40% { opacity: 1; transform: translateY(-3px) } }`}</style>
       <header className="sticky top-0 z-10 flex items-center gap-[9px] bg-[#fbfbfc]/85 px-5 py-4 backdrop-blur sm:px-7">
         {/* Every answer is saved as it is given, so leaving loses nothing. */}
-        <BackButton disabled={leaving || busy} onClick={() => go("/admin")} />
+        <BackButton disabled={leaving || closing || busy} onClick={leave} />
         <Image src="/brand/noni-logo.svg" alt="" width={26} height={26} />
         <span className="text-[18px] font-bold tracking-[-0.6px] text-ink">noni</span>
         <span className="flex-1" />
@@ -495,8 +512,8 @@ export function BrainConfirm({
           </h1>
           <button
             type="button"
-            disabled={leaving}
-            onClick={() => go("/admin")}
+            disabled={leaving || closing}
+            onClick={leave}
             className="group inline-flex cursor-pointer items-center gap-2 rounded-full border-none px-9 py-[18px] text-[18px] font-bold transition-[transform,box-shadow,filter] duration-150 hover:-translate-y-0.5 hover:brightness-105 active:translate-y-0 active:scale-[0.96] disabled:opacity-60 animate-om-rise"
             style={{
               backgroundColor: accent,
@@ -571,7 +588,7 @@ export function BrainConfirm({
                 type="button"
                 disabled={leaving}
                 onClick={() => {
-                  if (snapshot !== null) return go("/admin");
+                  if (snapshot !== null) return leave();
                   say("Reading your site again.");
                   afterRead(prepare(true));
                 }}
