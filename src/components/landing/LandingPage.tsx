@@ -108,7 +108,7 @@ export function LandingPage() {
                 <span className="text-accent-deep">UGC Campaigns</span> made easy
               </h1>
               <p data-hero-text className="mx-auto mt-[clamp(14px,2.6svh,24px)] max-w-[640px] text-balance text-[clamp(16px,2.2svh,20px)] leading-[1.5] text-muted">
-                Everything you need to run UGC Campaigns, all in one place.
+                Creators, briefs, recording, editing, cross-posting, contracts, tracking, and payouts all in one place
               </p>
               <div data-hero-block className="mx-auto mt-[clamp(18px,3.4svh,32px)] flex w-fit flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
                 <Link
