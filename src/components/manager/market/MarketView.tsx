@@ -1111,8 +1111,10 @@ export function MarketView({ initial, preview = false }: { initial: MarketData; 
     setTotal((t) => Math.max(0, t - 1));
     setCounts((k) => ({ ...k, applicants: Math.max(0, k.applicants - 1) }));
     setOpen(null);
-    if (accept) setCounts((k) => ({ ...k, invited: k.invited + 1 }));
-    flash(accept ? "Agreement sent" : "Declined");
+    // Signed at apply (migration 242): the yes takes them on. An older application still has the agreement to sign and waits under Invited.
+    const joined = accept && r.data.status === "accepted";
+    if (accept && !joined) setCounts((k) => ({ ...k, invited: k.invited + 1 }));
+    flash(!accept ? "Declined" : joined ? "Accepted" : "Agreement sent");
   };
 
   const invite = async (c: MarketCreator, message: string) => {

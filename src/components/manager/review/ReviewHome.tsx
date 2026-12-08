@@ -257,7 +257,8 @@ export function ReviewHome({
       return;
     }
     setWaiting((all) => all.filter((x) => x.creator_id !== c.creator_id));
-    setToast(accept ? "Agreement sent" : "Declined");
+    // Signed at apply (migration 242): the yes takes them on. An older application still has the agreement to sign.
+    setToast(!accept ? "Declined" : r.data.status === "accepted" ? "Accepted" : "Agreement sent");
     window.setTimeout(() => setToast(null), 1800);
   };
 
