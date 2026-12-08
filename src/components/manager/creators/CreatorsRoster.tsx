@@ -4,7 +4,8 @@ import { ChevronRight, Clock, Flame, Plus, Send } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 
-import { sendCreatorInvite } from "@/app/manager/creators/actions";
+import { resendCreatorInvite, sendCreatorInvite } from "@/app/manager/creators/actions";
+import { ResendInvite } from "@/components/admin/team/ResendInvite";
 import { Card, Chip, Field, Label, Modal, PageHead, Pill } from "@/components/kit";
 import type { CreatorRoster } from "@/lib/manager/creators";
 import { warmingLeft, type WarmingCreator } from "@/lib/manager/warming-format";
@@ -296,9 +297,18 @@ export function CreatorsRoster({
                 <span className="hidden text-[12.5px] font-semibold text-slate-400 sm:block">
                   {shortDate(i.sentAt)}
                 </span>
-                <Chip tone="amber">
-                  <Clock size={12} /> Invite sent
-                </Chip>
+                <span className="hidden shrink-0 sm:inline-flex">
+                  <Chip tone="amber">
+                    <Clock size={12} /> Invite sent
+                  </Chip>
+                </span>
+                {canInvite ? (
+                  <ResendInvite resend={() => resendCreatorInvite(companyId, i.id)} />
+                ) : (
+                  <Chip tone="amber" className="sm:hidden">
+                    <Clock size={12} /> Invite sent
+                  </Chip>
+                )}
               </div>
             ))}
           </Card>

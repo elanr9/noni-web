@@ -4,12 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { creatorInviteBlock } from "@/lib/admin/billing";
 import { MOCK_DATASET } from "@/lib/admin/mock-data";
-import {
-  managerAccessPayload,
-  parseManagerAccess,
-  type ManagerAccess,
-  type MemberRole,
-} from "@/lib/admin/types";
+import type { MemberRole } from "@/lib/admin/types";
 import { getSessionProfile, isCompanyAdmin, isPlatformAdmin } from "@/lib/auth";
 import { callEdgeFunction, type InviteResponse } from "@/lib/edge";
 import {
@@ -127,6 +122,53 @@ export async function sendTeamInvite(input: {
 }
 
 const INVITE_ID_PREFIX = "invite-";
+
+/* Emails a pending invite again, as a reminder: "Don't forget to create your
+   account and join {company}!" (invite-campaign-manager, action resend). It
+   also gives the invite another 14 days. */
+export async function resendTeamInvite(
+  renderedFor: string,
+  memberId: string,
+): Promise<TeamActionResult> {
+  if (!memberId.startsWith(INVITE_ID_PREFIX)) {
+    return { ok: false, error: "Invite not found." };
+  }
+  if (mockMode()) return { ok: true };
+
+  const { profile } = await getSessionProfile();
+  if (!isCompanyAdmin(profile) && !isPlatformAdmin(profile)) {
+    return { ok: false, error: "Company admins only." };
+  }
+  const companyId = profile?.active_company_id;
+  if (!companyId) return { ok: false, error: "No company on this account." };
+  if (isStaleCompany(companyId, renderedFor)) {
+    return { ok: false, error: STALE_COMPANY_ERROR };
+  }
+
+  const inviteId = memberId.slice(INVITE_ID_PREFIX.length);
+  const { data: invite } = await createServiceClient()
+    .from("company_invites")
+    .select("id, company_id, role, accepted_at")
+    .eq("id", inviteId)
+    .maybeSingle();
+  if (
+    !invite ||
+    invite.company_id !== companyId ||
+    (invite.role !== "campaign_manager" && invite.role !== "creator")
+  ) {
+    return { ok: false, error: "Invite not found." };
+  }
+  if (invite.accepted_at) {
+    return { ok: false, error: "That invite was already accepted." };
+  }
+
+  const { error } = await callEdgeFunction<InviteResponse>(
+    "invite-campaign-manager",
+    { action: "resend", invite_id: inviteId },
+  );
+  if (error !== null) return { ok: false, error, upgrade: /plan|upgrade/i.test(error) };
+  return { ok: true };
+}
 
 /* Detaches a campaign manager or creator from this company, or cancels a
    pending invite. The company admin cannot remove themselves. A later invite to
@@ -272,69 +314,6 @@ export async function updateMemberPermissions(input: {
     .eq("company_id", companyId)
     .eq("profile_id", input.memberId)
     .is("removed_at", null);
-  if (error) return { ok: false, error: error.message };
-
-  revalidatePath("/admin", "layout");
-  return { ok: true };
-}
-
-/* The flags the web can set. view_signups stays stored for the app but is
-   no longer settable here. */
-const ACCESS_KEYS: ReadonlyArray<keyof ManagerAccess> = ["viewFinancials", "inviteCreators"];
-
-/* Company-wide campaign manager access in the app. Stored on
-   companies.settings.manager_access so the iOS app can read the same flags. */
-export async function updateManagerAccess(
-  renderedFor: string,
-  patch: Partial<ManagerAccess>,
-): Promise<TeamActionResult> {
-  const keys = Object.keys(patch) as Array<keyof ManagerAccess>;
-  if (keys.length === 0 || keys.some((k) => !ACCESS_KEYS.includes(k))) {
-    return { ok: false, error: "Unknown setting." };
-  }
-  if (keys.some((k) => typeof patch[k] !== "boolean")) {
-    return { ok: false, error: "Each setting must be on or off." };
-  }
-
-  if (mockMode()) {
-    MOCK_DATASET.company.managerAccess = {
-      ...MOCK_DATASET.company.managerAccess,
-      ...patch,
-    };
-    revalidatePath("/admin", "layout");
-    return { ok: true };
-  }
-
-  const { profile } = await getSessionProfile();
-  if (!isCompanyAdmin(profile) && !isPlatformAdmin(profile)) {
-    return { ok: false, error: "Company admins only." };
-  }
-  const companyId = profile?.active_company_id;
-  if (!companyId) return { ok: false, error: "No company on this account." };
-  if (isStaleCompany(companyId, renderedFor)) {
-    return { ok: false, error: STALE_COMPANY_ERROR };
-  }
-
-  const service = createServiceClient();
-  const { data: row, error: readError } = await service
-    .from("companies")
-    .select("settings")
-    .eq("id", companyId)
-    .maybeSingle();
-  if (readError) return { ok: false, error: readError.message };
-  if (!row) return { ok: false, error: "Company not found." };
-
-  const settings =
-    row.settings && typeof row.settings === "object" && !Array.isArray(row.settings)
-      ? { ...(row.settings as Record<string, unknown>) }
-      : {};
-  const next = { ...parseManagerAccess(settings), ...patch };
-  settings.manager_access = managerAccessPayload(next);
-
-  const { error } = await service
-    .from("companies")
-    .update({ settings })
-    .eq("id", companyId);
   if (error) return { ok: false, error: error.message };
 
   revalidatePath("/admin", "layout");

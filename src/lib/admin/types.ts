@@ -38,9 +38,9 @@ export interface OnboardingAnswers {
   runBy?: "noni" | "me" | "team" | null;
 }
 
-/* Campaign manager access in the app. Company admins toggle these on Team.
-   Persisted at companies.settings.manager_access:
-   { view_financials, view_signups, invite_creators }. */
+/* Campaign manager access. Every campaign manager sees financials and
+   invites creators (owner 2026-12-07: the Team toggles are gone). Only
+   view_signups is still read from companies.settings.manager_access. */
 export interface ManagerAccess {
   viewFinancials: boolean;
   /** No longer shown or set on the web. Carried through untouched so a
@@ -50,9 +50,9 @@ export interface ManagerAccess {
 }
 
 export const DEFAULT_MANAGER_ACCESS: ManagerAccess = {
-  viewFinancials: false,
+  viewFinancials: true,
   viewSignups: true,
-  inviteCreators: false,
+  inviteCreators: true,
 };
 
 export function parseManagerAccess(settings: unknown): ManagerAccess {
@@ -67,19 +67,9 @@ export function parseManagerAccess(settings: unknown): ManagerAccess {
       ? (root.manager_access as Record<string, unknown>)
       : {};
   return {
-    viewFinancials: raw.view_financials === true,
+    viewFinancials: true,
     viewSignups: raw.view_signups !== false,
-    inviteCreators: raw.invite_creators === true,
-  };
-}
-
-export function managerAccessPayload(
-  access: ManagerAccess,
-): Record<string, boolean> {
-  return {
-    view_financials: access.viewFinancials,
-    view_signups: access.viewSignups,
-    invite_creators: access.inviteCreators,
+    inviteCreators: true,
   };
 }
 

@@ -4,9 +4,10 @@ import { ChevronRight, Images, Play } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { removeTeamMember, updateMemberPermissions } from "@/app/admin/team/actions";
+import { removeTeamMember, resendTeamInvite, updateMemberPermissions } from "@/app/admin/team/actions";
 import { PostDetailCard } from "@/components/admin/analytics/PostDetailCard";
 import { fmtK, money } from "@/components/admin/posts/format";
+import { ResendInvite } from "@/components/admin/team/ResendInvite";
 import { AccessToggle } from "@/components/admin/team/TeamView";
 import { Avatar, Card, Chip, Label, Modal, PageHead, Pill } from "@/components/kit";
 import type { AdminBrief, AdminPost, Member } from "@/lib/admin/types";
@@ -98,6 +99,9 @@ export function MemberProfile({
             ) : (
               <Chip tone="amber">Invite sent</Chip>
             )}
+            {pendingInvite ? (
+              <ResendInvite resend={() => resendTeamInvite(companyId, member.id)} />
+            ) : null}
             {canRemove ? (
               <Pill size="sm" variant="danger" onClick={() => setConfirming(true)}>
                 Remove

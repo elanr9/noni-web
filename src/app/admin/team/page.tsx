@@ -16,12 +16,11 @@ export default async function AdminTeamPage({
 
   return (
     <TeamView
-      start={(await searchParams).tab === "creators" ? "Creators" : "Managers"}
+      start={(await searchParams).tab === "managers" ? "Managers" : "Creators"}
       companyId={data.company.id}
       managers={data.managers}
       creators={data.creators}
       warming={Object.fromEntries(warming.map((w) => [w.id, w.endsAt]))}
-      managerAccess={data.company.managerAccess}
     />
   );
 }

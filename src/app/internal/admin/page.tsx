@@ -69,11 +69,19 @@ export default async function AdminPreviewPage({
     >
       {page === "team" ? (
         <TeamView
-          start={sp.tab === "creators" ? "Creators" : "Managers"}
+          start={sp.tab === "managers" ? "Managers" : "Creators"}
           companyId={data.company.id}
           managers={data.managers}
-          creators={data.creators}
-          managerAccess={data.company.managerAccess}
+          creators={
+            /* ?invited=1 adds pending invites, which carry Resend. */
+            sp.invited === "1"
+              ? [
+                  ...data.creators.slice(0, 2),
+                  { id: "invite-preview-1", role: "Creator", name: "Sebastian Delacruz", email: "sebastian.delacruz@example.com", status: "Invite sent", joined: "Just now" },
+                  { id: "invite-preview-2", role: "Creator", name: "Danny Guerrero", email: "danny@example.com", status: "Invite sent", joined: "Just now" },
+                ]
+              : data.creators
+          }
           warming={sp.warm === "1" && data.creators[0] ? { [data.creators[0].id]: new Date(Date.now() + 31 * 3600_000).toISOString() } : undefined}
         />
       ) : page === "member" && member ? (

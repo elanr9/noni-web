@@ -4,11 +4,12 @@ import { ChevronRight, Clock, Flame, Plus, Send } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { sendTeamInvite, updateManagerAccess } from "@/app/admin/team/actions";
+import { resendTeamInvite, sendTeamInvite } from "@/app/admin/team/actions";
 import { PlanBlockMessage } from "@/components/admin/billing/PlanNotice";
+import { ResendInvite } from "@/components/admin/team/ResendInvite";
 import { Avatar, Card, Chip, Field, Label, Modal, PageHead, Pill, Tabs } from "@/components/kit";
 import { warmingLeft } from "@/lib/manager/warming-format";
-import type { ManagerAccess, Member, MemberRole } from "@/lib/admin/types";
+import type { Member, MemberRole } from "@/lib/admin/types";
 
 /* Team tab (TeamPage in AdminSetupTabs.jsx): Campaign managers + Creators
    cards with counts, invite modal with a role-aware success state, and
@@ -107,12 +108,14 @@ function InviteModal({
 }
 
 function TeamSection({
+  companyId,
   label,
   people,
   warming = {},
   inviteLabel,
   onInvite,
 }: {
+  companyId: string;
   label: string;
   people: Member[];
   /** Creator id to when their 48 hour warm up ends. */
@@ -160,6 +163,15 @@ function TeamSection({
               </Chip>
             ) : p.status === "Active" ? (
               <Chip tone="green" className="shrink-0">Active</Chip>
+            ) : p.id.startsWith("invite-") ? (
+              <>
+                <span className="hidden shrink-0 sm:inline-flex">
+                  <Chip tone="amber">
+                    <Clock size={12} /> Invite sent
+                  </Chip>
+                </span>
+                <ResendInvite resend={() => resendTeamInvite(companyId, p.id)} />
+              </>
             ) : (
               <Chip tone="amber" className="shrink-0">
                 <Clock size={12} /> Invite sent
@@ -173,16 +185,15 @@ function TeamSection({
   );
 }
 
-const TEAM_TABS = ["Managers", "Creators", "Manager access"] as const;
+const TEAM_TABS = ["Creators", "Managers"] as const;
 type TeamTab = (typeof TEAM_TABS)[number];
 
 export function TeamView({
   companyId,
   managers,
   creators,
-  managerAccess,
   warming = {},
-  start = "Managers",
+  start = "Creators",
 }: {
   /** The tab to open on; the onboarding steps link straight to theirs. */
   start?: "Managers" | "Creators";
@@ -191,30 +202,12 @@ export function TeamView({
   companyId: string;
   managers: Member[];
   creators: Member[];
-  managerAccess: ManagerAccess;
   /** Creator id to when their 48 hour warm up ends. */
   warming?: Record<string, string>;
 }) {
   const [inviting, setInviting] = useState<MemberRole | null>(null);
-  const [access, setAccess] = useState(managerAccess);
-  const [accessError, setAccessError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
   /* One group at a time, so the page never scrolls. */
   const [tab, setTab] = useState<TeamTab>(start);
-
-  const toggle = (key: keyof ManagerAccess) => {
-    if (pending) return;
-    const next = !access[key];
-    setAccess((prev) => ({ ...prev, [key]: next }));
-    setAccessError(null);
-    startTransition(async () => {
-      const result = await updateManagerAccess(companyId, { [key]: next });
-      if (!result.ok) {
-        setAccess((prev) => ({ ...prev, [key]: !next }));
-        setAccessError(result.error);
-      }
-    });
-  };
 
   return (
     <div>
@@ -225,39 +218,16 @@ export function TeamView({
       <div key={tab} className="animate-om-rise">
         <div data-tour="team-managers" className={tab === "Managers" ? undefined : "hidden"}>
           <TeamSection
+            companyId={companyId}
             label="Campaign managers"
             people={managers}
             inviteLabel="Invite manager"
             onInvite={() => setInviting("Campaign manager")}
           />
         </div>
-        <Card pad={0} className={tab === "Manager access" ? undefined : "hidden"}>
-          <div className="px-5 py-4">
-            <Label>Campaign manager access</Label>
-            <span className="mt-[3px] block text-[13px] font-semibold text-slate-400">
-              What they can see and do in the app.
-            </span>
-          </div>
-          <AccessToggle
-            label="Financials"
-            hint="Spend and payout numbers"
-            on={access.viewFinancials}
-            onToggle={() => toggle("viewFinancials")}
-          />
-          <AccessToggle
-            label="Creator invites"
-            hint="Send creator invites from the app"
-            on={access.inviteCreators}
-            onToggle={() => toggle("inviteCreators")}
-          />
-          {accessError ? (
-            <p className="m-0 border-t border-line px-5 py-3 text-[13px] font-semibold text-danger">
-              {accessError}
-            </p>
-          ) : null}
-        </Card>
         <div data-tour="team-creators" className={tab === "Creators" ? undefined : "hidden"}>
           <TeamSection
+            companyId={companyId}
             label="Creators"
             people={creators}
             warming={warming}
