@@ -165,6 +165,7 @@ function Row({ lead, onInvite }: { lead: OpsLead; onInvite: () => void }) {
   const a = lead.answers ?? {};
   const facts: [string, string][] = (
     [
+      ["Phone", show(a.phone)],
       ["Role", lead.role ?? ""],
       ["Goal", show(a.goal)],
       ["Platforms", show(a.platforms)],

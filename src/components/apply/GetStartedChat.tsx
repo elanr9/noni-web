@@ -16,7 +16,7 @@ import { ASK_NAME, askKind, KIND_ANSWER } from "@/lib/welcome-chat";
    - Creator: on to the creator chat as a guest (/apply?as=creator); Google
      is its last step.
    - Company: the questions the call needs, saved on a lead as they are
-     answered (app/apply/company/actions): work email, company, website,
+     answered (app/apply/company/actions): work email, phone, company, website,
      role, how many creators and which platforms; the rest is asked on the
      call. This is the only chat a company ever gets. It ends on a
      button that opens the founders' booking page in a new tab. Companies never make an account here; ops invites them
@@ -26,7 +26,7 @@ type Line = { from: "noni" | "me"; text: string };
 type Option = { value: string; label: string };
 type Ask = {
   key: "name" | "kind" | LeadField;
-  kind: "text" | "email" | "choice" | "multi";
+  kind: "text" | "email" | "phone" | "choice" | "multi";
   text: (c: Ctx) => string;
   placeholder?: string;
   options?: Option[];
@@ -39,6 +39,7 @@ const ASKS: Ask[] = [
   { key: "name", kind: "text", text: () => ASK_NAME, placeholder: "Your name" },
   { key: "kind", kind: "choice", text: (c) => askKind(c.first, true) },
   { key: "email", kind: "email", text: (c) => `What's your work email, ${c.first}?`, placeholder: "you@company.com" },
+  { key: "phone", kind: "phone", text: () => "What's your phone number?", placeholder: "(555) 555-5555" },
   { key: "company", kind: "text", text: () => "What's the company called?", placeholder: "Company name" },
   { key: "website", kind: "text", text: (c) => `What's ${c.company || "the company"}'s website?`, placeholder: "yourcompany.com" },
   {
@@ -69,6 +70,19 @@ const KIND_OPTIONS: Option[] = [
   { value: "company", label: KIND_ANSWER.company },
   { value: "creator", label: KIND_ANSWER.creator },
 ];
+
+/** Ten digits at most, from anything typed, pasted or autofilled (a leading 1 from autofill is dropped). */
+function phoneDigits(raw: string): string {
+  const d = raw.replace(/\D/g, "");
+  return (d.length > 10 && d.startsWith("1") ? d.slice(1) : d).slice(0, 10);
+}
+
+/** (555) 123-4567 as it is typed. Never ends on punctuation, so backspace always takes a digit. */
+function phoneText(d: string): string {
+  if (d.length <= 3) return d ? `(${d}` : "";
+  if (d.length <= 6) return `(${d.slice(0, 3)}) ${d.slice(3)}`;
+  return `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
+}
 
 function wwwHost(url: string): string {
   const host = url.trim().replace(/^https?:\/\//i, "").replace(/\/.*$/, "").toLowerCase();
@@ -130,7 +144,10 @@ export function GetStartedChat({
 
   const ask = phase === "asking" ? ASKS[step] : null;
   const lastNoni = lines.map((l) => l.from).lastIndexOf("noni");
-  const typed = ask && (ask.kind === "text" || ask.kind === "email");
+  const typed = ask && (ask.kind === "text" || ask.kind === "email" || ask.kind === "phone");
+  /* A phone number is held as its digits and shown written out. */
+  const isPhone = ask?.kind === "phone";
+  const canSend = isPhone ? draft.length === 10 : draft.trim().length > 0;
 
   useLayoutEffect(() => {
     window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" });
@@ -205,6 +222,10 @@ export function GetStartedChat({
   };
 
   const send = () => {
+    if (isPhone) {
+      if (draft.length === 10) void answer(draft, phoneText(draft));
+      return;
+    }
     const text = draft.trim();
     if (!text) return;
     void answer(text, text);
@@ -353,12 +374,12 @@ export function GetStartedChat({
                 ) : null}
                 <input
                   ref={box}
-                  value={draft}
+                  value={isPhone ? phoneText(draft) : draft}
                   disabled={!settled || busy}
-                  type={ask.kind === "email" ? "email" : "text"}
-                  inputMode={ask.kind === "email" ? "email" : ask.key === "website" ? "url" : "text"}
-                  autoComplete={ask.key === "name" ? "given-name" : ask.kind === "email" ? "email" : ask.key === "company" ? "organization" : "off"}
-                  onChange={(e) => setDraft(e.target.value)}
+                  type={ask.kind === "email" ? "email" : isPhone ? "tel" : "text"}
+                  inputMode={ask.kind === "email" ? "email" : isPhone ? "numeric" : ask.key === "website" ? "url" : "text"}
+                  autoComplete={ask.key === "name" ? "given-name" : ask.kind === "email" ? "email" : isPhone ? "tel-national" : ask.key === "company" ? "organization" : "off"}
+                  onChange={(e) => setDraft(isPhone ? phoneDigits(e.target.value) : e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       e.preventDefault();
@@ -372,7 +393,7 @@ export function GetStartedChat({
                   type="button"
                   aria-label="Send"
                   onClick={send}
-                  disabled={!settled || busy || !draft.trim()}
+                  disabled={!settled || busy || !canSend}
                   className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-ink text-white transition-[opacity,transform] duration-150 active:scale-90 disabled:cursor-default disabled:opacity-25"
                 >
                   <ArrowUp size={19} strokeWidth={2.5} />

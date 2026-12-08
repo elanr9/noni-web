@@ -34,6 +34,15 @@ import {
 const POLL_MS = 3000;
 
 /** A site as people say it: www.inkbound.ai. */
+/** A phone number as it is typed: ten digits at most, written (555) 123-4567. Never ends on punctuation, so backspace always takes a digit. */
+function phoneText(raw: string): string {
+  const all = raw.replace(/\D/g, "");
+  const d = (all.length > 10 && all.startsWith("1") ? all.slice(1) : all).slice(0, 10);
+  if (d.length <= 3) return d ? `(${d}` : "";
+  if (d.length <= 6) return `(${d.slice(0, 3)}) ${d.slice(3)}`;
+  return `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
+}
+
 function wwwHost(url: string): string {
   const host = url.trim().replace(/^https?:\/\//i, "").replace(/\/.*$/, "").toLowerCase();
   if (!host) return "";
@@ -438,6 +447,7 @@ export function ChatOnboarding({
       return answer([...picked, ...(text ? [text] : [])], [...labels, ...(text ? [text] : [])].join(", "));
     }
     if (!text) return;
+    if (pending.key === "phone" && text.replace(/\D/g, "").length !== 10) return;
     /* The box shows "www." in front; whatever they typed becomes www.domain. */
     if (pending.key === "website") text = wwwHost(text);
     answer(text, text);
@@ -741,11 +751,14 @@ export function ChatOnboarding({
                 data-enable-grammarly="false"
                 data-1p-ignore="true"
                 data-lpignore="true"
+                inputMode={pending.key === "phone" ? "numeric" : undefined}
                 value={draft}
                 disabled={busy}
                 onChange={(e) =>
                   setDraft(
-                    pending.key === "website"
+                    pending.key === "phone"
+                      ? phoneText(e.target.value)
+                      : pending.key === "website"
                       ? e.target.value.replace(/^\s*(https?:\/\/)?(www\.)?/i, "")
                       : e.target.value,
                   )
@@ -767,7 +780,7 @@ export function ChatOnboarding({
                         ? "Add your own"
                         : pending.placeholder || "Or type it in your own words"
                 }
-                rows={pending.kind === "text" && pending.key !== "website" ? 2 : 1}
+                rows={pending.kind === "text" && pending.key !== "website" && pending.key !== "phone" ? 2 : 1}
                 className="max-h-[220px] min-h-[28px] flex-1 resize-none self-center border-none bg-transparent py-1.5 text-[16.5px] font-medium leading-[1.5] text-ink caret-blue-500 outline-none placeholder:text-slate-500"
               />
               {pending.kind === "multi" && picked.length ? (
@@ -785,7 +798,7 @@ export function ChatOnboarding({
                   type="button"
                   aria-label="Send"
                   onClick={send}
-                  disabled={busy || !draft.trim()}
+                  disabled={busy || !draft.trim() || (pending.key === "phone" && draft.replace(/\D/g, "").length !== 10)}
                   className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-ink text-white transition-[opacity,transform] duration-150 active:scale-90 disabled:cursor-default disabled:opacity-25"
                 >
                   <ArrowUp size={19} strokeWidth={2.5} />
