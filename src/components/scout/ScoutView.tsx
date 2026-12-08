@@ -251,6 +251,33 @@ function messageFor(c: ScoutCreator, link: string): string {
 
 /* ------------------------------------------------------------------ card */
 
+/** Why they fit, whole: the type steps down until the sentence fits its
+    three lines, and again whenever the card changes width. */
+function Why({ text }: { text: string }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => {
+      let size = 12;
+      el.style.fontSize = `${size}px`;
+      while (size > 8 && el.scrollHeight > el.clientHeight + 1) {
+        size -= 0.5;
+        el.style.fontSize = `${size}px`;
+      }
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [text]);
+  return (
+    <p ref={ref} className="m-0 mb-1.5 h-[45px] overflow-hidden text-[12px] font-medium leading-[15px] text-slate-500">
+      {text}
+    </p>
+  );
+}
+
 function CreatorCard({
   c,
   accent,
@@ -314,11 +341,10 @@ function CreatorCard({
             <span className="text-[12px] font-medium leading-[18px] text-slate-400">Join link</span>
           )}
         </div>
-        {/* Why they fit, in one sentence: two lines at most, the same room
-            on every card so the buttons line up. */}
-        <p className="m-0 mb-1.5 h-[34px] overflow-hidden text-[12px] font-medium leading-[17px] text-slate-500 [-webkit-box-orient:vertical] [-webkit-line-clamp:2] [display:-webkit-box]">
-          {c.why ?? ""}
-        </p>
+        {/* Why they fit, the whole sentence, never cut: three lines of room,
+            the same on every card so the buttons line up, and a long one is
+            set smaller until it fits. */}
+<Why text={c.why ?? ""} />
 
         <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
           {c.status === "match" ? (
