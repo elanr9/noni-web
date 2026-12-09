@@ -56,6 +56,8 @@ export function GetTheApp({
   showOpenApp = true,
   bare = false,
   onDownload,
+  openHref = "noni://",
+  scanPath,
 }: {
   /** The address the person signs in with; their TestFlight invite goes here. */
   email: string;
@@ -69,6 +71,10 @@ export function GetTheApp({
   bare?: boolean;
   /** Called after the primary download link opens. */
   onDownload?: () => void;
+  /** The Open Noni link, e.g. noni://join/<token> to carry a group link invite into the app. */
+  openHref?: string;
+  /** What the code on a laptop opens. Defaults to this invite page or /get. */
+  scanPath?: string;
 }) {
   const [requesting, setRequesting] = useState(false);
   const [requested, setRequested] = useState(false);
@@ -89,7 +95,7 @@ export function GetTheApp({
   };
 
   const openApp = showOpenApp ? (
-    <a href="noni://" className={SECONDARY[look]}>
+    <a href={openHref} className={SECONDARY[look]}>
       Already have the app? Open it
     </a>
   ) : null;
@@ -115,7 +121,18 @@ export function GetTheApp({
   }
 
   if (IOS_APP_AVAILABILITY === "testflight" && IOS_APP_URL) {
-    return <TestFlightGuide url={IOS_APP_URL} email={email} look={look} hasApp={showOpenApp} bare={bare} onDownload={onDownload} />;
+    return (
+      <TestFlightGuide
+        url={IOS_APP_URL}
+        email={email}
+        look={look}
+        hasApp={showOpenApp}
+        bare={bare}
+        onDownload={onDownload}
+        openHref={openHref}
+        scanPath={scanPath}
+      />
+    );
   }
 
   /* invite_only: no public link configured yet. */
@@ -195,6 +212,8 @@ function TestFlightGuide({
   hasApp,
   bare,
   onDownload,
+  openHref,
+  scanPath,
 }: {
   url: string;
   email: string;
@@ -202,20 +221,22 @@ function TestFlightGuide({
   hasApp: boolean;
   bare: boolean;
   onDownload?: () => void;
+  openHref: string;
+  scanPath?: string;
 }) {
   const iphone = useIsIphone();
   /* Same height in both states, so the card does not jump once the browser
      has said which it is. */
   if (iphone === null) return <div className="h-[252px]" />;
-  if (!iphone) return <ScanToGet />;
-  return <GuideSteps url={url} email={email} look={look} hasApp={hasApp} bare={bare} onDownload={onDownload} />;
+  if (!iphone) return <ScanToGet scanPath={scanPath} />;
+  return <GuideSteps url={url} email={email} look={look} hasApp={hasApp} bare={bare} onDownload={onDownload} openHref={openHref} />;
 }
 
-function ScanToGet() {
+function ScanToGet({ scanPath }: { scanPath?: string }) {
   const origin = window.location.hostname === "localhost" ? LIVE_ORIGIN : window.location.origin;
   /* An invite page scans to itself, so the phone also shows which email to
      sign in with. Every other page scans to the public guide. */
-  const path = window.location.pathname.startsWith("/invite/") ? window.location.pathname : GUIDE_PATH;
+  const path = scanPath ?? (window.location.pathname.startsWith("/invite/") ? window.location.pathname : GUIDE_PATH);
   return (
     <div className="flex h-[252px] flex-col items-center justify-center gap-4">
       <div className="rounded-[16px] border border-line bg-white p-3">
@@ -233,6 +254,7 @@ function GuideSteps({
   hasApp,
   bare,
   onDownload,
+  openHref,
 }: {
   url: string;
   /** The address to sign in with, shown on the last step when known: an
@@ -242,6 +264,7 @@ function GuideSteps({
   hasApp: boolean;
   bare: boolean;
   onDownload?: () => void;
+  openHref: string;
 }) {
   const [step, setStep] = useState(savedStep);
   const go = (n: number) => {
@@ -274,7 +297,7 @@ function GuideSteps({
   const steps = [
     { title: "Get TestFlight", action: "Open App Store", href: TESTFLIGHT_APP_URL },
     { title: "Get Noni", action: "Install Noni", href: url },
-    { title: email ? "Sign in with Google" : "Sign in", action: "Open Noni", href: "noni://" },
+    { title: email ? "Sign in with Google" : "Sign in", action: "Open Noni", href: openHref },
   ];
   const current = steps[step];
 

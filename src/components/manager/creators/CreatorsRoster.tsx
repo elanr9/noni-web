@@ -6,11 +6,12 @@ import { useMemo, useState, useTransition } from "react";
 
 import { resendCreatorInvite, sendCreatorInvite } from "@/app/manager/creators/actions";
 import { ResendInvite } from "@/components/admin/team/ResendInvite";
-import { Card, Chip, Field, Label, Modal, PageHead, Pill } from "@/components/kit";
+import { Card, Chip, Field, Label, Modal, PageHead, Pill, Tabs } from "@/components/kit";
 import type { CreatorRoster } from "@/lib/manager/creators";
 import { warmingLeft, type WarmingCreator } from "@/lib/manager/warming-format";
 
 import { CreatorAvatar } from "./CreatorAvatar";
+import { GroupLinkPane } from "./GroupLinkPane";
 import { fmtViews, formatCents, shortDate } from "./format";
 
 /* Creators roster (mobile creators tab): every creator with posts, views
@@ -37,6 +38,7 @@ function InviteCreatorModal({
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [mode, setMode] = useState<"Email" | "Group link">("Email");
 
   const send = () => {
     if (!name.trim() || !email.trim() || pending) return;
@@ -84,6 +86,11 @@ function InviteCreatorModal({
         </div>
       ) : (
         <div className="flex flex-col gap-3.5">
+          <Tabs tabs={["Email", "Group link"] as const} active={mode} onSelect={setMode} className="!mb-0" />
+          {mode === "Group link" ? (
+            <GroupLinkPane companyId={companyId} />
+          ) : (
+          <>
           <Field
             label="Name"
             value={name}
@@ -107,6 +114,8 @@ function InviteCreatorModal({
           >
             {pending ? "Sending invite…" : "Send invite"}
           </Pill>
+          </>
+          )}
         </div>
       )}
     </Modal>

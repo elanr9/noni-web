@@ -8,6 +8,7 @@ import { callEdgeFunction, type InviteResponse } from "@/lib/edge";
 import { getManagerContext } from "@/lib/manager/context";
 import { signedMediaUrl } from "@/lib/manager/storage";
 import { isStaleCompany, STALE_COMPANY_ERROR } from "@/lib/stale-company";
+import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 
 export type CreatorActionResult =
@@ -131,4 +132,32 @@ export async function signChatMedia(path: string): Promise<string | null> {
      apps; refuse to sign anything outside this manager's company. */
   if (!path.startsWith(`${profile.active_company_id}/`)) return null;
   return signedMediaUrl("videos", path);
+}
+
+/** The public site, where a group link opens. */
+const GROUP_LINK_ORIGIN = "https://www.usenoni.app";
+
+export type GroupLinkResult = { ok: true; url: string } | { ok: false; error: string };
+
+/* The company's group link (app migration 252): one link for a group chat,
+   everyone who opens it joins as an invited creator. `reset` replaces it, so
+   the old link stops working. */
+export async function creatorGroupLink(companyId: string, reset = false): Promise<GroupLinkResult> {
+  const { profile } = await getSessionProfile();
+  if (!canManageCampaigns(profile)) return { ok: false, error: "Campaign managers only." };
+  const active = profile?.active_company_id;
+  if (!active) return { ok: false, error: "No company on this account." };
+  if (isStaleCompany(active, companyId)) return { ok: false, error: STALE_COMPANY_ERROR };
+
+  const supabase = await createClient();
+  /* company_creator_link is newer than the generated types. */
+  const { data, error } = await (supabase.rpc as unknown as (
+    fn: string,
+    args: Record<string, unknown>,
+  ) => Promise<{ data: unknown; error: { message: string } | null }>)("company_creator_link", {
+    p_company_id: active,
+    p_reset: reset,
+  });
+  if (error || typeof data !== "string") return { ok: false, error: "Could not make the link. Try again." };
+  return { ok: true, url: `${GROUP_LINK_ORIGIN}/j/${data}` };
 }

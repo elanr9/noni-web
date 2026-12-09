@@ -8,6 +8,7 @@ import { resendTeamInvite, sendTeamInvite } from "@/app/admin/team/actions";
 import { PlanBlockMessage } from "@/components/admin/billing/PlanNotice";
 import { ResendInvite } from "@/components/admin/team/ResendInvite";
 import { Avatar, Card, Chip, Field, Label, Modal, PageHead, Pill, Tabs } from "@/components/kit";
+import { GroupLinkPane } from "@/components/manager/creators/GroupLinkPane";
 import { warmingLeft } from "@/lib/manager/warming-format";
 import type { Member, MemberRole } from "@/lib/admin/types";
 
@@ -30,6 +31,7 @@ function InviteModal({
   const [error, setError] = useState<{ text: string; upgrade: boolean } | null>(null);
   const [pending, startTransition] = useTransition();
   const roleLabel = role === "Campaign manager" ? "campaign manager" : "creator";
+  const [mode, setMode] = useState<"Email" | "Group link">("Email");
 
   const send = () => {
     if (!name.trim() || !email.trim() || pending) return;
@@ -78,6 +80,13 @@ function InviteModal({
         </div>
       ) : (
         <div className="flex flex-col gap-3.5">
+          {role === "Creator" ? (
+            <Tabs tabs={["Email", "Group link"] as const} active={mode} onSelect={setMode} className="!mb-0" />
+          ) : null}
+          {role === "Creator" && mode === "Group link" ? (
+            <GroupLinkPane companyId={companyId} />
+          ) : (
+          <>
           <Field
             label="Name"
             value={name}
@@ -101,6 +110,8 @@ function InviteModal({
           >
             {pending ? "Sending invite…" : "Send invite"}
           </Pill>
+          </>
+          )}
         </div>
       )}
     </Modal>
