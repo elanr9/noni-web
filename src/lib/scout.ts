@@ -119,10 +119,23 @@ export type ScoutData = {
   /** The company's open request for a new search, which Noni runs from ops. */
   request: { id: string; brief: string; created_at: string } | null;
   creators: ScoutCreator[];
+  /** What the first message to a creator is filled in from. Absent on previews. */
+  pitch?: ScoutPitch;
   /** Who should post, written from what the company already said (its
       campaign's "who you want", else its niche), so the box never starts empty. */
   suggestedBrief?: string;
 };
+
+/** The company's side of the first message: its name, its handle on each platform and what a month pays. */
+export type ScoutPitch = {
+  company: string;
+  handle: { tiktok: string; instagram: string };
+  /** "$600-1.5k", or empty when the campaign has no pay set. */
+  pay: string;
+};
+
+/** Who is sending: the manager's first name, their phone and, when they gave one, their title. */
+export type ScoutSender = { name: string; phone: string; title: string };
 
 /** Each search costs about $2 to $3 of Apify, so a company gets three a month. Matches the scout edge function. */
 export const SEARCHES_A_MONTH = 3;
@@ -211,7 +224,7 @@ export function searchesLeft(runs: ScoutRun[], now = new Date()): number {
 export async function loadScout(companyId: string): Promise<ScoutData | null> {
   const db = createServiceClient();
   const [{ data: company }, { data: slug }, { data: runRows }, { data: requestRow }] = await Promise.all([
-    db.from("companies").select("id, name, settings").eq("id", companyId).maybeSingle(),
+    db.from("companies").select("id, name, website, settings").eq("id", companyId).maybeSingle(),
     db.rpc("scout_join_slug", { p_company_id: companyId }),
     db
       .from("scout_runs")
@@ -223,7 +236,7 @@ export async function loadScout(companyId: string): Promise<ScoutData | null> {
   ]);
   const { data: wanted } = await db
     .from("marketplace_listings" as never)
-    .select("requirements")
+    .select("requirements, tiktok, instagram, posts_per_day_min, posts_per_day_max, post_days, video_post_cents, cents_per_1k_views, view_pay_cap_cents")
     .eq("company_id", companyId)
     .order("created_at", { ascending: true })
     .limit(1)
@@ -237,7 +250,16 @@ export async function loadScout(companyId: string): Promise<ScoutData | null> {
   const niche = typeof settings.account_template?.niche === "string" ? settings.account_template.niche.trim() : "";
   const suggestedBrief = requirements || (niche ? `Creators who post about ${niche.charAt(0).toLowerCase()}${niche.slice(1)}` : "");
   const color = typeof settings.overlay_theme?.color === "string" ? settings.overlay_theme.color : null;
+  const listing = (wanted ?? null) as (PitchTerms & { tiktok?: string | null; instagram?: string | null }) | null;
+  /* The company's own handle; one that was never given falls back to its website, which is what most use. */
+  const site = cleanHandle((company as { website?: string | null }).website ?? "");
+  const pitch: ScoutPitch = {
+    company: company.name as string,
+    handle: { tiktok: cleanHandle(listing?.tiktok ?? "") || site, instagram: cleanHandle(listing?.instagram ?? "") || site },
+    pay: listing ? payRange(listing) : "",
+  };
   return {
+    pitch,
     companyId,
     companyName: company.name as string,
     color,
@@ -428,6 +450,98 @@ export function searchText(c: ScoutCreator): string {
 export function matchesText(haystack: string, query: string): boolean {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   return words.every((w) => haystack.includes(w));
+}
+
+/* ------------------------------------------------------------------ first message
+
+   One template for every company, filled in from what Noni already knows:
+   no model writes it. The same words are in the app (noni lib/scout.ts);
+   change both together. */
+
+type PitchTerms = {
+  posts_per_day_min?: number | null;
+  posts_per_day_max?: number | null;
+  post_days?: number[] | null;
+  video_post_cents?: number | null;
+  cents_per_1k_views?: number | null;
+  view_pay_cap_cents?: number | null;
+};
+
+function cleanHandle(raw: string): string {
+  let h = raw.trim().toLowerCase();
+  for (const lead of ["https://", "http://", "www.", "instagram.com/", "tiktok.com/", "@"]) {
+    if (h.startsWith(lead)) h = h.slice(lead.length);
+  }
+  return h.split("/")[0].split("?")[0];
+}
+
+function dollars(cents: number): string {
+  const n = cents / 100;
+  if (n >= 1000) return `${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)}k`;
+  return String(Math.round(n));
+}
+
+/* A month's pay, the same sum the campaign page shows creators (monthlyRange
+   in the app): the fewest posts a day at the low end; the most posts a day
+   plus two posts at the view pay cap at the high end. */
+export function payRange(t: PitchTerms): string {
+  const min = Math.max(1, t.posts_per_day_min ?? 1);
+  const max = Math.max(min, t.posts_per_day_max ?? min);
+  const week = new Set((t.post_days ?? []).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)).size || 7;
+  const days = Math.round((30 * week) / 7);
+  const post = t.video_post_cents ?? 0;
+  const viewPay = (t.cents_per_1k_views ?? 0) > 0 && (t.view_pay_cap_cents ?? 0) > 0;
+  const low = min * days * post;
+  const high = max * days * post + (viewPay ? 2 * (t.view_pay_cap_cents ?? 0) : 0);
+  if (high <= 0) return "";
+  if (low <= 0) return `up to $${dollars(high)}`;
+  return high > low ? `$${dollars(low)}-${dollars(high)}` : `$${dollars(low)}`;
+}
+
+/** The name to greet them by: the first word of their name when it reads as a name, else nothing. */
+export function firstName(name: string | null, handle: string): string {
+  const first = (name ?? "").trim().split(/[^\p{L}]+/u).filter(Boolean)[0] ?? "";
+  if (first.length < 2 || first.length > 14) return "";
+  if (first.toLowerCase() === handle.toLowerCase()) return "";
+  return first.charAt(0).toUpperCase() + first.slice(1).toLowerCase();
+}
+
+/** "954-770-9208" from whatever was typed or stored. */
+export function phoneLabel(raw: string): string {
+  let d = raw.replace(/\D/g, "");
+  if (d.length === 11 && d.startsWith("1")) d = d.slice(1);
+  return d.length === 10 ? `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}` : raw.trim();
+}
+
+/** Who the search was for, as it reads mid sentence: "creators who post about college soccer". */
+export function whoFrom(brief: string): string {
+  let t = brief.trim();
+  while (t.endsWith(".") || t.endsWith("!")) t = t.slice(0, -1).trim();
+  return t ? t.charAt(0).toLowerCase() + t.slice(1) : "creators";
+}
+
+export function scoutMessage(p: {
+  creator: Pick<ScoutCreator, "name" | "handle" | "platform">;
+  sender: ScoutSender;
+  pitch: ScoutPitch;
+  who: string;
+}): string {
+  const first = firstName(p.creator.name, p.creator.handle);
+  const handle = p.pitch.handle[p.creator.platform];
+  const from = p.sender.title ? ` the ${p.sender.title} at` : handle ? " from" : " with";
+  const at = handle ? `@${handle}` : p.pitch.company;
+  const pay = p.pitch.pay ? `${p.pitch.pay}/month and ` : "it ";
+  return (
+    "PAID OPPORTUNITY\n\n" +
+    `Hey${first ? ` ${first}` : ""}, I'm ${p.sender.name}${from} ${at}! ` +
+    `We're launching a UGC program for ${p.pitch.company} this week and are looking for ${p.who} just like you, ` +
+    `${pay}will take 5 min/day, if you're interested shoot me a text at ${phoneLabel(p.sender.phone)} and I can tell you a bit more!`
+  );
+}
+
+/** Where a message to them is typed: Instagram opens the chat itself; TikTok has no such link, so their profile. */
+export function dmUrl(platform: ScoutPlatform, handle: string): string {
+  return platform === "instagram" ? `https://ig.me/m/${handle}` : profileUrl(platform, handle);
 }
 
 export function perWeek(n: number | null): string {

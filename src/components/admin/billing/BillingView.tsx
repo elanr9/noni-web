@@ -7,7 +7,6 @@ import {
   Clock,
   CreditCard,
   Link2,
-  Plus,
   Receipt,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -454,34 +453,6 @@ export function BillingView({
           </div>
         ) : null}
 
-        {showRest && billing.topUpHistory.length > 0 ? (
-              <Card pad={0}>
-                <Label className="block px-5 pb-1.5 pt-4">
-                  Budget payments
-                </Label>
-                {billing.topUpHistory.map((t, i) => (
-                  <div
-                    key={i}
-                    className="flex items-center gap-3 border-t border-line px-5 py-3"
-                  >
-                    <span className="inline-flex h-8 w-8 items-center justify-center bg-green-soft rounded-pill">
-                      <Plus size={14} className="text-green" />
-                    </span>
-                    <span className="flex-1 text-[14px] font-bold text-ink">
-                      {money(t.amt)}
-                      <span className="ml-2 font-semibold text-slate-400">
-                        {t.kind === "budget"
-                          ? "Budget invoice paid"
-                          : "Credit added"}
-                      </span>
-                    </span>
-                    <span className="text-[13px] font-semibold text-slate-400">
-                      {t.date}
-                    </span>
-                  </div>
-                ))}
-              </Card>
-        ) : null}
       </div>
     </div>
   );

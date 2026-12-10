@@ -65,6 +65,11 @@ body {
   }
 }
 
+/* Scout's board measures its own room, so it fits a short laptop window too. */
+.page-fit.scout-fit {
+  min-height: 360px;
+}
+
 /* Scout fits below a laptop too: the phone's page padding is 20 + 40. */
 @media (max-width: 1023px) {
   .scout-fit {

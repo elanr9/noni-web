@@ -2,7 +2,7 @@
 
 import { canManageCampaigns, getSessionProfile, isPlatformAdmin } from "@/lib/auth";
 import { callEdgeFunction } from "@/lib/edge";
-import { ACTIVE_RUN, loadScout, type ScoutData, type ScoutStatus } from "@/lib/scout";
+import { ACTIVE_RUN, loadScout, type ScoutData, type ScoutSender, type ScoutStatus } from "@/lib/scout";
 import { createServiceClient } from "@/lib/supabase/service";
 
 /* Scout tab actions, shared by /admin/scout (the company's own) and
@@ -151,7 +151,7 @@ export async function updateScoutCreator(input: {
   if (!row) return { ok: false, error: "Creator not found." };
 
   const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
-  if (typeof input.dm === "string") patch.dm = input.dm.trim().slice(0, 600);
+  if (typeof input.dm === "string") patch.dm = input.dm.trim().slice(0, 1200);
   if (input.status && input.status !== row.status) {
     // Accepting someone who applied through the join link.
     if (input.status === "joined") {
@@ -168,4 +168,37 @@ export async function updateScoutCreator(input: {
   }
   const { error } = await db.from("scout_creators").update(patch).eq("id", row.id);
   return error ? { ok: false, error: error.message } : { ok: true };
+}
+
+/* Who the first message is from: the signed in manager's first name, their
+   phone and their title. The phone is asked once, the first time they open
+   someone, and kept on their profile. */
+export async function scoutSender(): Promise<ScoutSender | null> {
+  const { userId } = await getSessionProfile();
+  if (!userId) return null;
+  const { data } = await createServiceClient().from("profiles").select("full_name, phone, onboarding_answers").eq("id", userId).maybeSingle();
+  if (!data) return null;
+  const answers = (data.onboarding_answers ?? {}) as { scout_title?: unknown };
+  return {
+    name: ((data.full_name as string | null) ?? "").trim().split(" ")[0] ?? "",
+    phone: (data.phone as string | null) ?? "",
+    title: typeof answers.scout_title === "string" ? answers.scout_title : "",
+  };
+}
+
+export async function saveScoutSender(input: { phone: string; title: string }): Promise<{ ok: true; sender: ScoutSender } | { ok: false; error: string }> {
+  const g = await gate();
+  const { userId, profile } = await getSessionProfile();
+  if (!userId || (!g.ok && !isPlatformAdmin(profile))) return { ok: false, error: "You cannot use Scout here." };
+  const digits = input.phone.replace(/\D/g, "");
+  if (digits.length < 10 || digits.length > 15) return { ok: false, error: "Enter your phone number." };
+  const phone = digits.length === 10 ? `+1${digits}` : `+${digits}`;
+  const title = input.title.trim().slice(0, 40);
+  const db = createServiceClient();
+  const { data: row } = await db.from("profiles").select("onboarding_answers").eq("id", userId).maybeSingle();
+  const answers = { ...((row?.onboarding_answers ?? {}) as Record<string, unknown>), scout_title: title };
+  const { error } = await db.from("profiles").update({ phone, onboarding_answers: answers }).eq("id", userId);
+  if (error) return { ok: false, error: "Could not save. Try again." };
+  const sender = await scoutSender();
+  return sender ? { ok: true, sender } : { ok: false, error: "Could not save. Try again." };
 }

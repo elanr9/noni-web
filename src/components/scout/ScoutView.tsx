@@ -4,8 +4,6 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Mail,
-  MessageCircle,
   Play,
   Plus,
   RotateCw,
@@ -18,8 +16,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { coverSrc, faceSrc } from "@/lib/scout-thumbs";
-import { refreshScout, requestScout, startScout, updateScoutCreator, writeScoutMessage } from "@/app/admin/scout/actions";
-import { Burst } from "@/components/admin/brain/BrainConfirm";
+import { refreshScout, requestScout, saveScoutSender, scoutSender, startScout, updateScoutCreator } from "@/app/admin/scout/actions";
 import { Card, Chip, Modal, PageHead, Pill, SortDropdown } from "@/components/kit";
 import {
   ACTIVE_RUN,
@@ -27,20 +24,24 @@ import {
   SCOUT_SORTS,
   SIZE_BANDS,
   compact,
+  dmUrl,
   filterCount,
-  joinUrl,
   matchesText,
   searchText,
   lastPosted,
   passes,
   perWeek,
+  phoneLabel,
   profileUrl,
   rankOf,
+  scoutMessage,
   sortScout,
+  whoFrom,
   type ScoutCreator,
   type ScoutData,
   type ScoutFilters,
   type ScoutSearch,
+  type ScoutSender,
   searchFromFilters,
   type ScoutPlatform,
   type ScoutSort,
@@ -53,8 +54,9 @@ import { ScoutSearching } from "@/components/scout/ScoutSearching";
    a run's progress on top, then the board paged (eight on a laptop), sorted
    and filtered by what a company picks on: size, how often they post,
    engagement, who they are.
-   Message copies Noni's drafted DM (with the creator's own join link) and
-   opens their profile, so the company sends it from its own account. */
+   A card opens the person in a pop up with the first message filled in
+   from one template; Send copies it and opens their messages, so the
+   company sends it from its own account. */
 
 const TABS = [
   { key: "match", label: "Matches", has: ["match"] },
@@ -70,7 +72,7 @@ const CARD_MIN = 164;
 const GAP = 12;
 /* What a card needs under its videos (handle, numbers, the sentence on why
    they fit, button). */
-const CARD_TEXT = 150;
+const CARD_TEXT = 122;
 const VIDEO_SHAPE = 9 / 16;
 
 /* rowMax: the tallest a card gets, so its three videos keep a video's shape
@@ -115,25 +117,29 @@ function useBoard(node: HTMLDivElement | null): Board {
   return board;
 }
 
-function PlatformMark({ platform, size = 13 }: { platform: ScoutPlatform; size?: number }) {
+function PlatformMark({ platform, size = 13, light = false }: { platform: ScoutPlatform; size?: number; light?: boolean }) {
   return platform === "tiktok" ? (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-label="TikTok" className="shrink-0 fill-ink">
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-label="TikTok" className={`shrink-0 ${light ? "fill-white" : "fill-ink"}`}>
       <path d="M16.6 5.82A4.28 4.28 0 0 1 15.54 3h-3.09v12.4a2.59 2.59 0 1 1-2.59-2.59c.27 0 .53.04.77.12V9.77a5.7 5.7 0 0 0-.77-.05 5.68 5.68 0 1 0 5.68 5.68V9.01a7.35 7.35 0 0 0 4.3 1.38V7.3a4.3 4.3 0 0 1-3.24-1.48Z" />
     </svg>
   ) : (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-label="Instagram" className="shrink-0 fill-none stroke-ink" strokeWidth={2.2}>
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-label="Instagram" className={`shrink-0 fill-none ${light ? "stroke-white" : "stroke-ink"}`} strokeWidth={2.2}>
       <rect x="3" y="3" width="18" height="18" rx="5" />
       <circle cx="12" cy="12" r="4" />
-      <circle cx="17.5" cy="6.5" r="0.6" className="fill-ink" />
+      <circle cx="17.5" cy="6.5" r="0.6" className={light ? "fill-white" : "fill-ink"} />
     </svg>
   );
 }
 
 function Face({ c, size }: { c: ScoutCreator; size: number }) {
-  const [broken, setBroken] = useState(false);
+  /* Their profile picture; when the platform will not give one, the kept
+     copy, then the cover of their newest video, so a face shows before a letter does. */
+  const [miss, setMiss] = useState(0);
   const letter = (c.name || c.handle).replace(/[^a-z0-9]/i, "").slice(0, 1).toUpperCase() || "?";
-  const src = faceSrc(c.platform, c.handle, c.avatar_url);
-  return src && !broken ? (
+  const first = c.videos[0]?.url ? coverSrc(c.videos[0].url) : null;
+  const tries = [faceSrc(c.platform, c.handle, c.avatar_url), c.platform === "tiktok" ? c.avatar_url : null, first].filter((x): x is string => Boolean(x));
+  const src = tries[miss] ?? null;
+  return src ? (
     /* Straight from the platform, so not through the image optimizer. */
     // eslint-disable-next-line @next/next/no-img-element
     <img
@@ -143,7 +149,7 @@ function Face({ c, size }: { c: ScoutCreator; size: number }) {
       height={size}
       loading="lazy"
       referrerPolicy="no-referrer"
-      onError={() => setBroken(true)}
+      onError={() => setMiss((n) => n + 1)}
       className="shrink-0 rounded-full bg-fill-quiet object-cover"
       style={{ width: size, height: size }}
     />
@@ -200,10 +206,6 @@ function scoreTone(score: number | null): "green" | "blue" | "slate" {
 }
 const SCORE_INK = { green: "text-green", blue: "text-blue-700", slate: "text-slate-500" } as const;
 
-const KIND_LABEL = { ugc: "UGC", creator: "Creator", niche: "In the niche" } as const;
-const GENDER_LABEL = { female: "Women", male: "Men" } as const;
-const AGE_LABEL = { "18-24": "18 to 24", "25-34": "25 to 34", "35+": "35 and up" } as const;
-
 /* Which number the current sort is ranking on, so the card can light it. */
 const SORT_STAT: Record<ScoutSort, "followers" | "posts" | "engagement" | null> = {
   Best: null,
@@ -245,10 +247,6 @@ function ago(iso: string | null): string {
   return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d}d ago`;
 }
 
-function messageFor(c: ScoutCreator, link: string): string {
-  return (c.dm ?? "").replace(/\{link\}/g, link).trim();
-}
-
 /* ------------------------------------------------------------------ card */
 
 /** Why they fit, whole: the type steps down until the sentence fits its
@@ -272,43 +270,29 @@ function Why({ text }: { text: string }) {
     return () => observer.disconnect();
   }, [text]);
   return (
-    <p ref={ref} className="m-0 mb-1.5 h-[45px] overflow-hidden text-[12px] font-medium leading-[15px] text-slate-500">
+    <p ref={ref} className="m-0 h-[45px] overflow-hidden text-[12px] font-medium leading-[15px] text-slate-500">
       {text}
     </p>
   );
 }
 
+/* A card is the person and nothing to press: their videos, their face and
+   handle, their numbers, why they fit. Everything to do is in the pop up. */
 function CreatorCard({
   c,
   accent,
-  link,
   lit,
   onOpen,
-  onMove,
 }: {
   c: ScoutCreator;
   accent: string;
-  link: string;
   lit: "followers" | "posts" | "engagement" | null;
   onOpen: () => void;
-  onMove: (status: ScoutStatus) => void;
 }) {
-  const [burst, setBurst] = useState(false);
   const covers = c.videos.slice(0, 3);
   const rank = rankOf(c);
-
-  const message = () => {
-    const text = messageFor(c, link);
-    // No message yet: it is written when they are opened.
-    if (!text) {
-      onOpen();
-      return;
-    }
-    if (text) void navigator.clipboard?.writeText(text).catch(() => undefined);
-    window.open(profileUrl(c.platform, c.handle), "_blank", "noopener");
-    // Opening their profile is not sending: they only move once marked sent.
-    setBurst(true);
-  };
+  const note =
+    c.status === "contacted" ? `Sent ${ago(c.contacted_at)}` : c.status === "replied" ? "Replied" : c.status === "joined" ? `Joined ${ago(c.joined_at)}` : c.source === "link" ? "Join link" : null;
 
   return (
     <Card pad={0} lift onClick={onOpen} className="relative flex h-full min-h-0 cursor-pointer flex-col overflow-hidden [container-type:inline-size]">
@@ -322,111 +306,32 @@ function CreatorCard({
         )}
       </div>
 
-      <div className="flex shrink-0 flex-col gap-1 px-3 pb-3 pt-2">
-        {/* The whole handle on one line: a long one is set smaller to fit
-            the card's own width (less the mark, the score and the padding). */}
-        <span
-          className="flex items-center gap-1.5 font-bold leading-[20px] text-ink"
-          style={{ fontSize: `clamp(10px, calc((100cqw - 74px) / ${(c.handle.length + 1) * 0.64}), 14px)` }}
-        >
-          <PlatformMark platform={c.platform} />
-          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">@{c.handle}</span>
-          {rank !== null ? <span className={`shrink-0 text-[13px] tabular-nums ${SCORE_INK[scoreTone(rank)]}`}>{rank}</span> : null}
-        </span>
-
-        <div className="h-[18px]">
-          {c.source !== "link" ? (
-            <StatLine c={c} lit={lit} accent={accent} />
-          ) : (
-            <span className="text-[12px] font-medium leading-[18px] text-slate-400">Join link</span>
-          )}
+      <div className="flex shrink-0 flex-col gap-1.5 px-3 pb-3 pt-2.5">
+        <div className="flex items-center gap-2.5">
+          <Face c={c} size={32} />
+          <div className="flex min-w-0 flex-1 flex-col">
+            {/* The whole handle on one line: a long one is set smaller to fit
+                the card's own width (less the face, the mark, the score and the padding). */}
+            <span
+              className="flex items-center gap-1.5 font-bold leading-[19px] text-ink"
+              style={{ fontSize: `clamp(8.5px, calc((100cqw - 116px) / ${(c.handle.length + 1) * 0.6}), 14px)` }}
+            >
+              <PlatformMark platform={c.platform} />
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">@{c.handle}</span>
+              {rank !== null ? <span className={`shrink-0 text-[13px] tabular-nums ${SCORE_INK[scoreTone(rank)]}`}>{rank}</span> : null}
+            </span>
+            <div className="h-[18px]">
+              {note ? (
+                <span className="text-[12px] font-medium leading-[18px] text-slate-400">{note}</span>
+              ) : (
+                <StatLine c={c} lit={lit} accent={accent} />
+              )}
+            </div>
+          </div>
         </div>
         {/* Why they fit, the whole sentence, never cut: three lines of room,
-            the same on every card so the buttons line up, and a long one is
-            set smaller until it fits. */}
-<Why text={c.why ?? ""} />
-
-        <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-          {c.status === "match" ? (
-            <>
-              <span className="relative flex-1">
-                <Pill
-                  size="sm"
-                  icon={burst ? Check : MessageCircle}
-                  onClick={burst ? () => onMove("contacted") : message}
-                  className="w-full"
-                  style={{ backgroundColor: accent, boxShadow: "none" }}
-                >
-                  {burst ? "Mark sent" : "Message"}
-                </Pill>
-                {burst ? <Burst colors={[accent, "#FFC53D", "#2FD27A"]} count={10} reach={38} /> : null}
-              </span>
-              {c.email && c.email_body ? (
-                <a
-                  href={`mailto:${c.email}?subject=${encodeURIComponent(c.email_subject ?? "")}&body=${encodeURIComponent((c.email_body ?? "").replace(/\{link\}/g, link))}`}
-                  onClick={() => setBurst(true)}
-                  aria-label="Email"
-                  className="flex h-[33px] w-[33px] items-center justify-center rounded-full bg-fill-quiet text-ink transition-transform active:scale-95"
-                >
-                  <Mail size={15} />
-                </a>
-              ) : null}
-              <button
-                type="button"
-                aria-label="Skip"
-                onClick={() => onMove("skipped")}
-                className="flex h-[33px] w-[33px] cursor-pointer items-center justify-center rounded-full border-none bg-fill-quiet text-slate-500 transition-transform hover:text-ink active:scale-95"
-              >
-                <X size={15} />
-              </button>
-            </>
-          ) : null}
-
-          {c.status === "contacted" || c.status === "replied" ? (
-            <>
-              <span className="flex-1 text-[12px] font-bold text-slate-400">
-                {c.status === "replied" ? "Replied" : `Sent ${ago(c.contacted_at)}`}
-              </span>
-              {c.status === "contacted" ? (
-                <Pill size="sm" variant="tint" icon={Check} onClick={() => onMove("replied")}>
-                  Mark replied
-                </Pill>
-              ) : null}
-              <button
-                type="button"
-                aria-label="Not interested"
-                onClick={() => onMove("passed")}
-                className="flex h-[33px] w-[33px] cursor-pointer items-center justify-center rounded-full border-none bg-fill-quiet text-slate-500 hover:text-ink"
-              >
-                <X size={15} />
-              </button>
-            </>
-          ) : null}
-
-          {c.status === "applied" ? (
-            <>
-              <Pill size="sm" icon={Check} onClick={() => onMove("joined")} className="flex-1" style={{ backgroundColor: accent, boxShadow: "none" }}>
-                Accept
-              </Pill>
-              <button
-                type="button"
-                aria-label="Pass"
-                onClick={() => onMove("passed")}
-                className="flex h-[33px] w-[33px] cursor-pointer items-center justify-center rounded-full border-none bg-fill-quiet text-slate-500 hover:text-ink"
-              >
-                <X size={15} />
-              </button>
-            </>
-          ) : null}
-
-          {c.status === "joined" ? <Chip tone="green">Joined {ago(c.joined_at)}</Chip> : null}
-
-          {c.status === "skipped" || c.status === "passed" ? (
-            <Pill size="sm" variant="quiet" icon={Undo2} onClick={() => onMove("match")}>
-              Back to matches
-            </Pill>
-          ) : null}
-        </div>
+            the same on every card, and a long one is set smaller until it fits. */}
+        <Why text={c.why ?? ""} />
       </div>
     </Card>
   );
@@ -434,49 +339,92 @@ function CreatorCard({
 
 /* ------------------------------------------------------------------ detail */
 
+/* Asked once, the first time someone is opened: the number creators text
+   back, and the sender's title when they want one in the message. */
+function SenderForm({ sender, accent, onSaved }: { sender: ScoutSender | null; accent: string; onSaved: (s: ScoutSender) => void }) {
+  const [phone, setPhone] = useState(sender?.phone ? phoneLabel(sender.phone) : "");
+  const [title, setTitle] = useState(sender?.title ?? "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    const r = await saveScoutSender({ phone, title });
+    setBusy(false);
+    if (!r.ok) setError(r.error);
+    else onSaved(r.sender);
+  };
+  const field = "box-border h-[46px] w-full rounded-[14px] border border-transparent bg-fill-quiet px-4 text-[14.5px] font-semibold text-ink outline-none placeholder:text-slate-400 focus:border-line focus:bg-white";
+  return (
+    <div className="mt-4 flex min-h-0 flex-1 flex-col justify-end gap-2.5">
+      <div className="flex gap-2.5">
+        <input aria-label="Your phone" autoFocus inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Your phone" className={field} />
+        <input aria-label="Your title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Your title" className={field} />
+      </div>
+      {error ? <p className="m-0 text-[13px] font-semibold text-danger">{error}</p> : null}
+      <Pill loading={busy} disabled={phone.replace(/\D/g, "").length < 10} onClick={save} style={{ backgroundColor: accent, boxShadow: "none" }}>
+        Save
+      </Pill>
+    </div>
+  );
+}
+
 function CreatorModal({
   c,
   accent,
-  link,
+  draft,
+  sender,
+  onSender,
   onClose,
   onSaveDm,
   onMove,
-  onWrite,
 }: {
   c: ScoutCreator;
   accent: string;
-  link: string;
+  /** The message as the template fills it in for them; empty until the sender's phone is known. */
+  draft: string;
+  sender: ScoutSender | null;
+  onSender: (s: ScoutSender) => void;
   onClose: () => void;
   onSaveDm: (dm: string) => void;
   onMove: (status: ScoutStatus) => void;
-  /** Writes their first message; called once when a match with none is opened. */
-  onWrite: () => void;
 }) {
-  /* The message is written the moment someone is opened. The modal is
-     keyed on it, so it shows the text as soon as it lands. */
-  const writing = c.dm === null && c.status === "match";
-  const asked = useRef(false);
-  useEffect(() => {
-    if (!writing || asked.current) return;
-    asked.current = true;
-    onWrite();
-  }, [writing, onWrite]);
-  /* Shown with their real link; saved back with the {link} placeholder. */
-  const shownDm = (c.dm ?? "").replace(/\{link\}/g, link);
-  const [dm, setDmText] = useState(shownDm);
-  const [copied, setCopied] = useState(false);
-  const dirty = dm !== shownDm;
-  const stored = (text: string) => text.split(link).join("{link}");
+  /* A message the manager changed for this person is kept. One Noni wrote
+     before the template (those carry a {link}) is not. */
+  const kept = c.dm && !c.dm.includes("{link}") ? c.dm : "";
+  const start = kept || draft;
+  const [dm, setDmText] = useState(start);
+  const [sent, setSent] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const dirty = dm.trim() !== start.trim();
   const rank = rankOf(c);
-  const who = [c.kind ? KIND_LABEL[c.kind] : null, c.gender ? GENDER_LABEL[c.gender] : null, c.age ? AGE_LABEL[c.age] : null, c.on_camera ? "On camera" : null].filter(
-    (x): x is string => Boolean(x),
-  );
+  const ready = Boolean(sender?.phone) && !editing;
+  /* The whole message in sight, never scrolled: the box takes the room the
+     pop up has, and the type steps down until every word fits it. */
+  const box = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const fit = () => {
+      let size = 14.5;
+      el.style.fontSize = `${size}px`;
+      while (size > 10.5 && el.scrollHeight > el.clientHeight + 1) {
+        size -= 0.5;
+        el.style.fontSize = `${size}px`;
+      }
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [dm, ready]);
 
   const send = () => {
-    if (dirty) onSaveDm(stored(dm));
+    if (dirty) onSaveDm(dm);
     void navigator.clipboard?.writeText(dm.trim()).catch(() => undefined);
-    window.open(profileUrl(c.platform, c.handle), "_blank", "noopener");
-    setCopied(true);
+    window.open(dmUrl(c.platform, c.handle), "_blank", "noopener");
+    // Opening their messages is not sending: they only move once marked sent.
+    setSent(true);
   };
 
   const covers = c.videos.filter((v) => coverSrc(v.url)).slice(0, 6);
@@ -491,47 +439,56 @@ function CreatorModal({
           { value: c.median_views !== null ? compact(c.median_views) : "", label: "Views" },
           { value: lastPosted(c.last_post_at), label: "Last post" },
         ].filter((x) => x.value);
-  const facts = [...who, ...c.tags];
   const canSend = c.status === "match" || c.status === "contacted" || c.status === "replied";
+  const round = "flex h-[46px] w-[46px] cursor-pointer items-center justify-center rounded-full border-none transition-transform active:scale-95";
 
   return (
-    <Modal onClose={() => { if (dirty) onSaveDm(stored(dm)); onClose(); }} width={covers.length ? 900 : 520}>
-      <div className={covers.length ? "grid gap-6 md:grid-cols-[350px_minmax(0,1fr)]" : ""}>
+    <Modal onClose={() => { if (dirty && ready) onSaveDm(dm); onClose(); }} width={covers.length ? 900 : 520}>
+      {/* Sized from the window, so nothing inside ever scrolls: a phone gets one
+          row of videos over the person, a laptop the videos beside them. */}
+      <div
+        className={
+          covers.length
+            ? "flex h-[calc(100dvh-84px)] max-h-[780px] flex-col gap-4 md:max-h-none md:grid md:h-[min(520px,calc(100dvh-84px))] md:grid-cols-[350px_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] md:gap-6"
+            : "flex h-[min(460px,calc(100dvh-84px))] flex-col"
+        }
+      >
         {covers.length ? (
-          <div className={`grid grid-cols-3 gap-1.5 ${tall ? "md:min-h-[430px] md:grid-rows-2" : "self-start"}`}>
-            {covers.map((v) => (
+          <div className={`grid shrink-0 grid-cols-3 gap-1.5 md:min-h-0 [@media(max-height:760px)]:max-md:hidden ${tall ? "md:grid-rows-2" : "md:self-start"}`}>
+            {covers.map((v, i) => (
               <Cover
                 key={v.url}
                 url={v.url}
                 views={v.views}
-                className={tall ? "aspect-[3/4] md:aspect-auto md:h-full" : "aspect-[9/16]"}
+                className={`${i > 2 ? "max-md:hidden" : ""} ${tall ? "aspect-square md:aspect-auto md:h-full" : "aspect-square md:aspect-[9/16]"}`}
               />
             ))}
           </div>
         ) : null}
 
-        <div className="flex min-w-0 flex-col">
-          <div className="flex items-center gap-3.5 pr-11">
-            <Face c={c} size={56} />
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col [container-type:inline-size]">
+          <div className="flex shrink-0 items-center gap-4 md:pr-11">
+            <Face c={c} size={64} />
             <span className="min-w-0 flex-1">
               <span className="flex items-baseline gap-2.5">
                 <a
                   href={profileUrl(c.platform, c.handle)}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex min-w-0 items-center gap-1.5 text-[20px] font-bold tracking-[-0.3px] text-ink no-underline hover:underline"
+                  className="flex min-w-0 items-center gap-1.5 font-bold tracking-[-0.3px] text-ink no-underline hover:underline"
+                  style={{ fontSize: `clamp(12px, calc((100cqw - 160px) / ${(c.handle.length + 1) * 0.62}), 20px)` }}
                 >
                   <PlatformMark platform={c.platform} size={16} />
                   <span className="min-w-0 [overflow-wrap:anywhere]">@{c.handle}</span>
                 </a>
                 {rank !== null ? <span className={`text-[16px] font-bold tabular-nums ${SCORE_INK[scoreTone(rank)]}`}>{rank}</span> : null}
               </span>
-              {c.name ? <span className="mt-0.5 block text-[13.5px] font-semibold text-slate-400">{c.name}</span> : null}
+              {c.name && c.name !== c.handle ? <span className="mt-0.5 block text-[13.5px] font-semibold text-slate-400">{c.name}</span> : null}
             </span>
           </div>
 
           {numbers.length ? (
-            <div className="mt-5 flex border-y border-line py-3.5">
+            <div className="mt-4 flex shrink-0 border-y border-line py-3">
               {numbers.map((x) => (
                 <span key={x.label} className="flex min-w-0 flex-1 flex-col border-l border-line pl-3.5 first:border-l-0 first:pl-0">
                   <span className="text-[19px] font-bold tabular-nums leading-[1.2] tracking-[-0.3px] text-ink">{x.value}</span>
@@ -541,45 +498,86 @@ function CreatorModal({
             </div>
           ) : null}
 
-          {c.why ? <p className="m-0 mt-4 text-[15px] font-semibold leading-[1.45] text-ink">{c.why}</p> : null}
-          {c.bio ? <p className="m-0 mt-2 text-[13px] font-medium leading-[1.45] text-slate-500">{c.bio}</p> : null}
-          {facts.length ? <p className="m-0 mt-2 text-[12.5px] font-semibold leading-[1.5] text-slate-400">{facts.join(" · ")}</p> : null}
+          {c.why ? <p className="m-0 mt-3.5 shrink-0 text-[15px] max-md:hidden font-semibold leading-[1.4] text-ink">{c.why}</p> : null}
 
-          {c.dm !== null || c.status === "match" ? (
-            <textarea
-              aria-label="Message"
-              value={dm}
-              onChange={(e) => setDmText(e.target.value)}
-              rows={5}
-              disabled={writing}
-              placeholder={writing ? "Writing" : undefined}
-              className="mt-4 box-border min-h-[128px] w-full flex-1 resize-none rounded-[18px] border border-transparent bg-fill-quiet px-4 py-3.5 text-[14.5px] font-semibold leading-[1.5] text-ink outline-none transition-colors placeholder:text-slate-400 focus:border-line focus:bg-white"
+          {canSend && !ready ? (
+            <SenderForm
+              sender={sender}
+              accent={accent}
+              onSaved={(s) => {
+                setEditing(false);
+                onSender(s);
+              }}
             />
           ) : null}
 
-          {canSend || (c.email && c.email_body) ? (
-            <div className="mt-3 flex items-center gap-2.5">
-              {canSend ? (
-                <Pill
-                  icon={copied ? Check : MessageCircle}
-                  loading={writing}
-                  disabled={writing}
-                  onClick={copied && c.status === "match" ? () => onMove("contacted") : send}
-                  className="flex-1"
-                  style={{ backgroundColor: accent, boxShadow: "none" }}
+          {canSend && ready ? (
+            <textarea
+              ref={box}
+              aria-label="Message"
+              value={dm}
+              onChange={(e) => setDmText(e.target.value)}
+              rows={7}
+              className="mt-4 box-border min-h-0 w-full flex-1 resize-none rounded-[18px] border border-transparent bg-fill-quiet px-4 py-3.5 text-[14.5px] font-semibold leading-[1.5] text-ink outline-none transition-colors focus:border-line focus:bg-white"
+            />
+          ) : null}
+          {!canSend ? <div className="flex-1" /> : null}
+
+          {/* What there is to do, in the middle of the bottom edge. */}
+          {ready || !canSend ? (
+            <div className="relative mt-3.5 flex min-h-[46px] shrink-0 items-center justify-center gap-2.5">
+              {c.status === "match" && !sent ? (
+                <button
+                  type="button"
+                  onClick={() => onMove("skipped")}
+                  className="absolute left-0 cursor-pointer border-none bg-transparent px-1 text-[13.5px] font-bold text-slate-400 hover:text-ink"
                 >
-                  {copied && c.status === "match" ? "Mark sent" : copied ? "Copied" : "Copy and open profile"}
+                  Skip
+                </button>
+              ) : null}
+              {canSend && sent && c.status === "match" ? (
+                <Pill icon={Check} onClick={() => onMove("contacted")} style={{ backgroundColor: accent, boxShadow: "none" }}>
+                  Mark sent
                 </Pill>
               ) : null}
-              {c.email && c.email_body ? (
-                <a
-                  href={`mailto:${c.email}?subject=${encodeURIComponent(c.email_subject ?? "")}&body=${encodeURIComponent(c.email_body.replace(/\{link\}/g, link))}`}
-                  onClick={() => setCopied(true)}
-                  className="inline-flex items-center gap-[7px] rounded-pill bg-fill-quiet px-[22px] py-3 text-[14.5px] font-bold text-ink no-underline"
-                >
-                  <Mail size={16} /> Email
-                </a>
+              {canSend && !(sent && c.status === "match") ? (
+                <>
+                  <span className="mr-1 text-[15px] font-bold text-ink">Send</span>
+                  <button type="button" aria-label={c.platform === "tiktok" ? "Send on TikTok" : "Send on Instagram"} onClick={send} className={round} style={{ backgroundColor: accent }}>
+                    <PlatformMark platform={c.platform} size={21} light />
+                  </button>
+                </>
               ) : null}
+              {c.status === "contacted" ? (
+                <Pill variant="tint" icon={Check} onClick={() => onMove("replied")}>
+                  Mark replied
+                </Pill>
+              ) : null}
+              {canSend ? (
+                <button
+                  type="button"
+                  onClick={() => setEditing(true)}
+                  className="absolute right-0 cursor-pointer border-none bg-transparent px-1 text-[13.5px] font-bold text-slate-400 hover:text-ink"
+                >
+                  {phoneLabel(sender?.phone ?? "")}
+                </button>
+              ) : null}
+              {c.status === "applied" ? (
+                <>
+                  <Pill icon={Check} onClick={() => onMove("joined")} style={{ backgroundColor: accent, boxShadow: "none" }}>
+                    Accept
+                  </Pill>
+                  <Pill variant="quiet" onClick={() => onMove("passed")}>
+                    Pass
+                  </Pill>
+                </>
+              ) : null}
+              {c.status === "skipped" || c.status === "passed" ? (
+                <Pill variant="quiet" icon={Undo2} onClick={() => onMove("match")}>
+                  Back to matches
+                </Pill>
+              ) : null}
+              {c.status === "joined" ? <Chip tone="green">Joined {ago(c.joined_at)}</Chip> : null}
             </div>
           ) : null}
         </div>
@@ -847,14 +845,16 @@ function readClosedRun(): string | null {
 export function ScoutView({
   initial,
   companyId,
-  origin,
   initialOpen = null,
+  initialSender = null,
 }: {
   initial: ScoutData;
   companyId?: string;
   origin: string;
   /** Dev preview only: a creator to open on load. */
   initialOpen?: string | null;
+  /** Dev preview only, where there is no session to read the sender from. */
+  initialSender?: ScoutSender | null;
 }) {
   const [data, setData] = useState(initial);
   const [tab, setTab] = useState<TabKey>("match");
@@ -1047,22 +1047,22 @@ export function ScoutView({
     }
   };
 
-  const write = useCallback(
-    async (id: string) => {
-      const r = await writeScoutMessage({ companyId, id });
-      if (!r.ok) {
-        // Never left spinning: an empty message they can type themselves.
-        setData((d) => ({ ...d, creators: d.creators.map((c) => (c.id === id && c.dm === null ? { ...c, dm: "" } : c)) }));
-        setError(r.error);
-        return;
-      }
-      setData((d) => ({
-        ...d,
-        creators: d.creators.map((c) => (c.id === id ? { ...c, dm: r.dm ?? "", email_subject: r.email_subject, email_body: r.email_body } : c)),
-      }));
-    },
-    [companyId],
-  );
+  /* Who the message is from, read once. */
+  const [sender, setSender] = useState<ScoutSender | null>(initialSender);
+  useEffect(() => {
+    let off = false;
+    void scoutSender().then((r) => {
+      if (!off && r) setSender(r);
+    });
+    return () => {
+      off = true;
+    };
+  }, []);
+  const draftFor = (c: ScoutCreator): string => {
+    if (!sender?.phone || !data.pitch) return "";
+    const run = c.run_id ? data.searches.find((x) => x.runIds.includes(c.run_id as string)) : undefined;
+    return scoutMessage({ creator: c, sender, pitch: data.pitch, who: whoFrom((run ?? data.searches[0])?.brief ?? "") });
+  };
 
   const saveDm = async (id: string, dm: string) => {
     setData((d) => ({ ...d, creators: d.creators.map((c) => (c.id === id ? { ...c, dm } : c)) }));
@@ -1279,10 +1279,8 @@ export function ScoutView({
               <CreatorCard
                 c={c}
                 accent={accent}
-                link={joinUrl(origin, data.joinSlug, c.code)}
                 lit={SORT_STAT[sort]}
                 onOpen={() => setOpen(c.id)}
-                onMove={(s) => void move(c.id, s)}
               />
               </div>
             ))}
@@ -1319,11 +1317,12 @@ export function ScoutView({
 
       {openCreator ? (
         <CreatorModal
-          key={`${openCreator.id}-${openCreator.dm === null ? "writing" : "written"}`}
+          key={`${openCreator.id}-${sender?.phone ?? ""}-${sender?.title ?? ""}`}
           c={openCreator}
-          onWrite={() => void write(openCreator.id)}
           accent={accent}
-          link={joinUrl(origin, data.joinSlug, openCreator.code)}
+          draft={draftFor(openCreator)}
+          sender={sender}
+          onSender={setSender}
           onClose={() => setOpen(null)}
           onSaveDm={(dm) => void saveDm(openCreator.id, dm)}
           onMove={(s) => void move(openCreator.id, s)}
