@@ -59,7 +59,8 @@ import { ScoutSearching } from "@/components/scout/ScoutSearching";
    company sends it from its own account. */
 
 const TABS = [
-  { key: "match", label: "Matches", has: ["match"] },
+  /* Someone already messaged stays where they were, with a small Messaged tag. */
+  { key: "match", label: "Matches", has: ["match", "contacted", "replied"] },
   { key: "applied", label: "Applied", has: ["applied"] },
   { key: "skipped", label: "Skipped", has: ["skipped", "passed"] },
 ] as const satisfies ReadonlyArray<{ key: string; label: string; has: readonly ScoutStatus[] }>;
@@ -276,6 +277,20 @@ function Why({ text }: { text: string }) {
   );
 }
 
+function messaged(c: ScoutCreator): boolean {
+  return c.status === "contacted" || c.status === "replied";
+}
+
+/** The one mark that says this person was already reached out to. */
+function Messaged() {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-[3px] rounded-full bg-green-soft px-[7px] py-[2px] text-[10.5px] font-bold leading-[14px] tracking-normal text-green">
+      <Check size={10} strokeWidth={3.5} />
+      Messaged
+    </span>
+  );
+}
+
 /* A card is the person and nothing to press: their videos, their face and
    handle, their numbers, why they fit. Everything to do is in the pop up. */
 function CreatorCard({
@@ -291,8 +306,7 @@ function CreatorCard({
 }) {
   const covers = c.videos.slice(0, 3);
   const rank = rankOf(c);
-  const note =
-    c.status === "contacted" ? `Sent ${ago(c.contacted_at)}` : c.status === "replied" ? "Replied" : c.status === "joined" ? `Joined ${ago(c.joined_at)}` : c.source === "link" ? "Join link" : null;
+  const note = c.status === "joined" ? `Joined ${ago(c.joined_at)}` : c.source === "link" ? "Join link" : null;
 
   return (
     <Card pad={0} lift onClick={onOpen} className="relative flex h-full min-h-0 cursor-pointer flex-col overflow-hidden [container-type:inline-size]">
@@ -314,10 +328,11 @@ function CreatorCard({
                 the card's own width (less the face, the mark, the score and the padding). */}
             <span
               className="flex items-center gap-1.5 font-bold leading-[19px] text-ink"
-              style={{ fontSize: `clamp(8.5px, calc((100cqw - 116px) / ${(c.handle.length + 1) * 0.6}), 14px)` }}
+              style={{ fontSize: `clamp(8.5px, calc((100cqw - ${messaged(c) ? 186 : 116}px) / ${(c.handle.length + 1) * 0.6}), 14px)` }}
             >
               <PlatformMark platform={c.platform} />
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">@{c.handle}</span>
+              {messaged(c) ? <Messaged /> : null}
               {rank !== null ? <span className={`shrink-0 text-[13px] tabular-nums ${SCORE_INK[scoreTone(rank)]}`}>{rank}</span> : null}
             </span>
             <div className="h-[18px]">
@@ -419,9 +434,13 @@ function CreatorModal({
     return () => observer.disconnect();
   }, [dm, ready]);
 
+  const [copied, setCopied] = useState<boolean | null>(null);
   const send = () => {
     if (dirty) onSaveDm(dm);
-    void navigator.clipboard?.writeText(dm.trim()).catch(() => undefined);
+    /* Copied in the click itself, and said so: the note is there when they come back from the other tab. */
+    const write = navigator.clipboard?.writeText(dm.trim());
+    if (write) write.then(() => setCopied(true), () => setCopied(false));
+    else setCopied(false);
     window.open(dmUrl(c.platform, c.handle), "_blank", "noopener");
     // Opening their messages is not sending: they only move once marked sent.
     setSent(true);
@@ -476,11 +495,12 @@ function CreatorModal({
                   target="_blank"
                   rel="noreferrer"
                   className="flex min-w-0 items-center gap-1.5 font-bold tracking-[-0.3px] text-ink no-underline hover:underline"
-                  style={{ fontSize: `clamp(12px, calc((100cqw - 160px) / ${(c.handle.length + 1) * 0.62}), 20px)` }}
+                  style={{ fontSize: `clamp(12px, calc((100cqw - ${messaged(c) ? 236 : 160}px) / ${(c.handle.length + 1) * 0.62}), 20px)` }}
                 >
                   <PlatformMark platform={c.platform} size={16} />
                   <span className="min-w-0 [overflow-wrap:anywhere]">@{c.handle}</span>
                 </a>
+                {messaged(c) ? <span className="self-center"><Messaged /></span> : null}
                 {rank !== null ? <span className={`text-[16px] font-bold tabular-nums ${SCORE_INK[scoreTone(rank)]}`}>{rank}</span> : null}
               </span>
               {c.name && c.name !== c.handle ? <span className="mt-0.5 block text-[13.5px] font-semibold text-slate-400">{c.name}</span> : null}
@@ -523,6 +543,13 @@ function CreatorModal({
           ) : null}
           {!canSend ? <div className="flex-1" /> : null}
 
+          {canSend && ready && copied !== null ? (
+            <p role="status" className={`m-0 mt-3 flex shrink-0 items-center justify-center gap-1.5 text-[13.5px] font-bold ${copied ? "text-green" : "text-danger"}`}>
+              {copied ? <Check size={15} strokeWidth={3} /> : null}
+              {copied ? "Copied to clipboard" : "Could not copy. Select the message and copy it."}
+            </p>
+          ) : null}
+
           {/* What there is to do, in the middle of the bottom edge. */}
           {ready || !canSend ? (
             <div className="relative mt-3.5 flex min-h-[46px] shrink-0 items-center justify-center gap-2.5">
@@ -547,11 +574,6 @@ function CreatorModal({
                     <PlatformMark platform={c.platform} size={21} light />
                   </button>
                 </>
-              ) : null}
-              {c.status === "contacted" ? (
-                <Pill variant="tint" icon={Check} onClick={() => onMove("replied")}>
-                  Mark replied
-                </Pill>
               ) : null}
               {canSend ? (
                 <button
