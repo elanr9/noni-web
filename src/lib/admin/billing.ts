@@ -792,10 +792,11 @@ export async function runAutoTopUpCheck(ctx: BillingContext): Promise<void> {
 
 /** The newest creator budget invoice Noni sent this company that is still
     unpaid, for the Pay invoice button on the Budget step. Null when there
-    is none, or when Stripe is not configured or does not answer. */
+    is none, or when Stripe is not configured or does not answer. The amount
+    is the whole charge; `fee` is the processing fee inside it. */
 export async function openBudgetInvoice(
   companyId: string,
-): Promise<{ amount: number; due: string; url: string } | null> {
+): Promise<{ amount: number; fee: number; feeWaived: boolean; due: string; url: string } | null> {
   const stripe = getStripe();
   if (!stripe || !companyId) return null;
   const customerId = rowStr(await readBillingRow(companyId), "stripe_customer_id");
@@ -814,7 +815,9 @@ export async function openBudgetInvoice(
     );
     if (!invoice?.hosted_invoice_url) return null;
     return {
-      amount: Math.round(invoice.amount_remaining / 100),
+      amount: invoice.amount_remaining / 100,
+      fee: Math.max(0, Number(invoice.metadata?.fee_cents) || 0) / 100,
+      feeWaived: invoice.metadata?.fee_waived === "true",
       due: invoice.due_date
         ? new Date(invoice.due_date * 1000).toLocaleDateString("en-US", {
             month: "short",

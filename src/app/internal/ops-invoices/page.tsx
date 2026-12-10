@@ -11,12 +11,13 @@ const row = (i: number, name: string, budget: number, balance: number, more: Par
   budgetCents: budget * 100,
   balanceCents: balance * 100,
   unpaidCents: 0,
+  firstDeposit: false,
   planActive: true,
   error: null,
   ...more,
 });
 const BALANCES: BalanceRow[] = [
-  row(0, "Lumen Notes", 2000, 0),
+  row(0, "Lumen Notes", 2000, 0, { firstDeposit: true }),
   row(1, "Stride Club", 1500, 140),
   row(2, "Pantry Pal", 0, 0),
   row(3, "Driftwood", 1000, 230, { error: "Your card was declined." }),
@@ -33,6 +34,8 @@ const bill = (i: number, name: string, day: string, amount: number, status: "ope
   logoPath: null,
   day,
   amountCents: amount * 100,
+  feeCents: i === 6 ? 0 : amount * 3,
+  feeWaived: i === 6,
   budgetCents: 100000,
   leftCents: 6000,
   status,

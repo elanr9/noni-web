@@ -3,6 +3,7 @@
 /* Company detail server actions. */
 
 import { revalidatePath } from "next/cache";
+import type Stripe from "stripe";
 
 import {
   getStripe,
@@ -17,6 +18,7 @@ import {
 import { getSessionProfile, isPlatformAdmin } from "@/lib/auth";
 import type { SubscriptionPlan } from "@/lib/admin/types";
 import { callEdgeFunction } from "@/lib/edge";
+import { feeFor } from "@/lib/ops/invoices";
 import { planOfferLines } from "@/lib/plans";
 import { createServiceClient } from "@/lib/supabase/service";
 
@@ -128,13 +130,15 @@ export async function setCreatorBudget(input: {
 /** Emails the company admin a Stripe invoice. A creator budget invoice
     (metadata kind "budget") adds its amount to the company's balance when
     the invoice.paid webhook sees it paid; a plan invoice (kind "plan") only
-    bills the plan. Nothing is charged automatically. */
+    bills the plan. Nothing is charged automatically. A budget invoice
+    carries the 3% processing fee as its own line, except the company's
+    first deposit, which has none. */
 export async function sendBudgetInvoice(input: {
   companyId: string;
   dollars: number;
   /** "plan" bills the Noni plan itself and adds nothing to the balance. */
   kind?: "budget" | "plan";
-}): Promise<CompanyActionResult & { email?: string }> {
+}): Promise<CompanyActionResult & { email?: string; feeCents?: number; feeWaived?: boolean }> {
   const kind = input.kind === "plan" ? "plan" : "budget";
   const denied = await requirePlatformAdmin();
   if (denied) return { ok: false, error: denied };
@@ -184,7 +188,21 @@ export async function sendBudgetInvoice(input: {
       if (saved) return { ok: false, error: saved };
     }
 
-    const metadata = { company_id: input.companyId, kind };
+    const amountCents = input.dollars * 100;
+    const first = kind === "budget" && (await isFirstDeposit(stripe, input.companyId, customerId));
+    const feeCents = kind === "budget" ? feeFor(amountCents, first) : 0;
+    /* credit_cents is what the paid invoice adds to the balance: the
+       deposit, never the fee. */
+    const metadata: Record<string, string> =
+      kind === "budget"
+        ? {
+            company_id: input.companyId,
+            kind,
+            credit_cents: String(amountCents),
+            fee_cents: String(feeCents),
+            fee_waived: first ? "true" : "false",
+          }
+        : { company_id: input.companyId, kind };
     const invoice = await stripe.invoices.create({
       customer: customerId,
       collection_method: "send_invoice",
@@ -193,26 +211,65 @@ export async function sendBudgetInvoice(input: {
       description:
         kind === "plan"
           ? "Your Noni plan."
-          : "Noni creator budget. Noni pays your creators from this.",
+          : first
+            ? "Noni creator budget. Noni pays your creators from this. No processing fee on your first deposit."
+            : "Noni creator budget. Noni pays your creators from this.",
       metadata,
     });
     if (!invoice.id) return { ok: false, error: "Stripe did not create the invoice." };
     await stripe.invoiceItems.create({
       customer: customerId,
       invoice: invoice.id,
-      amount: input.dollars * 100,
+      amount: amountCents,
       currency: "usd",
       description: kind === "plan" ? "Noni plan" : "Creator budget",
       metadata,
     });
+    if (kind === "budget") {
+      const feeLine = {
+        customer: customerId,
+        invoice: invoice.id,
+        amount: feeCents,
+        currency: "usd",
+        description: first ? "Processing fee (3%), waived on your first deposit" : "Processing fee (3%)",
+        metadata,
+      };
+      if (feeCents > 0) await stripe.invoiceItems.create(feeLine);
+      /* The waived fee is a $0 line only there to be read: the invoice
+         still goes out if Stripe refuses it. */
+      else await stripe.invoiceItems.create(feeLine).catch(() => null);
+    }
     await stripe.invoices.finalizeInvoice(invoice.id);
     const sent = await stripe.invoices.sendInvoice(invoice.id);
     revalidatePath(`/ops/companies/${input.companyId}`);
-    return { ok: true, email: sent.customer_email ?? email ?? undefined };
+    return { ok: true, email: sent.customer_email ?? email ?? undefined, feeCents, feeWaived: first };
   } catch (err) {
     const message = err instanceof Error ? err.message : "Stripe did not answer.";
     return { ok: false, error: `The invoice could not be sent: ${message}` };
   }
+}
+
+/** True when the company has never been sent a deposit that still stands:
+    nothing credited and no budget invoice out or paid. Mirrors
+    isFirstDeposit in the budget-billing edge function. */
+async function isFirstDeposit(stripe: Stripe, companyId: string, customerId: string): Promise<boolean> {
+  const service = createServiceClient();
+  const [{ count: credited }, { count: sent }] = await Promise.all([
+    service
+      .from("company_credit_ledger")
+      .select("id", { count: "exact", head: true })
+      .eq("company_id", companyId)
+      .eq("kind", "budget")
+      .gt("amount_cents", 0),
+    service
+      .from("company_budget_invoices")
+      .select("id", { count: "exact", head: true })
+      .eq("company_id", companyId)
+      .in("status", ["open", "billing", "paid"]),
+  ]);
+  if ((credited ?? 0) > 0 || (sent ?? 0) > 0) return false;
+  const { data } = await stripe.invoices.list({ customer: customerId, limit: 100 });
+  return !data.some((i) => i.metadata?.kind === "budget" && (i.status === "open" || i.status === "paid"));
 }
 
 /* ── Invoices sent ──
@@ -222,7 +279,7 @@ export async function sendBudgetInvoice(input: {
 export type CompanyInvoice = {
   id: string;
   what: string;
-  /** Whole dollars. */
+  /** Dollars charged, the processing fee included. */
   amount: number;
   status: "open" | "paid" | "void";
   /** "Dec 7". */
@@ -258,7 +315,7 @@ export async function listCompanyInvoices(input: {
               : kind === "plan" || inv.billing_reason?.startsWith("subscription")
                 ? "Plan"
                 : "Invoice",
-          amount: Math.round((paid ? inv.amount_paid : inv.amount_due) / 100),
+          amount: (paid ? inv.amount_paid : inv.amount_due) / 100,
           status: paid ? "paid" : inv.status === "open" ? "open" : "void",
           date: new Date(inv.created * 1000).toLocaleDateString("en-US", {
             month: "short",
@@ -377,12 +434,17 @@ export async function billBudgetNow(input: { companyId: string }): Promise<Compa
   if (!input.companyId) return { ok: false, error: "Company id is required." };
   const { data, error } = await callEdgeFunction<{
     ok: boolean;
-    result?: { status: string; amount_cents?: number } | null;
+    result?: { status: string; amount_cents?: number; fee_cents?: number } | null;
   }>("budget-billing", { action: "bill_now", company_id: input.companyId });
   revalidatePath(`/ops/companies/${input.companyId}`);
   if (error) return { ok: false, error };
   const r = data?.result;
-  const amount = `$${Math.round((r?.amount_cents ?? 0) / 100).toLocaleString("en-US")}`;
+  /* What the company is charged: the deposit plus the processing fee. */
+  const cents = (r?.amount_cents ?? 0) + (r?.fee_cents ?? 0);
+  const amount = `$${(cents / 100).toLocaleString("en-US", {
+    minimumFractionDigits: cents % 100 ? 2 : 0,
+    maximumFractionDigits: 2,
+  })}`;
   const text = !r
     ? "Nothing to bill right now."
     : r.status === "skipped"

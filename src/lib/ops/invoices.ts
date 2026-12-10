@@ -5,7 +5,20 @@ import { createServiceClient } from "@/lib/supabase/service";
    that fills it back up to the budget: the budget minus what is still on
    the balance and minus budget invoices not paid yet (budgetTopUp in the
    budget-billing edge function). Days and months are New York's, like the
-   edge function's. */
+   edge function's.
+
+   Every invoice carries a 3% processing fee on top of the deposit. A
+   company's first deposit has none: Noni pays it. Only the deposit reaches
+   the balance. */
+
+/** The processing fee on a budget invoice. Mirrors FEE_RATE in the edge function. */
+export const FEE_RATE = 0.03;
+
+/** The fee charged with a deposit, in cents. Mirrors processingFee. */
+export function feeFor(amountCents: number, firstDeposit: boolean): number {
+  if (firstDeposit || amountCents <= 0) return 0;
+  return Math.round(amountCents * FEE_RATE);
+}
 
 /** A balance at or under this share of the budget is low. */
 export const LOW_SHARE = 0.25;
@@ -20,6 +33,8 @@ export interface BalanceRow {
   balanceCents: number;
   /** Budget invoices sent and not paid yet. */
   unpaidCents: number;
+  /** Nothing deposited or invoiced yet, so the next invoice has no fee. */
+  firstDeposit: boolean;
   /** The company has a running plan, so it can be invoiced. */
   planActive: boolean;
   /** Why the newest invoice failed, if it did. */
@@ -34,6 +49,10 @@ export interface SentInvoice {
   /** "YYYY-MM-DD", the New York day it was sent. */
   day: string;
   amountCents: number;
+  /** The processing fee charged on top of the deposit. */
+  feeCents: number;
+  /** First deposit: no fee was charged. */
+  feeWaived: boolean;
   budgetCents: number;
   /** What was on the balance when it was sent. */
   leftCents: number;
@@ -81,17 +100,20 @@ export async function getInvoices(month: string): Promise<InvoiceData> {
   const from = `${month}-01`;
   const to = `${shiftMonth(month, 1)}-01`;
 
-  const [{ data: billing }, { data: companies }, { data: bills }] = await Promise.all([
+  const [{ data: billing }, { data: companies }, { data: bills }, { data: deposits }] = await Promise.all([
     supabase
       .from("company_billing")
       .select("company_id, monthly_budget_cents, credit_balance_cents, subscription_status, billing_simulated"),
     supabase.from("companies").select("id, name, logo_path"),
     supabase
       .from("company_budget_invoices")
-      .select("id, company_id, period_start, budget_cents, leftover_cents, amount_cents, status, error")
+      .select("id, company_id, period_start, budget_cents, leftover_cents, amount_cents, fee_cents, fee_waived, status, error")
       .or(`status.in.(open,billing,failed),and(status.eq.paid,period_start.gte.${from},period_start.lt.${to})`)
       .order("period_start", { ascending: false }),
+    /* Every deposit ever credited: a company in here has used its free one. */
+    supabase.from("company_credit_ledger").select("company_id").eq("kind", "budget").gt("amount_cents", 0),
   ]);
+  const deposited = new Set((deposits ?? []).map((d) => d.company_id as string));
 
   const names = new Map((companies ?? []).map((c) => [c.id as string, c.name as string]));
   const logos = new Map((companies ?? []).map((c) => [c.id as string, (c.logo_path as string | null) ?? null]));
@@ -109,6 +131,7 @@ export async function getInvoices(month: string): Promise<InvoiceData> {
       continue;
     }
     if (b.status !== "paid") unpaidBy.set(id, (unpaidBy.get(id) ?? 0) + (b.amount_cents ?? 0));
+    deposited.add(id);
     if (b.status === "billing") continue;
     (b.status === "paid" ? paid : open).push({
       id: b.id as string,
@@ -117,6 +140,8 @@ export async function getInvoices(month: string): Promise<InvoiceData> {
       logoPath: logos.get(id) ?? null,
       day: String(b.period_start),
       amountCents: b.amount_cents ?? 0,
+      feeCents: b.fee_cents ?? 0,
+      feeWaived: Boolean(b.fee_waived),
       budgetCents: b.budget_cents ?? 0,
       leftCents: b.leftover_cents ?? 0,
       status: b.status === "paid" ? "paid" : "open",
@@ -139,6 +164,7 @@ export async function getInvoices(month: string): Promise<InvoiceData> {
       budgetCents,
       balanceCents: Number(b.credit_balance_cents ?? 0),
       unpaidCents: unpaidBy.get(id) ?? 0,
+      firstDeposit: !deposited.has(id),
       planActive,
       error: errorBy.get(id) ?? null,
     });

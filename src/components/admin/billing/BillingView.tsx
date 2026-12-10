@@ -32,9 +32,19 @@ import { PlanPicker, TIER_LABEL } from "./PlanPicker";
 import { SignupTrackingCard } from "./SignupTrackingCard";
 
 
+/** Dollars, with cents only when there are some. */
+function usd(n: number): string {
+  const whole = Number.isInteger(n);
+  return `$${n.toLocaleString("en-US", { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 })}`;
+}
+
 export interface OpenBudgetInvoice {
-  /** Dollars due. */
+  /** Dollars due, the processing fee included. */
   amount: number;
+  /** The 3% processing fee inside the amount, in dollars. */
+  fee: number;
+  /** First deposit: no processing fee. */
+  feeWaived: boolean;
   /** Display due date, empty when Stripe gave none. */
   due: string;
   /** Stripe's hosted page where the invoice is paid. */
@@ -348,10 +358,23 @@ export function BillingView({
                       ) : null}
                     </span>
                     {/* Only facts go under the title: what is owed and when. */}
-                    {budgetInvoice ? (
+                    {/* The button names the whole charge, so this line is
+                        only when it is due and the fee inside it. One line:
+                        the card must not grow the page. */}
+                    {budgetInvoice && (budgetInvoice.due || budgetInvoice.fee > 0 || budgetInvoice.feeWaived) ? (
                       <span className="mt-1 block text-[14px] font-bold text-slate-500">
-                        {money(budgetInvoice.amount)}
-                        {budgetInvoice.due ? ` · due ${budgetInvoice.due}` : ""}
+                        {[
+                          budgetInvoice.due ? `Due ${budgetInvoice.due}` : "",
+                          budgetInvoice.fee > 0 ? `${usd(budgetInvoice.fee)} fee` : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                        {budgetInvoice.feeWaived ? (
+                          <>
+                            {budgetInvoice.due ? " · " : ""}
+                            <span className="text-green">No fee</span>
+                          </>
+                        ) : null}
                       </span>
                     ) : null}
                   </span>
@@ -367,7 +390,7 @@ export function BillingView({
                         )
                       }
                     >
-                      Pay invoice
+                      Pay {usd(budgetInvoice.amount)}
                     </Pill>
                   ) : null}
                 </div>

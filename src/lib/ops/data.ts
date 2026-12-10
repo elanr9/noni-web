@@ -830,6 +830,11 @@ async function fetchOpsData(): Promise<OpsDataset> {
           status: r.status as BudgetBillStatus,
           error: r.error,
         })),
+      firstDeposit:
+        !ledger.some((r) => r.kind === "budget" && r.amount_cents > 0) &&
+        !(budgetBillRows ?? []).some(
+          (r) => r.company_id === c.id && ["open", "billing", "paid"].includes(String(r.status)),
+        ),
     };
   }
 

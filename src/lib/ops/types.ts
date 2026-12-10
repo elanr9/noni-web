@@ -136,6 +136,8 @@ export interface CompanyBilling {
   nextBill?: string | null;
   /** Recent monthly budget bills, newest first. */
   budgetBills?: BudgetBill[];
+  /** Nothing deposited or invoiced yet: the next budget invoice has no fee. */
+  firstDeposit?: boolean;
 }
 
 export interface BudgetBill {

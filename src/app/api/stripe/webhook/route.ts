@@ -9,6 +9,8 @@
      monthly bill from the budget-billing edge function, or one ops sent by
      hand), or an older monthly budget subscription charge, converts into
      credits on the company's balance and marks the monthly bill paid.
+     Only the deposit is credited (metadata credit_cents): the 3% processing
+     fee on the invoice never reaches the balance.
    - invoice.voided, invoice.marked_uncollectible: a monthly budget bill
      that will never be paid stops counting as owed.
    The company is resolved from metadata.company_id, which the checkout
@@ -149,9 +151,16 @@ export async function POST(request: Request): Promise<Response> {
         invoice.metadata?.kind === "budget" ? invoice.metadata : details?.metadata;
       const companyId = meta?.company_id;
       if (meta?.kind === "budget" && companyId && invoice.amount_paid > 0) {
+        /* An invoice with a processing fee names its deposit; older ones
+           were all deposit. */
+        const deposit = Number(invoice.metadata?.credit_cents);
+        const credit =
+          Number.isInteger(deposit) && deposit > 0
+            ? Math.min(deposit, invoice.amount_paid)
+            : invoice.amount_paid;
         error = await recordCredit(
           companyId,
-          invoice.amount_paid,
+          credit,
           "budget",
           invoice.id,
         );

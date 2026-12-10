@@ -13,7 +13,9 @@ import type { AdminBilling } from "@/lib/admin/types";
    real shell with a company in the top bar. 404 in production through the
    /internal layout. ?page=home|team|member|posts|settings, ?plan=none shows
    Settings before a plan, ?dual=1 adds the campaign manager version,
-   ?at=logo|app|... shows Onboarding at that step. */
+   ?at=logo|app|... shows Onboarding at that step. ?invoice=fee|free puts
+   an unpaid budget invoice on Settings, with the processing fee or a first
+   deposit without one. */
 export default async function AdminPreviewPage({
   searchParams,
 }: {
@@ -101,6 +103,13 @@ export default async function AdminPreviewPage({
           billing={billing}
           simulated={false}
           notice={null}
+          budgetInvoice={
+            sp.invoice === "fee"
+              ? { amount: 1812.8, fee: 52.8, feeWaived: false, due: "Dec 16", url: "#" }
+              : sp.invoice === "free"
+                ? { amount: 1500, fee: 0, feeWaived: true, due: "Dec 16", url: "#" }
+                : null
+          }
         />
       ) : (
         <div>

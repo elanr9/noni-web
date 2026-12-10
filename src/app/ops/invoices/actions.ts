@@ -7,7 +7,7 @@ import { getSessionProfile, isPlatformAdmin } from "@/lib/auth";
 import { callEdgeFunction } from "@/lib/edge";
 
 export type SendResult =
-  | { ok: true; status: "paid" | "open" | "skipped"; amountCents: number }
+  | { ok: true; status: "paid" | "open" | "skipped"; amountCents: number; feeCents: number; feeWaived: boolean }
   | { ok: false; error: string };
 
 /** Sends one company the invoice that fills its balance back up to the
@@ -25,7 +25,7 @@ export async function sendInvoice(input: { companyId: string; budgetDollars?: nu
 
   const { data, error } = await callEdgeFunction<{
     ok: boolean;
-    result?: { status: string; amount_cents?: number };
+    result?: { status: string; amount_cents?: number; fee_cents?: number; fee_waived?: boolean };
   }>("budget-billing", { action: "send_month", company_id: input.companyId });
   revalidatePath("/ops/invoices");
   revalidatePath(`/ops/companies/${input.companyId}`);
@@ -33,7 +33,15 @@ export async function sendInvoice(input: { companyId: string; budgetDollars?: nu
   if (error) return { ok: false, error };
   const status = data?.result?.status ?? "";
   const amountCents = data?.result?.amount_cents ?? 0;
-  if (status === "paid" || status === "open" || status === "skipped") return { ok: true, status, amountCents };
+  if (status === "paid" || status === "open" || status === "skipped") {
+    return {
+      ok: true,
+      status,
+      amountCents,
+      feeCents: data?.result?.fee_cents ?? 0,
+      feeWaived: Boolean(data?.result?.fee_waived),
+    };
+  }
   if (status.startsWith("already")) return { ok: false, error: "Already sent today." };
   return { ok: false, error: "The invoice did not send." };
 }

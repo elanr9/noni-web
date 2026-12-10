@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { invoiceFor, isLow, monthKey, shareLeft, shiftMonth } from "./invoices";
+import { feeFor, invoiceFor, isLow, monthKey, shareLeft, shiftMonth } from "./invoices";
 
 describe("creator budget invoice", () => {
   it("is the whole budget on an empty balance", () => {
@@ -15,6 +15,14 @@ describe("creator budget invoice", () => {
   it("does not bill an unpaid invoice twice", () => {
     expect(invoiceFor(500000, 0, 100000)).toBe(400000);
     expect(invoiceFor(500000, 0, 500000)).toBe(0);
+  });
+  it("adds a 3% processing fee", () => {
+    expect(feeFor(100000, false)).toBe(3000);
+    expect(feeFor(17600, false)).toBe(528);
+  });
+  it("charges no fee on a first deposit", () => {
+    expect(feeFor(100000, true)).toBe(0);
+    expect(feeFor(0, false)).toBe(0);
   });
   it("steps months across a year", () => {
     expect(shiftMonth("2026-12", 1)).toBe("2027-01");

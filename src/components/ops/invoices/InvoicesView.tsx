@@ -9,6 +9,7 @@ import { saveBudget, sendInvoice } from "@/app/ops/invoices/actions";
 import { CompanyMark } from "@/components/CompanySwitcher";
 import { Chip, FilterChips, ListCard, ListEmpty, ListPage, PageHead, Pill, type ChipTone } from "@/components/kit";
 import {
+  feeFor,
   invoiceFor,
   isLow,
   shareLeft,
@@ -24,6 +25,11 @@ import {
    Send is one press a row, or Send all for the ones running low. Sent and
    Paid are the record: invoices out and not paid yet, and the paid ones by
    month. Only the card scrolls.
+
+   The figure on a row is what the company is charged: the deposit plus the
+   3% processing fee, with the fee named under it. A first deposit has no
+   fee and says so in green. On a phone a company row is two lines: who
+   it is, then the budget, the charge and Send.
 
    A sent row shows it: the plane glides off, the check draws and the Sent
    tab tints, since that is where the invoice now is. */
@@ -41,7 +47,7 @@ const DONE_CHIP: Record<Done["status"], [string, ChipTone]> = {
   skipped: ["Covered", "green"],
 };
 
-type Done = { status: "paid" | "open" | "skipped"; amountCents: number };
+type Done = { status: "paid" | "open" | "skipped"; amountCents: number; feeCents: number; feeWaived: boolean };
 
 /** How long a sent row keeps its check before the page reads the new figures. */
 const HOLD_MS = 1500;
@@ -109,6 +115,24 @@ function Left({ budgetCents, balanceCents }: { budgetCents: number; balanceCents
   );
 }
 
+/** What the company is charged, and the fee inside it. */
+function Charge({ cents, feeCents, waived }: { cents: number; feeCents: number; waived: boolean }) {
+  return (
+    <span className="flex flex-col items-end max-sm:ml-auto sm:w-[112px]">
+      <span className="text-[17px] font-bold leading-[1.2] tracking-[-0.3px] tabular-nums text-ink">
+        {money(cents + feeCents)}
+      </span>
+      {waived ? (
+        <span className="text-[12px] font-bold leading-[1.3] text-green">No fee</span>
+      ) : feeCents > 0 ? (
+        <span className="text-[12px] font-semibold leading-[1.3] tabular-nums text-slate-400">
+          {money(feeCents)} fee
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 export function InvoicesView({
   month,
   current,
@@ -154,7 +178,17 @@ export function InvoicesView({
     const typed = budgetCents(r);
     const result = preview
       ? await new Promise<Awaited<ReturnType<typeof sendInvoice>>>((done) =>
-          window.setTimeout(() => done({ ok: true, status: "open", amountCents: amountOf(r) }), 700),
+          window.setTimeout(
+            () =>
+              done({
+                ok: true,
+                status: "open",
+                amountCents: amountOf(r),
+                feeCents: feeFor(amountOf(r), r.firstDeposit),
+                feeWaived: r.firstDeposit,
+              }),
+            700,
+          ),
         )
       : await sendInvoice({
           companyId: id,
@@ -165,7 +199,15 @@ export function InvoicesView({
       setErrors((e) => ({ ...e, [id]: result.error }));
       return false;
     }
-    setDone((d) => ({ ...d, [id]: { status: result.status, amountCents: result.amountCents } }));
+    setDone((d) => ({
+      ...d,
+      [id]: {
+        status: result.status,
+        amountCents: result.amountCents,
+        feeCents: result.feeCents,
+        feeWaived: result.feeWaived,
+      },
+    }));
     setFlash(LANDS[result.status]);
     window.setTimeout(() => {
       setDone((d) => {
@@ -199,7 +241,6 @@ export function InvoicesView({
     "inline-flex h-[34px] w-[34px] items-center justify-center border border-line bg-white text-ink no-underline rounded-pill";
   const rowClass = "flex min-h-[64px] items-center gap-3.5 border-b border-line px-5 py-2.5 last:border-b-0";
   const nameClass = "block truncate text-[15px] font-bold text-ink no-underline hover:text-blue-600";
-  const amountClass = "w-[92px] text-right text-[17px] font-bold tracking-[-0.3px] tabular-nums text-ink";
 
   const invoiceRow = (inv: SentInvoice) => {
     const company = balanceOf.get(inv.companyId);
@@ -216,8 +257,8 @@ export function InvoicesView({
           </Link>
           <span className="mt-0.5 block truncate text-[13px] font-semibold tabular-nums text-slate-400">{facts}</span>
         </span>
-        <span className={amountClass}>{money(inv.amountCents)}</span>
-        <span className="flex w-[104px] justify-end">
+        <Charge cents={inv.amountCents} feeCents={inv.feeCents} waived={inv.feeWaived} />
+        <span className="flex justify-end sm:w-[104px]">
           <Chip tone={inv.status === "paid" ? "green" : "blue"}>{inv.status === "paid" ? "Paid" : "Sent"}</Chip>
         </span>
       </div>
@@ -233,10 +274,10 @@ export function InvoicesView({
     return (
       <div
         key={id}
-        className={`${rowClass} transition-colors duration-500 ease-om ${finished ? "bg-blue-50/60" : ""}`}
+        className={`${rowClass} flex-wrap gap-y-2 transition-colors duration-500 ease-om sm:flex-nowrap ${finished ? "bg-blue-50/60" : ""}`}
       >
         <CompanyMark name={r.name} logoPath={r.logoPath} size={38} />
-        <span className="min-w-0 flex-1">
+        <span className="min-w-0 flex-1 basis-[calc(100%-52px)] sm:basis-0">
           <Link href={`/ops/companies/${id}`} className={nameClass}>
             {r.name}
           </Link>
@@ -248,7 +289,7 @@ export function InvoicesView({
           ) : null}
         </span>
         {finished ? null : (
-          <label className="flex items-center gap-1.5 border border-line bg-white px-3 py-2 rounded-ops-sm focus-within:border-blue-500">
+          <label className="flex min-w-0 items-center gap-1.5 border border-line bg-white px-3 py-2 rounded-ops-sm focus-within:border-blue-500 max-sm:flex-1">
             <span className="text-[14px] font-bold text-slate-400">$</span>
             <input
               aria-label={`${r.name} monthly budget`}
@@ -260,13 +301,21 @@ export function InvoicesView({
               onKeyDown={(e) => {
                 if (e.key === "Enter" && canSend(r)) void sendOne(r);
               }}
-              className="w-[84px] border-0 bg-transparent p-0 text-[14.5px] font-bold text-ink outline-none placeholder:font-semibold placeholder:text-slate-300"
+              className="w-full min-w-0 border-0 bg-transparent p-0 sm:w-[84px] text-[14.5px] font-bold text-ink outline-none placeholder:font-semibold placeholder:text-slate-300"
             />
             <span className="text-[12.5px] font-semibold text-slate-400">/mo</span>
           </label>
         )}
-        <span className={amountClass}>{!finished && (typed === 0 || amount === 0) ? "" : money(amount)}</span>
-        <span className="flex w-[104px] justify-end">
+        {(finished ? finished.status === "skipped" : typed === 0) || amount === 0 ? (
+          <span className="hidden w-[112px] sm:block" />
+        ) : (
+          <Charge
+            cents={amount}
+            feeCents={finished ? finished.feeCents : feeFor(amount, r.firstDeposit)}
+            waived={finished ? finished.feeWaived : r.firstDeposit}
+          />
+        )}
+        <span className="flex justify-end sm:w-[104px]">
           {finished ? (
             <span className="relative inline-flex">
               <Send
