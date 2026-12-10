@@ -69,6 +69,15 @@ export function getStripe(): Stripe | null {
   return key ? new Stripe(key) : null;
 }
 
+/** The Stripe account companies connect their own Stripe to, so Noni can
+    read their sales. STRIPE_CONNECT_SECRET_KEY is the secret key of the
+    account STRIPE_CONNECT_CLIENT_ID belongs to; without it, the billing
+    account does both jobs. */
+export function getConnectStripe(): Stripe | null {
+  const key = process.env.STRIPE_CONNECT_SECRET_KEY?.trim() || process.env.STRIPE_SECRET_KEY;
+  return key ? new Stripe(key) : null;
+}
+
 /** True when billing should pretend Stripe succeeded: dev without keys. */
 export function stripeSimulated(): boolean {
   return !process.env.STRIPE_SECRET_KEY && process.env.NODE_ENV !== "production";
