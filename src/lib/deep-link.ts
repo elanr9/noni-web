@@ -32,6 +32,8 @@ const MANAGER_ROUTES: Record<string, (id: string) => string> = {
   creator: (id) => `/manager/creators/${id}`,
   music: (id) => `/manager/music/${id}`,
   "account-approval": (id) => `/manager/accounts/${id}`,
+  /* Views that look bought: the flag opens over the dashboard. */
+  views: (id) => `/manager?views=${id}`,
 };
 
 /* Web route for a parsed link. Unknown screens land on the manager home. */

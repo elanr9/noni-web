@@ -25,6 +25,7 @@ import { AccountSwitcher, PLATFORM_WORKSPACE } from "@/components/AccountSwitche
 import { PlanBanner, type PlanBannerKind } from "@/components/admin/billing/PlanNotice";
 import { CompanyPill, CompanyProvider } from "@/components/CompanySwitcher";
 import { NotificationsBell } from "@/components/NotificationsBell";
+import { ViewFlagsPill } from "@/components/ViewFlagsPill";
 import type { CompanySummary } from "@/lib/company-summary";
 import { CommandSearch, type CommandItem } from "@/components/kit";
 
@@ -305,6 +306,7 @@ export function AdminShell({
                 <CommandSearch index={searchIndex} onSelect={onSearchSelect} />
               </div>
             </div>
+            <ViewFlagsPill />
             <NotificationsBell />
           </div>
           <div className="page-scroll scrollbar-none flex-1 overflow-y-auto overflow-x-hidden">

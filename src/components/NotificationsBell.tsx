@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CompanyMark, useCompanies } from "@/components/CompanySwitcher";
 import { dayLabel, timeLabel } from "@/components/manager/creators/format";
 import { parseDeepLink, webRouteForDeepLink } from "@/lib/deep-link";
+import { VIEW_FLAG_EVENT } from "@/lib/view-flags";
 import { createClient } from "@/lib/supabase/client";
 import type { Database } from "@/lib/supabase/database.types";
 
@@ -101,6 +102,11 @@ export function NotificationsBell() {
     const companyId = link?.companyId ?? row.company_id;
     if (companyId && companyId !== active?.company_id) {
       await switchTo(companyId, href ?? undefined);
+      return;
+    }
+    /* Views that look bought: the flag opens over the page in hand. */
+    if (link?.screen === "views" && link.id) {
+      window.dispatchEvent(new CustomEvent(VIEW_FLAG_EVENT, { detail: link.id }));
       return;
     }
     if (href) router.push(href);
