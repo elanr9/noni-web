@@ -3,8 +3,8 @@
 import {
   Check,
   ChevronLeft,
+  ExternalLink,
   ChevronRight,
-  Play,
   Plus,
   RotateCw,
   Search,
@@ -51,7 +51,7 @@ import { ScoutIntro } from "@/components/scout/ScoutIntro";
 import { ScoutSearching } from "@/components/scout/ScoutSearching";
 
 /* Scout: creators Noni found for this company. One screen, no scroll:
-   a run's progress on top, then the board paged (eight on a laptop), sorted
+   a run's progress on top, then the board of profile cards, paged, sorted
    and filtered by what a company picks on: size, how often they post,
    engagement, who they are.
    A card opens the person in a pop up with the first message filled in
@@ -67,17 +67,15 @@ const TABS = [
 type TabKey = (typeof TABS)[number]["key"];
 
 /* The board never scrolls and never clips: it measures the room it has and
-   lays out whole cards. A laptop gets 4 across and 2 down, eight a page; a
-   narrow window or a phone gets fewer across, as many rows as fit. */
-const CARD_MIN = 164;
+   lays out whole cards. A phone gets two across, a laptop as many as fit (six
+   at most), and as many rows as the height holds. */
+const CARD_MIN = 160;
 const GAP = 12;
-/* What a card needs under its videos (handle, numbers, the sentence on why
-   they fit, button). */
-const CARD_TEXT = 122;
-const VIDEO_SHAPE = 9 / 16;
+/* A profile card: the score row, the face, handle, numbers, three lines on
+   why they fit. It is never shorter than CARD_H and never stretched past CARD_MAX. */
+const CARD_H = 181;
+const CARD_MAX = 236;
 
-/* rowMax: the tallest a card gets, so its three videos keep a video's shape
-   instead of stretching into slivers when the room is taller than the cards. */
 type Board = { cols: number | null; rows: number | null; perPage: number; rowMax: number | null };
 
 function useBoard(node: HTMLDivElement | null): Board {
@@ -85,22 +83,9 @@ function useBoard(node: HTMLDivElement | null): Board {
   useEffect(() => {
     if (!node) return;
     const measure = () => {
-      const cols = Math.max(1, Math.min(4, Math.floor((node.clientWidth + GAP) / (CARD_MIN + GAP))));
-      /* Rows: the count whose videos sit closest to a video's own shape,
-         more cards winning a near tie. Four across stops at two rows. */
-      const coverW = ((node.clientWidth - (cols - 1) * GAP) / cols - 12 - 8) / 3;
-      let rows = 1;
-      let best = Infinity;
-      for (let r = 1; r <= (cols === 4 ? 2 : 3); r++) {
-        const h = (node.clientHeight - (r - 1) * GAP) / r - CARD_TEXT;
-        if (r > 1 && h < 70) break;
-        const off = h > 0 ? Math.abs(Math.log(coverW / h / VIDEO_SHAPE)) - r * 0.05 : 99;
-        if (off < best) {
-          best = off;
-          rows = r;
-        }
-      }
-      const rowMax = Math.round(CARD_TEXT + coverW / 0.4);
+      const cols = Math.max(1, Math.min(6, Math.floor((node.clientWidth + GAP) / (CARD_MIN + GAP))));
+      const rows = Math.max(1, Math.floor((node.clientHeight + GAP) / (CARD_H + GAP)));
+      const rowMax = CARD_MAX;
       const perPage = cols * rows;
       setBoard((b) =>
         b.cols === cols && b.rows === rows && b.perPage === perPage && b.rowMax === rowMax ? b : { cols, rows, perPage, rowMax },
@@ -164,48 +149,12 @@ function Face({ c, size }: { c: ScoutCreator; size: number }) {
   );
 }
 
-function Cover({ url, views, className = "" }: { url: string; views: number | null; className?: string }) {
-  const [broken, setBroken] = useState(false);
-  /* Asked of the platform when shown; no copy of it is kept. */
-  const cover = coverSrc(url);
-  return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noreferrer"
-      onClick={(e) => e.stopPropagation()}
-      className={`group/cover relative block overflow-hidden rounded-[10px] bg-fill-quiet ${className}`}
-    >
-      {cover && !broken ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={cover}
-          alt=""
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          onError={() => setBroken(true)}
-          className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover/cover:scale-105"
-        />
-      ) : (
-        <span className="flex h-full w-full items-center justify-center text-slate-300">
-          <Play size={18} />
-        </span>
-      )}
-      {views !== null ? (
-        <span className="absolute bottom-1 left-1 inline-flex items-center gap-0.5 rounded-full bg-black/55 px-1.5 py-[1px] text-[10.5px] font-bold text-white">
-          <Play size={8} className="fill-white" />
-          {compact(views)}
-        </span>
-      ) : null}
-    </a>
-  );
-}
-
 function scoreTone(score: number | null): "green" | "blue" | "slate" {
   if (score === null) return "slate";
   return score >= 80 ? "green" : score >= 60 ? "blue" : "slate";
 }
 const SCORE_INK = { green: "text-green", blue: "text-blue-700", slate: "text-slate-500" } as const;
+const SCORE_FILL = { green: "bg-green-soft text-green", blue: "bg-blue-50 text-blue-700", slate: "bg-fill-quiet text-slate-500" } as const;
 
 /* Which number the current sort is ranking on, so the card can light it. */
 const SORT_STAT: Record<ScoutSort, "followers" | "posts" | "engagement" | null> = {
@@ -226,10 +175,10 @@ function StatLine({ c, lit, accent }: { c: ScoutCreator; lit: "followers" | "pos
     { key: "views", value: c.median_views !== null ? compact(c.median_views) : "", label: "views" },
   ]
     .filter((x) => x.value)
-    .slice(0, 3);
+    .slice(0, 2);
   if (!cells.length) return null;
   return (
-    <div className="flex h-[18px] flex-wrap items-baseline gap-x-3 overflow-hidden whitespace-nowrap text-[12px] font-medium leading-[18px] text-slate-400">
+    <div className="flex h-[18px] flex-wrap items-baseline justify-center gap-x-3 overflow-hidden whitespace-nowrap text-[12px] font-medium leading-[18px] text-slate-400">
       {cells.map((x) => (
         <span key={x.key} className="shrink-0">
           <span className="text-[13.5px] font-bold tabular-nums text-ink" style={lit === x.key ? { color: accent } : undefined}>
@@ -271,7 +220,7 @@ function Why({ text }: { text: string }) {
     return () => observer.disconnect();
   }, [text]);
   return (
-    <p ref={ref} className="m-0 h-[45px] overflow-hidden text-[12px] font-medium leading-[15px] text-slate-500">
+    <p ref={ref} className="m-0 h-[42px] overflow-hidden text-[12px] font-medium leading-[14px] text-slate-500">
       {text}
     </p>
   );
@@ -291,62 +240,67 @@ function Messaged() {
   );
 }
 
-/* A card is the person and nothing to press: their videos, their face and
-   handle, their numbers, why they fit. Everything to do is in the pop up. */
+/* A card is the person: match score, face, handle, numbers, why they fit.
+   No videos. Clicking it opens the pop up; the corner x takes them off the board. */
 function CreatorCard({
   c,
   accent,
   lit,
   onOpen,
+  onRemove,
 }: {
   c: ScoutCreator;
   accent: string;
   lit: "followers" | "posts" | "engagement" | null;
   onOpen: () => void;
+  /** Absent where there is nothing to remove (Applied, Skipped). */
+  onRemove?: () => void;
 }) {
-  const covers = c.videos.slice(0, 3);
   const rank = rankOf(c);
   const note = c.status === "joined" ? `Joined ${ago(c.joined_at)}` : c.source === "link" ? "Join link" : null;
 
   return (
-    <Card pad={0} lift onClick={onOpen} className="relative flex h-full min-h-0 cursor-pointer flex-col overflow-hidden [container-type:inline-size]">
-      <div className="relative grid min-h-0 flex-1 grid-cols-3 gap-1 p-1.5 pb-0">
-        {covers.length ? (
-          covers.map((v) => <Cover key={v.url} url={v.url} views={v.views} className="h-full" />)
-        ) : (
-          <span className="col-span-3 flex items-center justify-center rounded-[10px] bg-fill-quiet">
-            <Face c={c} size={56} />
-          </span>
-        )}
+    <Card pad={0} lift onClick={onOpen} style={{ padding: "36px 10px 8px" }} className="relative flex h-full min-h-0 cursor-pointer flex-col items-center justify-center overflow-hidden [container-type:inline-size]">
+      {rank !== null ? (
+        <span className="absolute left-3.5 top-2.5 flex flex-col">
+          <span className={`text-[16px] font-bold tabular-nums leading-[19px] ${SCORE_INK[scoreTone(rank)]}`}>{rank}</span>
+          <span className="text-[10px] font-semibold leading-[12px] text-slate-400">match score</span>
+        </span>
+      ) : null}
+      {onRemove ? (
+        <button
+          type="button"
+          aria-label={`Remove @${c.handle}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onRemove();
+          }}
+          className="absolute right-2 top-2 flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-full border-none bg-fill-quiet text-slate-500 hover:text-ink"
+        >
+          <X size={14} strokeWidth={2.5} />
+        </button>
+      ) : null}
+      <Face c={c} size={48} />
+      {/* The whole handle on one line: a long one is set smaller to fit the card's own width. */}
+      <span
+        className="mt-1.5 flex max-w-full items-center gap-1.5 font-bold leading-[19px] text-ink"
+        style={{ fontSize: `clamp(8.5px, calc((100cqw - 46px) / ${(c.handle.length + 1) * 0.6}), 14.5px)` }}
+      >
+        <PlatformMark platform={c.platform} />
+        <span className="min-w-0 whitespace-nowrap">@{c.handle}</span>
+      </span>
+      <div className="flex h-[18px] max-w-full items-center justify-center gap-2">
+        {note ? <span className="text-[12px] font-medium leading-[18px] text-slate-400">{note}</span> : <StatLine c={c} lit={lit} accent={accent} />}
       </div>
-
-      <div className="flex shrink-0 flex-col gap-1.5 px-3 pb-3 pt-2.5">
-        <div className="flex items-center gap-2.5">
-          <Face c={c} size={32} />
-          <div className="flex min-w-0 flex-1 flex-col">
-            {/* The whole handle on one line: a long one is set smaller to fit
-                the card's own width (less the face, the mark, the score and the padding). */}
-            <span
-              className="flex items-center gap-1.5 font-bold leading-[19px] text-ink"
-              style={{ fontSize: `clamp(8.5px, calc((100cqw - ${messaged(c) ? 186 : 116}px) / ${(c.handle.length + 1) * 0.6}), 14px)` }}
-            >
-              <PlatformMark platform={c.platform} />
-              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">@{c.handle}</span>
-              {messaged(c) ? <Messaged /> : null}
-              {rank !== null ? <span className={`shrink-0 text-[13px] tabular-nums ${SCORE_INK[scoreTone(rank)]}`}>{rank}</span> : null}
-            </span>
-            <div className="h-[18px]">
-              {note ? (
-                <span className="text-[12px] font-medium leading-[18px] text-slate-400">{note}</span>
-              ) : (
-                <StatLine c={c} lit={lit} accent={accent} />
-              )}
-            </div>
-          </div>
-        </div>
-        {/* Why they fit, the whole sentence, never cut: three lines of room,
-            the same on every card, and a long one is set smaller until it fits. */}
-        <Why text={c.why ?? ""} />
+      {messaged(c) ? (
+        <span className="mt-1">
+          <Messaged />
+        </span>
+      ) : null}
+      {/* Why they fit, the whole sentence, never cut: three lines of room,
+          the same on every card, and a long one is set smaller until it fits. */}
+      <div className="mt-1 w-full text-center">
+        <Why text={(c.why ?? "").replace(/\.$/, "")} />
       </div>
     </Card>
   );
@@ -446,8 +400,6 @@ function CreatorModal({
     setSent(true);
   };
 
-  const covers = c.videos.filter((v) => coverSrc(v.url)).slice(0, 6);
-  const tall = covers.length > 3;
   const numbers =
     c.source === "link"
       ? []
@@ -462,53 +414,46 @@ function CreatorModal({
   const round = "flex h-[46px] w-[46px] cursor-pointer items-center justify-center rounded-full border-none transition-transform active:scale-95";
 
   return (
-    <Modal onClose={() => { if (dirty && ready) onSaveDm(dm); onClose(); }} width={covers.length ? 900 : 520}>
-      {/* Sized from the window, so nothing inside ever scrolls: a phone gets one
-          row of videos over the person, a laptop the videos beside them. */}
-      <div
-        className={
-          covers.length
-            ? "flex h-[calc(100dvh-84px)] max-h-[780px] flex-col gap-4 md:max-h-none md:grid md:h-[min(520px,calc(100dvh-84px))] md:grid-cols-[350px_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] md:gap-6"
-            : "flex h-[min(460px,calc(100dvh-84px))] flex-col"
-        }
-      >
-        {covers.length ? (
-          <div className={`grid shrink-0 grid-cols-3 gap-1.5 md:min-h-0 [@media(max-height:760px)]:max-md:hidden ${tall ? "md:grid-rows-2" : "md:self-start"}`}>
-            {covers.map((v, i) => (
-              <Cover
-                key={v.url}
-                url={v.url}
-                views={v.views}
-                className={`${i > 2 ? "max-md:hidden" : ""} ${tall ? "aspect-square md:aspect-auto md:h-full" : "aspect-square md:aspect-[9/16]"}`}
-              />
-            ))}
-          </div>
-        ) : null}
-
+    <Modal onClose={() => { if (dirty && ready) onSaveDm(dm); onClose(); }} width={520}>
+      {/* Sized from the window, so nothing inside ever scrolls. */}
+      <div className="flex h-[min(640px,calc(100dvh-84px))] flex-col">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col [container-type:inline-size]">
-          <div className="flex shrink-0 items-center gap-4 md:pr-11">
+          {/* Their face and handle are the way to their account: the handle is blue with the leaves-the-site arrow. */}
+          <a
+            href={profileUrl(c.platform, c.handle)}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={`Open @${c.handle} on ${c.platform === "tiktok" ? "TikTok" : "Instagram"}`}
+            className="group/profile flex shrink-0 items-center gap-4 no-underline md:mr-11"
+          >
             <Face c={c} size={64} />
             <span className="min-w-0 flex-1">
-              <span className="flex items-baseline gap-2.5">
-                <a
-                  href={profileUrl(c.platform, c.handle)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex min-w-0 items-center gap-1.5 font-bold tracking-[-0.3px] text-ink no-underline hover:underline"
-                  style={{ fontSize: `clamp(12px, calc((100cqw - ${messaged(c) ? 236 : 160}px) / ${(c.handle.length + 1) * 0.62}), 20px)` }}
-                >
-                  <PlatformMark platform={c.platform} size={16} />
-                  <span className="min-w-0 [overflow-wrap:anywhere]">@{c.handle}</span>
-                </a>
-                {messaged(c) ? <span className="self-center"><Messaged /></span> : null}
-                {rank !== null ? <span className={`text-[16px] font-bold tabular-nums ${SCORE_INK[scoreTone(rank)]}`}>{rank}</span> : null}
+              <span
+                className="flex min-w-0 items-center gap-1.5 font-bold tracking-[-0.3px] text-blue-700 group-hover/profile:underline"
+                style={{ fontSize: `clamp(12px, calc((100cqw - 150px) / ${(c.handle.length + 1) * 0.62}), 20px)` }}
+              >
+                <PlatformMark platform={c.platform} size={16} />
+                <span className="min-w-0 whitespace-nowrap">@{c.handle}</span>
+                <ExternalLink size={15} strokeWidth={2.5} className="shrink-0" />
               </span>
               {c.name && c.name !== c.handle ? <span className="mt-0.5 block text-[13.5px] font-semibold text-slate-400">{c.name}</span> : null}
             </span>
-          </div>
+          </a>
+
+          {rank !== null || messaged(c) ? (
+            <div className="mt-3.5 flex shrink-0 items-center gap-2">
+              {rank !== null ? (
+                <span className={`inline-flex items-baseline gap-1.5 rounded-full px-3 py-[5px] ${SCORE_FILL[scoreTone(rank)]}`}>
+                  <span className="text-[14.5px] font-bold tabular-nums leading-[18px]">{rank}</span>
+                  <span className="text-[12.5px] font-semibold leading-[18px]">match score</span>
+                </span>
+              ) : null}
+              {messaged(c) ? <Messaged /> : null}
+            </div>
+          ) : null}
 
           {numbers.length ? (
-            <div className="mt-4 flex shrink-0 border-y border-line py-3">
+            <div className="mt-3.5 flex shrink-0 border-y border-line py-3">
               {numbers.map((x) => (
                 <span key={x.label} className="flex min-w-0 flex-1 flex-col border-l border-line pl-3.5 first:border-l-0 first:pl-0">
                   <span className="text-[19px] font-bold tabular-nums leading-[1.2] tracking-[-0.3px] text-ink">{x.value}</span>
@@ -553,13 +498,13 @@ function CreatorModal({
           {/* What there is to do, in the middle of the bottom edge. */}
           {ready || !canSend ? (
             <div className="relative mt-3.5 flex min-h-[46px] shrink-0 items-center justify-center gap-2.5">
-              {c.status === "match" && !sent ? (
+              {canSend && !(sent && c.status === "match") ? (
                 <button
                   type="button"
-                  onClick={() => onMove("skipped")}
+                  onClick={() => onMove(c.status === "match" ? "skipped" : "passed")}
                   className="absolute left-0 cursor-pointer border-none bg-transparent px-1 text-[13.5px] font-bold text-slate-400 hover:text-ink"
                 >
-                  Skip
+                  Remove
                 </button>
               ) : null}
               {canSend && sent && c.status === "match" ? (
@@ -1303,6 +1248,7 @@ export function ScoutView({
                 accent={accent}
                 lit={SORT_STAT[sort]}
                 onOpen={() => setOpen(c.id)}
+                onRemove={c.status === "match" || messaged(c) ? () => void move(c.id, c.status === "match" ? "skipped" : "passed") : undefined}
               />
               </div>
             ))}
