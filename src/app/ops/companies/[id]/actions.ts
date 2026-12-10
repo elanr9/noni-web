@@ -340,6 +340,9 @@ export async function sendPlanOffer(input: {
   if (denied) return { ok: false, error: denied };
   if (!input.companyId) return { ok: false, error: "Company id is required." };
   if (!(input.plan in PLAN_PRICING)) return { ok: false, error: "Pick a plan." };
+  if (PLAN_PRICING[input.plan].tier === "managed") {
+    return { ok: false, error: "Done for you is billed by invoice: set the plan, then send a plan invoice." };
+  }
 
   const row = await readBillingRow(input.companyId);
   const live = row?.stripe_subscription_id;

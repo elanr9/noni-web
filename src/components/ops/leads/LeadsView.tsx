@@ -59,8 +59,7 @@ const PLANS: [SubscriptionPlan, string][] = [
   ["starter_annual", "Starter, annual"],
   ["premium_monthly", "Premium, monthly"],
   ["premium_annual", "Premium, annual"],
-  ["managed_monthly", "Done for you, monthly"],
-  ["managed_annual", "Done for you, annual"],
+  ["managed_monthly", "Done for you, by invoice"],
 ];
 
 const FILTERS = [

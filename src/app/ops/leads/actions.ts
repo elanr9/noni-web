@@ -105,7 +105,15 @@ export async function inviteLead(input: {
     .eq("id", companyId);
   if (companyError) return { ok: false, error: `Company made, but its details did not save: ${companyError.message}` };
 
-  const billed = await writeBilling(companyId, { monthly_budget_cents: input.budgetDollars * 100, offer_plan: input.plan });
+  /* Done for you has no Checkout price: the company is on it from the invite,
+     and ops bills it with a plan invoice from Invoices. */
+  const invoiced = PLAN_PRICING[input.plan].tier === "managed";
+  const billed = await writeBilling(
+    companyId,
+    invoiced
+      ? { monthly_budget_cents: input.budgetDollars * 100, subscription_status: "active", subscription_plan: input.plan, subscription_price_cents: 0, offer_plan: null }
+      : { monthly_budget_cents: input.budgetDollars * 100, offer_plan: input.plan },
+  );
   if (billed) return { ok: false, error: billed };
 
   const { data: invite, error: inviteError } = await db

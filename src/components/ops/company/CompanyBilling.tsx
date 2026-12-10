@@ -25,8 +25,8 @@ const PLAN_NAMES: Record<string, string> = {
   starter_annual: "Starter, annual",
   premium_monthly: "Premium, monthly",
   premium_annual: "Premium, annual",
-  managed_monthly: "Done for you, monthly",
-  managed_annual: "Done for you, annual",
+  managed_monthly: "Done for you",
+  managed_annual: "Done for you",
   enterprise: "Enterprise",
 };
 

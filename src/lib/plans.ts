@@ -9,7 +9,9 @@
    program for the company. Starter and Premium are self-serve Stripe
    subscriptions in a monthly or annual cadence. Done for you and Enterprise
    start with a call: ops puts the company on the plan from the ops console
-   and invoices it, never Checkout. */
+   and invoices it, never Checkout. Done for you has no set price (owner,
+   2026-12-09): each invoice is whatever was agreed, so its price here is 0,
+   which the billing page shows as "Custom". */
 
 import type {
   BillingCadence,
@@ -68,14 +70,13 @@ export const PLAN_PRICING: Record<
   managed_monthly: {
     tier: "managed",
     cadence: "monthly",
-    monthlyPriceCents: 100000,
+    monthlyPriceCents: 0,
     priceEnv: "STRIPE_PRICE_MANAGED_MONTHLY",
   },
   managed_annual: {
     tier: "managed",
     cadence: "annual",
-    monthlyPriceCents: 80000,
-    yearlyPriceCents: 960000,
+    monthlyPriceCents: 0,
     priceEnv: "STRIPE_PRICE_MANAGED_ANNUAL",
   },
 };
@@ -163,9 +164,6 @@ export const MANAGED_PLAN = {
   blurb:
     "Our team runs your whole creator program on Noni. We find the creators, write the briefs, approve every post and send you the results.",
   tag: "Noni runs it",
-  monthly: dollars("managed_monthly"),
-  annual: dollars("managed_annual"),
-  yearly: (PLAN_PRICING.managed_annual.yearlyPriceCents ?? 0) / 100,
 };
 
 export const ENTERPRISE_PLAN = {
@@ -181,7 +179,7 @@ export const ENTERPRISE_PLAN = {
 /** "Save up to 29% annually": the best annual discount across plans. */
 export const MAX_ANNUAL_SAVINGS_PCT = Math.round(
   Math.max(
-    ...[...SELF_SERVE_PLANS, MANAGED_PLAN].map((p) => 1 - p.annual / p.monthly),
+    ...SELF_SERVE_PLANS.map((p) => 1 - p.annual / p.monthly),
   ) * 100,
 );
 
@@ -210,6 +208,12 @@ export function planOfferLines(
 ): { plan: string; budget: string | null } {
   const p = PLAN_PRICING[plan];
   const name = `${PLAN_TIER_LABEL[p.tier]} plan`;
+  if (p.tier === "managed") {
+    return {
+      plan: `${name}: billed by invoice.`,
+      budget: budgetCents > 0 ? `Creator budget: ${usd(budgetCents)} a month, billed monthly. Anything unused rolls over to the next month.` : null,
+    };
+  }
   const yearly = chargeCents ?? p.yearlyPriceCents ?? p.monthlyPriceCents * 12;
   const monthly = chargeCents ?? p.monthlyPriceCents;
   const price =
