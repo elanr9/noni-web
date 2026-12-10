@@ -36,8 +36,11 @@ export function CompanyTeam({
     setSort(f === "Creators" ? "Views" : "Name");
   };
 
+  /* Creators is everyone who posts for the company: its creators, and a manager or admin who also creates. */
   const people = allPeople.filter(
-    (p) => p.company === company.id && p.role === ROLE_OF[filter],
+    (p) =>
+      p.company === company.id &&
+      (p.role === ROLE_OF[filter] || (filter === "Creators" && p.canCreate === true)),
   ).sort((a, b) =>
     sort === "Views"
       ? (b.viewsN || 0) - (a.viewsN || 0)
@@ -74,7 +77,7 @@ export function CompanyTeam({
                     {p.email}
                   </span>
                 </span>
-                {p.role === "Creator" ? (
+                {filter === "Creators" ? (
                   <span className="whitespace-nowrap text-[13px] font-semibold text-slate-400">
                     {p.posts} posts · {p.viewsN ? fmtK(p.viewsN) + " views" : "no views yet"}
                   </span>

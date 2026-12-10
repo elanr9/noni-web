@@ -160,6 +160,8 @@ export function CreatorsRoster({
   const router = useRouter();
   const [inviting, setInviting] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>("views");
+  /* Joined and not approved yet; someone warming up is in the card above. */
+  const settingUp = (roster.setup ?? []).filter((c) => !warming.some((w) => w.id === c.id));
 
   const sorts = viewFinancials
     ? ALL_SORTS
@@ -279,6 +281,25 @@ export function CreatorsRoster({
             ))
           )}
         </Card>
+
+        {settingUp.length > 0 ? (
+          <Card pad={0}>
+            <div className="px-5 py-4">
+              <Label>{`Setting up · ${settingUp.length}`}</Label>
+            </div>
+            {settingUp.map((c) => (
+              <div key={c.id} className="flex items-center gap-3 border-t border-line px-5 py-3">
+                <CreatorAvatar name={c.name} url={c.avatarUrl} size={34} />
+                <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[14px] font-bold text-ink">
+                  {c.name}
+                </span>
+                <Chip tone="amber">
+                  <Clock size={12} /> {c.step}
+                </Chip>
+              </div>
+            ))}
+          </Card>
+        ) : null}
 
         {roster.invites.length > 0 ? (
           <Card pad={0}>

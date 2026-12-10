@@ -45,8 +45,20 @@ export interface RosterInvite {
   sentAt: string;
 }
 
+/** Someone who joined and is still on the way to a first post: where they are on it. */
+export type SetupStep = "To sign" | "Setting up" | "In review";
+
+export interface RosterSetup {
+  id: string;
+  name: string;
+  avatarUrl: string | null;
+  step: SetupStep;
+}
+
 export interface CreatorRoster {
   creators: RosterCreator[];
+  /** Joined, accounts not approved yet. They were on no list before, so a manager could not see who had come in. */
+  setup: RosterSetup[];
   invites: RosterInvite[];
 }
 
@@ -76,7 +88,7 @@ export async function listCreatorRoster(
 ): Promise<CreatorRoster> {
   const supabase = createServiceClient();
 
-  const [profilesRes, assignmentsRes, ledgerRes, accountsRes, invitesRes] = await Promise.all([
+  const [profilesRes, assignmentsRes, ledgerRes, accountsRes, invitesRes, signedRes] = await Promise.all([
     /* Same population as mobile fetchCreatorLeaderboard: creators plus
        admins and managers who also record. */
     supabase
@@ -105,6 +117,11 @@ export async function listCreatorRoster(
       .eq("role", "creator")
       .is("accepted_at", null)
       .order("created_at", { ascending: false }),
+    supabase
+      .from("signed_agreements")
+      .select("creator_id")
+      .eq("company_id", companyId)
+      .is("ended_at", null),
   ]);
 
   const accounts = (accountsRes.data ?? []) as CreatorAccountRow[];
@@ -118,8 +135,22 @@ export async function listCreatorRoster(
     const handle = a.tiktok_handle ?? a.instagram_handle;
     if (handle) handles.set(a.creator_id, handle);
   }
-  const profiles = ((profilesRes.data ?? []) as ProfileRow[]).filter((p) =>
-    approved.has(p.id),
+  const everyone = (profilesRes.data ?? []) as ProfileRow[];
+  const profiles = everyone.filter((p) => approved.has(p.id));
+  const signed = new Set(
+    ((signedRes.data ?? []) as { creator_id: string }[]).map((s) => s.creator_id),
+  );
+  const inReview = new Set(
+    accounts.filter((a) => a.status === "pending").map((a) => a.creator_id),
+  );
+  const waiting = [...new Map(everyone.filter((p) => !approved.has(p.id)).map((p) => [p.id, p])).values()];
+  const setup: RosterSetup[] = await Promise.all(
+    waiting.map(async (p) => ({
+      id: p.id,
+      name: p.full_name?.trim() || "Creator",
+      avatarUrl: p.avatar_path ? await signedMediaUrl("avatars", p.avatar_path).catch(() => null) : null,
+      step: inReview.has(p.id) ? "In review" : signed.has(p.id) ? "Setting up" : "To sign",
+    })),
   );
   const assignments = (assignmentsRes.data ?? []) as AssignmentStatRow[];
   const ledger = (ledgerRes.data ?? []) as Array<{
@@ -178,7 +209,7 @@ export async function listCreatorRoster(
     sentAt: i.created_at,
   }));
 
-  return { creators: [...rows.values()], invites };
+  return { creators: [...rows.values()], setup, invites };
 }
 
 export interface CreatorAssignmentRow {

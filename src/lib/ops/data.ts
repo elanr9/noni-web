@@ -646,7 +646,9 @@ async function fetchOpsData(): Promise<OpsDataset> {
       website: c.website ?? "",
       admin,
       admins: members.filter((m) => m.member_role === "company_admin").length,
-      creators: members.filter((m) => m.member_role === "creator").length,
+      creators: new Set(
+        members.filter((m) => m.member_role === "creator" || m.can_create === true).map((m) => m.id),
+      ).size,
       managers: members.filter((m) => m.member_role === "campaign_manager").length,
       campaigns: activeCampaigns,
       posts: monthGroups.length,
@@ -698,7 +700,8 @@ async function fetchOpsData(): Promise<OpsDataset> {
         joined: fmtLongDate(p.created_at),
       };
       if (m.can_create === true) person.canCreate = true;
-      if (role === "Creator") {
+      /* A manager or admin who also creates carries their posts too: the Creators tab lists them. */
+      if (role === "Creator" || m.can_create === true) {
         const s = statsByCreator.get(`${p.id}:${m.company_id}`);
         person.posts = s?.posts ?? 0;
         person.viewsN = s?.views ?? 0;

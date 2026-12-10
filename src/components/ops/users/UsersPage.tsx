@@ -43,14 +43,16 @@ export function UsersPage({
      added up. Clicking opens their first seat; the profile lists the rest. */
   const byPerson = new Map<string, Person & { companies: string[] }>();
   for (const p of people) {
-    if (p.role !== ROLE_OF[filter] || !activeIds.includes(p.company)) continue;
+    /* Creators is everyone who posts: a manager or admin who also creates is listed too. */
+    const creates = filter === "Creators" && p.canCreate === true;
+    if ((p.role !== ROLE_OF[filter] && !creates) || !activeIds.includes(p.company)) continue;
     const row = byPerson.get(p.id);
     if (!row) {
       byPerson.set(p.id, { ...p, companies: [companyName(p.company)] });
       continue;
     }
     row.companies.push(companyName(p.company));
-    if (p.role === "Creator") {
+    if (filter === "Creators") {
       row.posts = (row.posts ?? 0) + (p.posts ?? 0);
       row.viewsN = (row.viewsN ?? 0) + (p.viewsN ?? 0);
     }
