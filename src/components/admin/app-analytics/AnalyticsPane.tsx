@@ -141,26 +141,12 @@ export function AnalyticsPane({ today, days, posts, view, spanSlot }: { today: s
   const series = useMemo(() => shown.map((m) => ({ key: m.key, values: buckets.map(m.of), color: m.color, format: m.format })), [buckets, shown]);
   const labels = useMemo(() => buckets.map((b) => b.label), [buckets]);
 
-  /* Posters. Under the chart (a phone, a narrow window) they are one row sized to the strip's height. Beside the chart
-     (a laptop) the strip is tall: a grid, two across, stretched so whole rows fill it; one post alone fills the rail. */
-  const rail = strip.h > strip.w;
-  let cols: number;
-  let rows: number;
-  let posterW: number;
-  let posterH: number;
-  if (rail) {
-    cols = top.length <= 1 || strip.w < 230 ? 1 : 2;
-    posterW = Math.floor((strip.w - GAP * (cols - 1)) / cols);
-    rows = Math.max(1, Math.floor((strip.h + GAP) / (Math.round(posterW * 1.45) + GAP)));
-    posterH = Math.min(Math.round(posterW * 1.78), Math.floor((strip.h - GAP * (rows - 1)) / rows));
-    if (cols === 1) posterW = Math.min(posterW, Math.round(posterH / 1.45));
-  } else {
-    rows = 1;
-    posterH = Math.max(90, strip.h);
-    cols = Math.max(1, Math.floor((strip.w + GAP) / (Math.round(posterH / 1.3) + GAP)));
-    /* Stretched so the row fills the card edge to edge. */
-    posterW = Math.floor((strip.w - GAP * (cols - 1)) / cols);
-  }
+  /* Posters: one row under the chart, sized to the strip's height and kept small, as the app shows them. */
+  const posterH = Math.max(90, strip.h);
+  const cols = Math.max(1, Math.floor((strip.w + GAP) / (Math.round(posterH / 1.45) + GAP)));
+  /* Stretched a little so the row fills the card edge to edge, never past a poster's own shape. */
+  const posterW = Math.min(Math.round(posterH / 1.3), Math.floor((strip.w - GAP * (cols - 1)) / cols));
+  const rows = 1;
   const perPage = cols * rows;
   const pages = Math.max(1, Math.ceil(top.length / perPage));
   const safePage = Math.min(page, pages - 1);
@@ -179,7 +165,7 @@ export function AnalyticsPane({ today, days, posts, view, spanSlot }: { today: s
   );
 
   return (
-    <div className="flex h-full min-h-0 flex-col min-[1150px]:flex-row min-[1150px]:gap-3">
+    <div className="flex h-full min-h-0 flex-col">
       {/* A phone has the range on its own row; a laptop puts it beside the numbers so the chart gets the height. */}
       <div className="mb-2.5 shrink-0 min-[1150px]:hidden">{spans}</div>
 
@@ -222,8 +208,7 @@ export function AnalyticsPane({ today, days, posts, view, spanSlot }: { today: s
         </div>
       </Card>
 
-      {/* Under the chart on a phone; a laptop has the width to stand it beside the chart, with room for real posters. */}
-      <Card className="mt-2.5 flex h-[clamp(150px,24%,220px)] shrink-0 flex-col overflow-hidden px-3.5 pb-3 md:px-4 min-[1150px]:mt-0 min-[1150px]:h-auto min-[1150px]:w-[clamp(250px,24%,380px)] min-[1150px]:pb-4">
+      <Card className="mt-2.5 flex shrink-0 flex-col overflow-hidden px-3.5 pb-3 md:px-4" style={{ height: "clamp(170px, 31%, 270px)" }}>
         <div className="flex h-10 shrink-0 items-center justify-between">
           <div className="flex min-w-0 items-center gap-2">
             <span className="text-[17px] font-extrabold" style={{ letterSpacing: -0.2, color: C.ink }}>
@@ -250,9 +235,9 @@ export function AnalyticsPane({ today, days, posts, view, spanSlot }: { today: s
               No posts
             </div>
           ) : strip.w > 0 ? (
-            <div key={`${span}:${platform}:${topAt?.from ?? ""}:${safePage}`} className="flex animate-om-fade flex-wrap content-start justify-center" style={{ gap: GAP }}>
+            <div key={`${span}:${platform}:${topAt?.from ?? ""}:${safePage}`} className="flex animate-om-fade" style={{ gap: GAP }}>
               {slice.map(({ p, views }, i) => (
-                <Poster key={p.id} post={p} width={posterW} height={posterH} radius={rail ? 14 : 10} views={views} rank={safePage * perPage + i + 1} onOpen={() => openPost(p)} />
+                <Poster key={p.id} post={p} width={posterW} height={posterH} views={views} rank={safePage * perPage + i + 1} onOpen={() => openPost(p)} />
               ))}
             </div>
           ) : null}
