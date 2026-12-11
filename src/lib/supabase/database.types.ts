@@ -4840,6 +4840,7 @@ export type Database = {
           views: number
         }[]
       }
+      mark_all_notifications_read: { Args: never; Returns: undefined }
       mark_notification_read: { Args: { p_id: string }; Returns: undefined }
       member_role: { Args: { p_company_id: string }; Returns: string }
       my_companies: {

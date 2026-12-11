@@ -85,6 +85,17 @@ export function NotificationsBell() {
     void supabase.rpc("mark_notification_read", { p_id: row.id });
   };
 
+  /* One tap clears the bell: every unread one, in every company. */
+  const readAll = () => {
+    const readAt = new Date().toISOString();
+    setItems((list) =>
+      list.map((n) => (n.read_at ? n : { ...n, read_at: readAt })),
+    );
+    void supabase.rpc("mark_all_notifications_read").then(({ error }) => {
+      if (error) void refetch();
+    });
+  };
+
   const checkOff = (row: FeedRow) => {
     markRead(row);
     setChecked(row.id);
@@ -142,9 +153,19 @@ export function NotificationsBell() {
             <span className="text-[16px] font-bold tracking-[-0.3px] text-ink">
               Notifications
             </span>
-            <span className="text-[12px] font-semibold text-slate-400">
-              All companies
-            </span>
+            {unread ? (
+              <button
+                type="button"
+                onClick={readAll}
+                className="cursor-pointer text-[12px] font-bold text-accent transition-colors duration-[160ms] ease-om hover:text-ink"
+              >
+                Read all
+              </button>
+            ) : (
+              <span className="text-[12px] font-semibold text-slate-400">
+                All companies
+              </span>
+            )}
           </div>
           <div className="scrollbar-none min-h-0 flex-1 overflow-y-auto px-3 pb-3">
             {items.length === 0 ? (
