@@ -10,6 +10,7 @@
 
 import { Check, Plus, X } from "lucide-react";
 import { useDeferredValue, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 
 import type { AADay, AAPost } from "@/lib/admin/app-analytics-types";
 
@@ -94,7 +95,7 @@ function MetricTab({ m, on, value, change, onPress }: { m: Metric; on: boolean; 
   );
 }
 
-export function AnalyticsPane({ today, days, posts, view }: { today: string; days: AADay[]; posts: AAPost[]; view: { sales: boolean; signups: boolean; spend: boolean } }) {
+export function AnalyticsPane({ today, days, posts, view, spanSlot }: { today: string; days: AADay[]; posts: AAPost[]; view: { sales: boolean; signups: boolean; spend: boolean }; /** Where the range pills sit on a laptop: beside the page tabs, so the numbers keep the whole row. */ spanSlot?: HTMLElement | null }) {
   const [span, setSpan] = useState<Span>("30d");
   const [picked, setPicked] = useState<MetricKey[]>(["views"]);
   const [sel, setSel] = useState<number | null>(null);
@@ -140,12 +141,27 @@ export function AnalyticsPane({ today, days, posts, view }: { today: string; day
   const series = useMemo(() => shown.map((m) => ({ key: m.key, values: buckets.map(m.of), color: m.color, format: m.format })), [buckets, shown]);
   const labels = useMemo(() => buckets.map((b) => b.label), [buckets]);
 
-  /* Posters: about 3 and a bit across a phone, ~132px wide on a laptop, sized to the strip's height. */
-  const stripH = strip.h;
-  const posterH = Math.max(90, stripH);
-  const perPage = Math.max(1, Math.floor((strip.w + GAP) / (Math.round(posterH / 1.3) + GAP)));
-  /* Stretched so the row fills the card edge to edge. */
-  const posterW = Math.floor((strip.w - GAP * (perPage - 1)) / perPage);
+  /* Posters. Under the chart (a phone, a narrow window) they are one row sized to the strip's height. Beside the chart
+     (a laptop) the strip is tall: a grid, two across, stretched so whole rows fill it; one post alone fills the rail. */
+  const rail = strip.h > strip.w;
+  let cols: number;
+  let rows: number;
+  let posterW: number;
+  let posterH: number;
+  if (rail) {
+    cols = top.length <= 1 || strip.w < 230 ? 1 : 2;
+    posterW = Math.floor((strip.w - GAP * (cols - 1)) / cols);
+    rows = Math.max(1, Math.floor((strip.h + GAP) / (Math.round(posterW * 1.45) + GAP)));
+    posterH = Math.min(Math.round(posterW * 1.78), Math.floor((strip.h - GAP * (rows - 1)) / rows));
+    if (cols === 1) posterW = Math.min(posterW, Math.round(posterH / 1.45));
+  } else {
+    rows = 1;
+    posterH = Math.max(90, strip.h);
+    cols = Math.max(1, Math.floor((strip.w + GAP) / (Math.round(posterH / 1.3) + GAP)));
+    /* Stretched so the row fills the card edge to edge. */
+    posterW = Math.floor((strip.w - GAP * (cols - 1)) / cols);
+  }
+  const perPage = cols * rows;
   const pages = Math.max(1, Math.ceil(top.length / perPage));
   const safePage = Math.min(page, pages - 1);
   const slice = top.slice(safePage * perPage, safePage * perPage + perPage);
@@ -163,7 +179,7 @@ export function AnalyticsPane({ today, days, posts, view }: { today: string; day
   );
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 flex-col min-[1150px]:flex-row min-[1150px]:gap-3">
       {/* A phone has the range on its own row; a laptop puts it beside the numbers so the chart gets the height. */}
       <div className="mb-2.5 shrink-0 min-[1150px]:hidden">{spans}</div>
 
@@ -179,7 +195,7 @@ export function AnalyticsPane({ today, days, posts, view }: { today: string; day
               onPress={() => toggle(m.key)}
             />
           ))}
-          <div className="hidden shrink-0 pl-1 min-[1150px]:block">{spans}</div>
+          {spanSlot ? createPortal(spans, spanSlot) : null}
         </div>
         <div className="min-h-[140px] flex-1 px-1.5 pt-1 md:px-3">
           <MetricChart
@@ -206,7 +222,8 @@ export function AnalyticsPane({ today, days, posts, view }: { today: string; day
         </div>
       </Card>
 
-      <Card className="mt-2.5 flex shrink-0 flex-col overflow-hidden px-3.5 pb-3 md:px-4" style={{ height: "clamp(150px, 24%, 220px)" }}>
+      {/* Under the chart on a phone; a laptop has the width to stand it beside the chart, with room for real posters. */}
+      <Card className="mt-2.5 flex h-[clamp(150px,24%,220px)] shrink-0 flex-col overflow-hidden px-3.5 pb-3 md:px-4 min-[1150px]:mt-0 min-[1150px]:h-auto min-[1150px]:w-[clamp(250px,24%,380px)] min-[1150px]:pb-4">
         <div className="flex h-10 shrink-0 items-center justify-between">
           <div className="flex min-w-0 items-center gap-2">
             <span className="text-[17px] font-extrabold" style={{ letterSpacing: -0.2, color: C.ink }}>
@@ -233,9 +250,9 @@ export function AnalyticsPane({ today, days, posts, view }: { today: string; day
               No posts
             </div>
           ) : strip.w > 0 ? (
-            <div key={`${span}:${platform}:${topAt?.from ?? ""}:${safePage}`} className="flex animate-om-fade" style={{ gap: GAP }}>
+            <div key={`${span}:${platform}:${topAt?.from ?? ""}:${safePage}`} className="flex animate-om-fade flex-wrap content-start justify-center" style={{ gap: GAP }}>
               {slice.map(({ p, views }, i) => (
-                <Poster key={p.id} post={p} width={posterW} height={posterH} views={views} rank={safePage * perPage + i + 1} onOpen={() => openPost(p)} />
+                <Poster key={p.id} post={p} width={posterW} height={posterH} radius={rail ? 14 : 10} views={views} rank={safePage * perPage + i + 1} onOpen={() => openPost(p)} />
               ))}
             </div>
           ) : null}

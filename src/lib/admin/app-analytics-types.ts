@@ -3,8 +3,12 @@
 
 export type AAFormat = "video" | "photo_carousel";
 
+/** A post's own picture: a frame of its video, or its first slide. */
+export type AAThumb = { url: string; kind: "video" | "image" };
+
 export type AAPost = {
   id: string;
+  thumb: AAThumb | null;
   title: string;
   hook: string | null;
   creatorId: string | null;
@@ -40,7 +44,38 @@ export type AACreator = {
   posts: number;
 };
 
+/** A post a creator sent (in review, approved or live), on the day it counts toward. */
+export type AAProgressPost = {
+  id: string;
+  creatorId: string;
+  state: "Posted" | "Approved" | "Waiting";
+  day: string;
+  title: string;
+  thumb: AAThumb | null;
+  /** When an approved post goes out, if that is still ahead. */
+  publishAt: string | null;
+  url: string | null;
+};
+
+/** One creator as the app's Creators tab reads them (noni lib/post-progress.ts). */
+export type AAProgressCreator = {
+  id: string;
+  name: string;
+  photo: string | null;
+  handle: string | null;
+  views: number;
+  /** Today on the creator's own calendar. */
+  today: string;
+  phase: "posting" | "warming" | "setup";
+  warmupEndsAt: string | null;
+  startDate: string | null;
+  perDay: number;
+  /** Weekdays posts are due on, 0 Sunday to 6 Saturday. */
+  postDays: number[];
+};
+
 export type AppAnalytics = {
+  progress: { creators: AAProgressCreator[]; posts: AAProgressPost[] };
   today: string;
   days: AADay[];
   posts: AAPost[];

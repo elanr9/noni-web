@@ -8,7 +8,7 @@ import { cache } from "react";
 
 import { createServiceClient } from "@/lib/supabase/service";
 
-import { shiftDay, type AACreator, type AADay, type AAPost, type AppAnalytics } from "./app-analytics-types";
+import { shiftDay, type AACreator, type AADay, type AAPost, type AAProgressCreator, type AAProgressPost, type AAThumb, type AppAnalytics } from "./app-analytics-types";
 
 export type { AACreator, AADay, AAPost, AppAnalytics };
 
@@ -39,6 +39,30 @@ type PostRow = {
 };
 
 type ConversionRow = { creator_id: string | null; day: string; new_accounts: number | null; sales_cents: number | null };
+
+type AssignmentRow = {
+  id: string;
+  creator_id: string | null;
+  status: string | null;
+  scheduled_date: string | null;
+  post_day: string | null;
+  publish_at: string | null;
+  briefs: { title: string | null; format: string | null } | null;
+  submissions: { render_status: string | null; video_path: string | null; segment_paths: string[] | null; created_at: string | null } | null;
+};
+
+type RosterRow = { id: string | null; full_name: string | null; avatar_path: string | null; member_role: string | null; can_create: boolean | null };
+
+/** A company with no campaign card yet still expects 2 a day (as the app and the reminders do). */
+const DEFAULT_PER_DAY = 2;
+const SENT_STATE: Record<string, AAProgressPost["state"]> = { submitted: "Waiting", approved: "Approved", posted: "Posted" };
+
+/** The file a post's picture comes from: the finished video or first slide, else the first clip. */
+function mediaOf(sub: AssignmentRow["submissions"]): string | null {
+  if (!sub) return null;
+  if (sub.render_status === "ready") return sub.video_path;
+  return sub.segment_paths?.[0] ?? sub.video_path;
+}
 
 const WINDOW_DAYS = 84;
 const PAGE = 500;
@@ -80,7 +104,9 @@ function gained(series: { t: number; v: number }[], key: (t: number) => string, 
 
 async function fetchAppAnalytics(companyId: string): Promise<AppAnalytics> {
   const supabase = createServiceClient();
-  const [companyRes, postRows, conversionRows, ledgerRows, campaignsRes, billingRes, sourceRes, rosterRes] = await Promise.all([
+  /* Tables newer than the generated types are read through this. */
+  const loose = supabase as unknown as { from: (t: string) => { select: (c: string) => { eq: (k: string, v: string) => any } } }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const [companyRes, postRows, conversionRows, ledgerRows, campaignsRes, billingRes, sourceRes, rosterRes, assignmentRows, accountsRes, warmupsRes, listingsRes, startsRes, signedRes] = await Promise.all([
     supabase.from("companies").select("settings").eq("id", companyId).maybeSingle(),
     allRows<PostRow>((from, to) =>
       supabase
@@ -116,7 +142,20 @@ async function fetchAppAnalytics(companyId: string): Promise<AppAnalytics> {
     supabase.from("campaigns").select("starts_on, created_at").eq("company_id", companyId),
     supabase.from("company_billing").select("stripe_connected_at").eq("company_id", companyId).maybeSingle(),
     supabase.from("company_signup_sources").select("last_event_at").eq("company_id", companyId).maybeSingle(),
-    supabase.from("company_roster").select("id, full_name, member_role").eq("company_id", companyId).eq("member_role", "creator"),
+    supabase.from("company_roster").select("id, full_name, avatar_path, member_role, can_create").eq("company_id", companyId).or("member_role.eq.creator,can_create.eq.true").order("full_name"),
+    allRows<AssignmentRow>((from, to) =>
+      loose
+        .from("assignments")
+        .select("id, creator_id, status, scheduled_date, post_day, publish_at, briefs:brief_id ( title, format ), submissions:submission_id ( render_status, video_path, segment_paths, created_at )")
+        .eq("company_id", companyId)
+        .order("id")
+        .range(from, to),
+    ),
+    supabase.from("creator_accounts").select("creator_id, tiktok_handle, instagram_handle, status").eq("company_id", companyId),
+    loose.from("creator_warmups").select("creator_id, ends_at").eq("company_id", companyId).gt("ends_at", new Date().toISOString()) as PromiseLike<{ data: { creator_id: string; ends_at: string }[] | null }>,
+    loose.from("marketplace_listings").select("posts_per_day_min, post_days, status, updated_at").eq("company_id", companyId) as PromiseLike<{ data: { posts_per_day_min: number | null; post_days: number[] | null; status: string; updated_at: string }[] | null }>,
+    loose.from("marketplace_applications").select("creator_id, start_date").eq("company_id", companyId).eq("status", "accepted").not("start_date", "is", null) as PromiseLike<{ data: { creator_id: string; start_date: string }[] | null }>,
+    loose.from("signed_agreements").select("creator_id, pay_terms, signed_at").eq("company_id", companyId).is("ended_at", null).order("signed_at", { ascending: true }) as PromiseLike<{ data: { creator_id: string; pay_terms: unknown }[] | null }>,
   ]);
 
   const settings = (companyRes.data?.settings ?? {}) as { timezone?: string };
@@ -197,6 +236,7 @@ async function fetchAppAnalytics(companyId: string): Promise<AppAnalytics> {
     }
     posts.push({
       id,
+      thumb: null,
       title: brief?.title ?? "Post",
       hook: brief?.hook ?? null,
       creatorId: first.assignments?.creator_id ?? null,
@@ -247,8 +287,93 @@ async function fetchAppAnalytics(companyId: string): Promise<AppAnalytics> {
     c.posts += 1;
     byCreator.set(p.creatorId, c);
   }
-  const creators: AACreator[] = ((rosterRes.data ?? []) as { id: string | null; full_name: string | null }[])
-    .filter((r): r is { id: string; full_name: string | null } => !!r.id)
+  const roster = ((rosterRes.data ?? []) as RosterRow[]).filter((r): r is RosterRow & { id: string } => !!r.id);
+
+  /* The Creators tab, as the app's (noni lib/v2-posts.ts and post-progress.ts): every post a creator sent, on the day it counts toward. */
+  const zonesRes = roster.length ? await supabase.from("profiles").select("id, timezone").in("id", roster.map((r) => r.id)) : { data: [] };
+  const keyOf = new Map<string, (t: number) => string>();
+  for (const z of (zonesRes.data ?? []) as { id: string; timezone: string | null }[]) if (z.timezone) keyOf.set(z.id, dayFormatter(z.timezone));
+  const liveIds = new Set(live.map((p) => p.id));
+  const liveUrl = new Map(live.map((p) => [p.id, p.url] as const));
+  const mediaPath = new Map<string, string>();
+  const sent: (AAProgressPost & { path: string | null })[] = [];
+  for (const a of assignmentRows) {
+    const path = mediaOf(a.submissions);
+    if (path) mediaPath.set(a.id, path);
+    if (!a.creator_id) continue;
+    const state = liveIds.has(a.id) ? "Posted" : SENT_STATE[a.status ?? ""];
+    if (!state) continue;
+    const at = a.submissions?.created_at ? Date.parse(a.submissions.created_at) : NaN;
+    const sentDay = Number.isNaN(at) ? null : (keyOf.get(a.creator_id) ?? key)(at);
+    /* A post made ahead, or sent after the day closed, counts toward the day it goes out. */
+    const day = a.post_day && (!sentDay || a.post_day > sentDay) ? a.post_day : (sentDay ?? a.scheduled_date);
+    if (!day) continue;
+    const ahead = state === "Approved" && a.publish_at && Date.parse(a.publish_at) > now;
+    sent.push({ id: a.id, creatorId: a.creator_id, state, day, title: a.briefs?.title ?? "Post", thumb: null, publishAt: ahead ? a.publish_at : null, url: liveUrl.get(a.id) ?? null, path });
+  }
+
+  /* Pictures: a post's own video or first slide, and each creator's photo. Signed for an hour. */
+  const wanted = [...new Set([...live.map((p) => mediaPath.get(p.id)), ...sent.map((p) => p.path)].filter((x): x is string => !!x))];
+  const signed = new Map<string, string>();
+  for (let i = 0; i < wanted.length; i += 100) {
+    const { data } = await supabase.storage.from("videos").createSignedUrls(wanted.slice(i, i + 100), 3600);
+    for (const e of data ?? []) if (e.path && e.signedUrl) signed.set(e.path, e.signedUrl);
+  }
+  const thumbOf = (path: string | null | undefined): AAThumb | null => {
+    const url = path ? signed.get(path) : null;
+    return url ? { url, kind: /\.(jpe?g|png|webp)$/i.test(path as string) ? "image" : "video" } : null;
+  };
+  for (const p of live) p.thumb = thumbOf(mediaPath.get(p.id));
+  const progressPosts: AAProgressPost[] = sent.map(({ path, ...p }) => ({ ...p, thumb: thumbOf(path) }));
+
+  const avatarPaths = roster.map((r) => r.avatar_path).filter((x): x is string => !!x);
+  const photo = new Map<string, string>();
+  if (avatarPaths.length) {
+    const { data } = await supabase.storage.from("avatars").createSignedUrls(avatarPaths, 3600);
+    for (const e of data ?? []) if (e.path && e.signedUrl) photo.set(e.path, e.signedUrl);
+  }
+  const handles = new Map<string, string>();
+  const approved = new Set<string>();
+  for (const acc of (accountsRes.data ?? []) as { creator_id: string; tiktok_handle: string | null; instagram_handle: string | null; status: string | null }[]) {
+    if (acc.status === "approved") approved.add(acc.creator_id);
+    const h = acc.tiktok_handle ?? acc.instagram_handle;
+    if (h && !handles.has(acc.creator_id)) handles.set(acc.creator_id, h.startsWith("@") ? h : `@${h}`);
+  }
+  const warming = new Map((warmupsRes.data ?? []).map((w) => [w.creator_id, w.ends_at] as const));
+  const listing = (listingsRes.data ?? []).slice().sort((a, b) => Number(b.status === "open") - Number(a.status === "open") || b.updated_at.localeCompare(a.updated_at))[0];
+  const perDay = Math.max(1, listing?.posts_per_day_min ?? DEFAULT_PER_DAY);
+  const postDays = listing?.post_days?.length ? listing.post_days : [0, 1, 2, 3, 4, 5, 6];
+  const starts = new Map((startsRes.data ?? []).map((r) => [r.creator_id, r.start_date] as const));
+  /* What each creator signed comes first; the newest open agreement wins. */
+  const terms = new Map<string, { perDay: number | null; postDays: number[] | null }>();
+  for (const row of signedRes.data ?? []) {
+    const t = (row.pay_terms ?? {}) as { posts_per_day_min?: unknown; post_days?: unknown };
+    terms.set(row.creator_id, {
+      perDay: typeof t.posts_per_day_min === "number" ? t.posts_per_day_min : null,
+      postDays: Array.isArray(t.post_days) && t.post_days.length ? (t.post_days as number[]) : null,
+    });
+  }
+  const sentBy = new Set(progressPosts.map((p) => p.creatorId));
+  const progressCreators: AAProgressCreator[] = roster.map((r) => {
+    const mine = terms.get(r.id);
+    const days = mine?.postDays ? mine.postDays.filter((d) => postDays.includes(d)) : null;
+    return {
+      id: r.id,
+      name: r.full_name?.trim() || "Creator",
+      photo: r.avatar_path ? (photo.get(r.avatar_path) ?? null) : null,
+      handle: handles.get(r.id) ?? null,
+      views: byCreator.get(r.id)?.views ?? 0,
+      today: (keyOf.get(r.id) ?? key)(now),
+      phase: warming.has(r.id) ? "warming" : !approved.has(r.id) && !sentBy.has(r.id) ? "setup" : "posting",
+      warmupEndsAt: warming.get(r.id) ?? null,
+      startDate: starts.get(r.id) ?? null,
+      perDay: Math.max(1, Math.round(mine?.perDay ?? perDay)),
+      postDays: days?.length ? days : postDays,
+    };
+  });
+
+  const creators: AACreator[] = roster
+    .filter((r) => r.member_role === "creator")
     .map((r) => ({
       id: r.id,
       name: r.full_name?.trim() || "Creator",
@@ -259,7 +384,7 @@ async function fetchAppAnalytics(companyId: string): Promise<AppAnalytics> {
   const salesOn = Boolean((billingRes.data as { stripe_connected_at?: string | null } | null)?.stripe_connected_at);
   const tracking = Boolean((sourceRes.data as { last_event_at?: string | null } | null)?.last_event_at);
 
-  return { today, days, posts: live, creators, sales: salesOn, signups: salesOn || tracking };
+  return { today, days, posts: live, creators, progress: { creators: progressCreators, posts: progressPosts }, sales: salesOn, signups: salesOn || tracking };
 }
 
 export const getAppAnalytics = cache(fetchAppAnalytics);

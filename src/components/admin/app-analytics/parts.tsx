@@ -8,7 +8,7 @@
 import { ChevronLeft, ChevronRight, Play } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 
-import type { AAPost } from "@/lib/admin/app-analytics-types";
+import type { AAPost, AAThumb } from "@/lib/admin/app-analytics-types";
 
 import { C, EASE, SHADOW_RAISED, fmt, gradientFor, type Platform } from "./series";
 
@@ -62,7 +62,11 @@ const TONES = [
   ["#FDF0E1", "#C46A12"],
 ] as const;
 
-export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
+export function Avatar({ name, size = 40, photo }: { name: string; size?: number; photo?: string | null }) {
+  if (photo) {
+    // eslint-disable-next-line @next/next/no-img-element -- a signed storage address, not an asset of the site
+    return <img src={photo} alt="" className="shrink-0 rounded-full object-cover" style={{ width: size, height: size, background: C.card }} />;
+  }
   let h = 0;
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   const [bg, fg] = TONES[h % TONES.length];
@@ -170,6 +174,17 @@ export function CreatorTag({ name, max }: { name: string; max: number }) {
   );
 }
 
+/** A post's own picture, filling its box: a frame of the video, or the first slide. */
+export function Thumb({ thumb }: { thumb: AAThumb | null | undefined }) {
+  if (!thumb) return null;
+  if (thumb.kind === "image") {
+    // eslint-disable-next-line @next/next/no-img-element -- a signed storage address, not an asset of the site
+    return <img src={thumb.url} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />;
+  }
+  /* The video itself, held on its first frame: only the start of the file is fetched. */
+  return <video src={`${thumb.url}#t=0.1`} muted playsInline preload="metadata" tabIndex={-1} className="pointer-events-none absolute inset-0 h-full w-full object-cover" />;
+}
+
 /** A post's poster: its frame, or the gradient seeded by its title with the hook on it. */
 export function Poster({
   post,
@@ -201,7 +216,10 @@ export function Poster({
       className="group relative block shrink-0 cursor-pointer overflow-hidden text-left"
       style={{ width, height, borderRadius: radius, background: gradientFor(post.title) }}
     >
-      <span className="absolute inset-0 transition-transform duration-300 group-hover:scale-[1.03]" style={{ background: gradientFor(post.title), transitionTimingFunction: EASE }} />
+      <span className="absolute inset-0 transition-transform duration-300 group-hover:scale-[1.03]" style={{ background: gradientFor(post.title), transitionTimingFunction: EASE }}>
+        <Thumb thumb={post.thumb} />
+      </span>
+      {post.thumb ? null : (
       <span
         className="absolute inset-x-0 top-[34%] px-[9%] text-center font-extrabold text-white"
         style={{
@@ -217,6 +235,7 @@ export function Poster({
       >
         {hook}
       </span>
+      )}
       <span className="absolute inset-x-0 bottom-0 h-[38%]" style={{ background: "linear-gradient(to top, rgba(0,0,0,0.28), rgba(0,0,0,0))" }} />
       {tag ? (
         <span className="absolute" style={{ left: rank != null ? 24 : 6, top: rank != null ? 3 : 6 }}>

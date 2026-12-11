@@ -20,11 +20,12 @@ const TABS: readonly { key: Tab; label: string }[] = [
   { key: "posts", label: "Posts" },
 ];
 
-export function AppAnalytics({ data }: { data: Data }) {
-  const [tab, setTab] = useState<Tab>("analytics");
+export function AppAnalytics({ data, initialTab = "analytics" }: { data: Data; initialTab?: Tab }) {
+  const [tab, setTab] = useState<Tab>(initialTab);
   const row = useRef<HTMLDivElement>(null);
   const labels = useRef<(HTMLSpanElement | null)[]>([]);
   const [bar, setBar] = useState<{ left: number; width: number } | null>(null);
+  const [spanSlot, setSpanSlot] = useState<HTMLDivElement | null>(null);
   const i = TABS.findIndex((t) => t.key === tab);
 
   useLayoutEffect(() => {
@@ -66,6 +67,8 @@ export function AppAnalytics({ data }: { data: Data }) {
             </span>
           </button>
         ))}
+        {/* The Analytics range pills land here on a laptop (AnalyticsPane puts them in). */}
+        <div ref={setSpanSlot} className="ml-auto hidden items-center pb-1.5 min-[1150px]:flex" />
         <span className="absolute bottom-0 left-0 right-0 h-px" style={{ background: C.grey2 }} />
         {bar ? (
           <span
@@ -76,9 +79,9 @@ export function AppAnalytics({ data }: { data: Data }) {
       </div>
       <div className="min-h-0 flex-1">
         {tab === "analytics" ? (
-          <AnalyticsPane today={data.today} days={data.days} posts={data.posts} view={view} />
+          <AnalyticsPane today={data.today} days={data.days} posts={data.posts} view={view} spanSlot={spanSlot} />
         ) : tab === "creators" ? (
-          <CreatorsPane creators={data.creators} />
+          <CreatorsPane today={data.today} creators={data.progress.creators} posts={data.progress.posts} />
         ) : (
           <PostsPane today={data.today} posts={data.posts} creators={data.creators} />
         )}
