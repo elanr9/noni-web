@@ -37,7 +37,6 @@ export function Navbar() {
         <nav className="flex items-center gap-0.5 md:gap-1">
           {[
             { href: "/#features", label: "Features" },
-            { href: "/#pricing", label: "Pricing" },
             { href: "/#for-creators", label: "Creators" },
             { href: "/#faq", label: "FAQ" },
           ].map((item) => (
@@ -49,12 +48,6 @@ export function Navbar() {
               {item.label}
             </Link>
           ))}
-          <Link
-            href="/#pricing"
-            className="whitespace-nowrap rounded-full px-3 py-2 text-[13px] font-semibold text-ink-soft transition hover:text-ink md:hidden"
-          >
-            Pricing
-          </Link>
           <Link
             href="/login"
             className="whitespace-nowrap rounded-full px-3 py-2 text-[13px] font-semibold text-ink-soft transition hover:text-ink md:px-3.5 md:text-[14px]"

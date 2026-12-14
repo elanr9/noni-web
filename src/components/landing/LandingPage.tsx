@@ -2,25 +2,19 @@
 
 /* The public landing page. Every phone on it is a real Noni screen
    (public/landing, captured from the app). Kept short on purpose: hero,
-   campaign managers, creators, pricing, founders, FAQ. */
+   the film, how it works, questions. */
 
 import { ArrowRight, ChevronDown } from "lucide-react";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
-import { WaitlistModal, type LeadModalKind } from "@/components/WaitlistModal";
-import { FOUNDERS, FOUNDERS_NOTE } from "@/lib/founders";
-import { SELF_SERVE_PLANS } from "@/lib/plans";
-import { BOOKING_URL } from "@/lib/site-config";
 
 import { HeroNoteStyles, HeroPingDock, HeroPings } from "./HeroNotifications";
 import { HeroVideo } from "./HeroVideo";
 import { HowItWorks } from "./HowItWorks";
-import { LandingPricing } from "./LandingPricing";
 
-const FROM_PRICE = Math.min(...SELF_SERVE_PLANS.map((p) => p.annual));
 
 
 /* Sections used to slide in as they scrolled into view; on a phone that read
@@ -53,7 +47,6 @@ function LandingScreenStyles() {
       .landing-screen-fixed { height: calc(100svh - var(--nav)); min-height: 430px; }
       /* Short laptop windows: shrink the text sections a little so each still fits. */
       @media (min-width: 640px) and (max-height: 780px) { .landing-fit { zoom: 0.86; } }
-      @media (min-width: 640px) and (max-height: 640px) { .landing-fit { zoom: 0.7; } }
       .landing-swipe { scrollbar-width: none; }
       .landing-swipe::-webkit-scrollbar { display: none; }
     `}</style>
@@ -74,23 +67,12 @@ const FAQ = [
     a: "You set a monthly creator budget and Noni pays creators from it.",
   },
   {
-    q: "What does it cost?",
-    a: `From $${FROM_PRICE} a month, billed annually. Unlimited campaigns and briefs.`,
-  },
-  {
     q: "Is there an Android app?",
     a: "Not yet. iPhone only, plus a web dashboard for companies.",
   },
 ];
 
 export function LandingPage() {
-  const [form, setForm] = useState<LeadModalKind | null>(null);
-  /** Book a call: the scheduling link when one is configured, else the request form. */
-  const bookCall = () => {
-    if (BOOKING_URL) window.open(BOOKING_URL, "_blank", "noopener,noreferrer");
-    else setForm("call");
-  };
-
   return (
     <div className="landing-root min-h-screen overflow-x-clip bg-white">
       <LandingScreenStyles />
@@ -143,64 +125,6 @@ export function LandingPage() {
         {/* ── How it works: a Companies / Creators switch, four steps each ── */}
         <HowItWorks />
 
-        {/* ── Pricing ── */}
-        <section id="pricing" className="landing-screen flex flex-col justify-center py-6">
-          <div className="landing-fit mx-auto w-full max-w-[1120px] px-4 md:px-8">
-            <LandingPricing />
-          </div>
-        </section>
-
-        {/* ── Founders ── */}
-        <section id="founders" className="landing-screen flex flex-col justify-center py-6">
-          <div className="landing-fit mx-auto w-full max-w-[920px] px-5 md:px-8">
-            <Reveal className="px-1 md:px-4">
-              <Eyebrow>From the founders</Eyebrow>
-              <h2 className="display mt-3 text-[28px] font-bold leading-[1.06] text-ink md:text-[40px]">
-                {FOUNDERS_NOTE.title}
-              </h2>
-              <div className="mt-4 flex flex-col gap-3.5 text-[15.5px] leading-[1.6] text-ink-soft md:mt-5 md:gap-4 md:text-[16.5px] md:leading-[1.7]">
-                {FOUNDERS_NOTE.paragraphs.map((p) => (
-                  <p key={p} className="m-0">
-                    {p}
-                  </p>
-                ))}
-              </div>
-              {FOUNDERS.length > 0 ? (
-                <ul className="m-0 mt-9 flex list-none flex-wrap gap-x-10 gap-y-6 p-0">
-                  {FOUNDERS.map((f) => (
-                    <li key={f.name} className="flex items-center gap-3.5">
-                      {f.photo ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={f.photo} alt="" width={52} height={52} className="h-[52px] w-[52px] rounded-full object-cover" />
-                      ) : (
-                        <span className="inline-flex h-[52px] w-[52px] items-center justify-center rounded-full bg-accent-soft text-[18px] font-extrabold text-accent-deep">
-                          {f.name.charAt(0)}
-                        </span>
-                      )}
-                      <span>
-                        <span className="block text-[15.5px] font-extrabold text-ink">{f.name}</span>
-                        <span className="block text-[13.5px] font-semibold text-muted">{f.role}</span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="m-0 mt-8 text-[15px] font-extrabold text-ink">The Noni founders</p>
-              )}
-              <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-                <button
-                  type="button"
-                  onClick={bookCall}
-                  className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-full border-none bg-ink px-6 py-3.5 text-[15px] font-bold text-white transition hover:bg-ink-soft active:scale-[0.97]"
-                >
-                  Talk to us
-                  <ArrowRight className="h-4 w-4" />
-                </button>
-              </div>
-            </Reveal>
-          </div>
-        </section>
-
         {/* ── FAQ and the last call to action, one screen ── */}
         <section id="faq" className="landing-screen flex flex-col justify-center py-6">
           <div className="landing-fit mx-auto w-full max-w-[820px] px-5 md:px-8">
@@ -251,8 +175,6 @@ export function LandingPage() {
           </div>
         </section>
       </main>
-
-      <WaitlistModal open={form !== null} onClose={() => setForm(null)} kind={form ?? "creator"} source="landing" />
 
       <Footer />
     </div>

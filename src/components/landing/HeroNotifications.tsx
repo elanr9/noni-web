@@ -301,7 +301,9 @@ export function HeroNoteStyles() {
     <style>{`
       .hn-stage { list-style: none; margin: 0; padding: 0; position: absolute; inset: 0; z-index: 2; pointer-events: none; display: none; }
       @media (min-width: 1024px) { .hn-stage { display: block; } }
-      .hn-dock { list-style: none; margin: 0; padding: 0; display: flex; justify-content: center; min-height: ${CARD_H}px; }
+      /* A fixed box: a card that wraps to a third line must never push the page down under it. */
+      .hn-dock { list-style: none; margin: 0; padding: 0; display: flex; justify-content: center; align-items: center; height: ${CARD_H}px; }
+      .hn-dock .hn-card { width: min(340px, 100%); }
       @media (min-width: 1024px) { .hn-dock { display: none; } }
       .hn-stage .hn-card { position: absolute; }
       .hn-card {
