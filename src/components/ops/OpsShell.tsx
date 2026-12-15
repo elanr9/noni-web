@@ -2,6 +2,7 @@
 
 import { Briefcase, FileText, Flag, Inbox, Radar,
   CircleUserRound,
+  Clapperboard,
   Gauge,
   LayoutGrid,
   Menu,
@@ -31,6 +32,7 @@ import { createClient } from "@/lib/supabase/client";
 
 const NAV = [
   { href: "/ops", label: "Overview", icon: Gauge },
+  { href: "/ops/creators", label: "Creators", icon: Clapperboard },
   { href: "/ops/leads", label: "Leads", icon: Briefcase },
   { href: "/ops/companies", label: "Companies", icon: LayoutGrid },
   { href: "/ops/invoices", label: "Invoices", icon: Receipt },
