@@ -250,7 +250,7 @@ function BriefViewer({
         ) : lt ? (
           <div className="flex gap-5">
             <div className="w-[150px] shrink-0">
-              <ClipTile label="7 seconds" onScreen={lt.onScreen} say="" cta={false} />
+              <ClipTile label="6 seconds" onScreen={lt.onScreen} say="" cta={false} />
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-3">
               <NoteBlock label="On screen" body={lt.onScreen || "Nothing yet"} />

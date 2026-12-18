@@ -76,7 +76,7 @@ export type Brief = {
   uses: number;
 };
 
-export const LONG_TEXT_NOTES = "One take, eyes on the lens, natural light. Hold the frame for the full 7 seconds.";
+export const LONG_TEXT_NOTES = "Film 6 seconds of anything.";
 
 export function uid(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
